@@ -101,7 +101,7 @@ jobs:
               */lite_docx) cp "$bin" dist/lite_docx-armv6-musl ;;
             esac
           done < "$RUNNER_TEMP/ok-binaries"
-          (cd dist && sha256sum * > SHA256SUMS-cli && ls -l)
+          (cd dist && sha256sum -- * > SHA256SUMS-cli && ls -l)
 
       - name: Create the tag and the release
         if: ${{ inputs.version != '' }}
