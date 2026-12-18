@@ -58,14 +58,23 @@ jobs:
 
       - name: Check that the binaries are ARMv6
         run: |
-          for bin in target/arm-unknown-linux-musleabihf/release/wordcraft-cli target/arm-unknown-linux-musleabihf/release/examples/lite_docx; do
+          rel=target/arm-unknown-linux-musleabihf/release
+          : > "$RUNNER_TEMP/ok-binaries"
+          for bin in "$rel/examples/lite_docx" "$rel/wordcraft-cli"; do
             file "$bin"
             arm-linux-gnueabihf-readelf -A "$bin" | grep -E 'Tag_CPU_arch|Tag_FP_arch|Tag_THUMB_ISA_use'
             # Instructions that do not exist on ARMv6 (movw/movt, bit-field and divide instructions).
             n=$(arm-linux-gnueabihf-objdump -d "$bin" | grep -cE '\b(movw|movt|ubfx|sbfx|bfi|bfc|cbz|cbnz|udiv|sdiv)\b' || true)
-            echo "$bin: ARMv7-only instructions: $n"
-            [ "$n" = 0 ]
+            arch=$(arm-linux-gnueabihf-readelf -A "$bin" | sed -n 's/^ *Tag_CPU_arch: //p')
+            echo "$bin: ARMv7-only instructions: $n, Tag_CPU_arch: $arch"
+            if [ "$n" = 0 ] && [ "$arch" = v6 ]; then
+              echo "$bin" >> "$RUNNER_TEMP/ok-binaries"
+            else
+              echo "::warning::$(basename "$bin") contains ARMv7 code (a dependency such as ring brings ARMv7 assembly); it is not published as an ARMv6 binary"
+            fi
           done
+          # The DOCX probe has no such dependency and must be clean.
+          grep -qx "$rel/examples/lite_docx" "$RUNNER_TEMP/ok-binaries"
 
       - name: Run them on an emulated ARM1176 (the Pi 1 core)
         run: |
@@ -74,19 +83,25 @@ jobs:
           printf '#!/bin/sh\nexec qemu-arm-static -cpu arm1176 %s "$@"\n' "$rel/examples/lite_docx" > "$RUNNER_TEMP/probe.sh"
           chmod +x "$RUNNER_TEMP/probe.sh"
           sh ports/armv6/test.sh "$RUNNER_TEMP/probe.sh"
-          # The full CLI: write a .docx, read it back, convert it to PDF.
-          cd "$RUNNER_TEMP" && printf 'Halo dunia\n' > a.txt
-          qemu-arm-static -cpu arm1176 "$rel/wordcraft-cli" convert a.txt a.docx
-          [ "$(qemu-arm-static -cpu arm1176 "$rel/wordcraft-cli" text a.docx | head -n1)" = 'Halo dunia' ]
-          qemu-arm-static -cpu arm1176 "$rel/wordcraft-cli" convert a.docx a.pdf
-          head -c 4 a.pdf | grep -q '%PDF'
+          # The full CLI, when it is ARMv6-clean: write a .docx, read it back, convert it to PDF.
+          if grep -qx "target/arm-unknown-linux-musleabihf/release/wordcraft-cli" "$RUNNER_TEMP/ok-binaries"; then
+            cd "$RUNNER_TEMP" && printf 'Halo dunia\n' > a.txt
+            qemu-arm-static -cpu arm1176 "$rel/wordcraft-cli" convert a.txt a.docx
+            [ "$(qemu-arm-static -cpu arm1176 "$rel/wordcraft-cli" text a.docx | head -n1)" = 'Halo dunia' ]
+            qemu-arm-static -cpu arm1176 "$rel/wordcraft-cli" convert a.docx a.pdf
+            head -c 4 a.pdf | grep -q '%PDF'
+          fi
 
       - name: Package
         run: |
           mkdir -p dist
-          cp target/arm-unknown-linux-musleabihf/release/wordcraft-cli dist/wordcraft-cli-armv6-musl
-          cp target/arm-unknown-linux-musleabihf/release/examples/lite_docx dist/lite_docx-armv6-musl
-          (cd dist && sha256sum wordcraft-cli-armv6-musl lite_docx-armv6-musl > SHA256SUMS-cli && ls -l)
+          while read -r bin; do
+            case "$bin" in
+              */wordcraft-cli) cp "$bin" dist/wordcraft-cli-armv6-musl ;;
+              */lite_docx) cp "$bin" dist/lite_docx-armv6-musl ;;
+            esac
+          done < "$RUNNER_TEMP/ok-binaries"
+          (cd dist && sha256sum * > SHA256SUMS-cli && ls -l)
 
       - name: Create the tag and the release
         if: ${{ inputs.version != '' }}
@@ -102,12 +117,12 @@ jobs:
           cat > notes.md <<EOT
           Binaries for ARMv6 (Raspberry Pi 1/Zero), built from ${GITHUB_SHA}.
 
-          - wordcraft-cli-armv6-musl: the command line tool (convert, text, inspect, render), static, runs on any ARMv6 Linux.
-          - lite_docx-armv6-musl: the small DOCX read/write probe from ports/armv6.
-          Both are checked for ARMv7-only instructions and run on an emulated ARM1176. Not yet tested on real hardware.
+          - lite_docx-armv6-musl: the small DOCX read/write probe from ports/armv6, static.
+          - wordcraft-cli-armv6-musl, only when it passes the same check: the full command line tool. It pulls in a dependency with ARMv7 assembly (ring), so it is often absent.
+          Published binaries contain no ARMv7-only instruction and ran on an emulated ARM1176. Not yet tested on real hardware.
           The desktop window is not built yet (it needs a non-wgpu renderer).
           - wordcraft-armv6-musl-glow, when present: the desktop app with the OpenGL renderer (added by the GUI build; needs Alpine/musl, X11 and OpenGL ES 2 or software Mesa).
           EOT
           gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "WordCraft Lite $VERSION (ARMv6)" --notes-file notes.md --prerelease \
-            dist/wordcraft-cli-armv6-musl dist/lite_docx-armv6-musl dist/SHA256SUMS-cli
+            dist/*
