@@ -15,11 +15,22 @@ xdotool type --delay 50 'Raspberry Pi - ARMv6'
 xdotool key --delay 180 ctrl+Home shift+End ctrl+b ctrl+e
 xdotool key --delay 180 ctrl+End ctrl+shift+Left ctrl+i ctrl+z ctrl+y Right
 sleep 0.5
-xdotool key ctrl+l
-sleep 1
-xdotool type --delay 60 "$tmp/test.docx"
+# Save As appends .docx, and a second attempt cannot overwrite the first file.
 xdotool key ctrl+s
 sleep 1
+xdotool type --delay 55 "$tmp/test"
+xdotool key Return
+sleep 1
+test -s "$tmp/test.docx"
+before=$(stat -c '%i:%y' "$tmp/test.docx")
+xdotool key ctrl+s
+sleep 1
+xdotool type --delay 55 'test.docx'
+xdotool key Return
+sleep 0.5
+xdotool key Escape
+sleep 0.5
+test "$before" = "$(stat -c '%i:%y' "$tmp/test.docx")"
 check_docx() {
 python3 - "$1" <<'PY'
 from xml.etree import ElementTree as ET
@@ -43,11 +54,11 @@ PY
 check_docx "$tmp/test.docx"
 xdotool key ctrl+n
 sleep 0.5
-xdotool key ctrl+l
-sleep 0.5
-xdotool type --delay 60 "$tmp/test.docx"
+# Open remembers the folder. Pick the only document by keyboard.
 xdotool key ctrl+o
-sleep 0.5
+sleep 1
+xdotool key --delay 300 Down Return
+sleep 1
 # Re-export from the GUI import path and check both paragraphs again.
 xdotool key ctrl+l
 sleep 0.5
@@ -55,12 +66,24 @@ xdotool type --delay 40 "$tmp/reopened.docx"
 xdotool key ctrl+s
 sleep 1
 check_docx "$tmp/reopened.docx"
-xdotool key ctrl+l
-sleep 1
-xdotool type --delay 60 "$tmp/test.txt"
 xdotool key ctrl+s
 sleep 1
-import -window "$win" classic.png
+xdotool type --delay 70 'test.txt'
+xdotool key Return
+sleep 1
 printf 'WordCraft Lite\nRaspberry Pi - ARMv6' > "$tmp/expected"
 cmp "$tmp/expected" "$tmp/test.txt"
+# Verify Escape discards a tentative name, not the document.
+xdotool key ctrl+s
+sleep 1
+xdotool type --delay 70 'cancelled'
+xdotool key Escape
+sleep 0.6
+test ! -e "$tmp/cancelled.docx"
+mkdir "$tmp/Letters" "$tmp/Reports"
+xdotool key ctrl+o
+sleep 1
+xdotool key --delay 180 Down Down Down
+sleep 0.6
+import -window "$win" classic.png
 grep -E 'VmRSS|VmHWM' "/proc/$pid/status"

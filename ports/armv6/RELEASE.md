@@ -12,6 +12,10 @@ Untuk setiap penambahan fitur Lite, awali judul commit dengan `feat(lite): ` ata
 4. Nomor minor naik dari tag numerik `v0.X.Y` tertinggi di repositori. Sesudah v0.3.0, urutannya v0.4.0, v0.5.0 dan seterusnya. Tag menunjuk tepat ke SHA build. Pengulangan pada commit yang sudah diberi tag tidak menaikkan nomor. Versi ini terpisah dari `version.workspace` pada Cargo.toml.
 5. Workflow memeriksa identitas run, SHA-256 ZIP, tipe biner dan tangkapan layar. Prarilis publik menyimpan ZIP ARMv6 hard-float, biner ARMv6, ZIP debug desktop Linux x86_64, PNG, ZIP dokumentasi dan `SHA256SUMS.txt`. Batasan GUI di Raspberry Pi fisik dan RAM 256 MB tetap dicantumkan sampai ada pengukuran perangkat.
 
+## Pembersihan artefak mulai v0.4.0
+
+Setelah publikasi, [skrip pembersihan](cleanup-released.sh) memeriksa target tag, keenam digest dan mengunduh ulang aset untuk memverifikasi SHA-256. Bila unduhan gagal atau isinya berbeda, pembersihan berhenti. Workflow hanya menghapus artefak Actions bernama `classic-desktop` dan `wordcraft-lite-armv6-gnueabihf` milik Classic GUI pada commit yang sudah masuk ke riwayat rilis. ZIP dari run rilis harus identik dengan aset publik. Hasil percobaan terdahulu yang telah digantikan ikut dibersihkan, tanpa mengarsipkan setiap versi percobaan. Build lain yang masih berjalan, perubahan yang belum masuk, cache dan aset Releases tetap disimpan.
+
 ## Memeriksa dan memulihkan rilis
 
 - Jalankan `bash ports/armv6/test-feature-tag.sh` dari akar repo untuk menguji keputusan penerbitan dengan riwayat Git sementara.

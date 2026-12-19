@@ -19,7 +19,7 @@ Perubahan setelah v0.2.0 mencakup EDIT-05 dan FORMAT-02. [Tinjauan format seleks
 
 | Menu | Kelompok | Ada | Terbatas | Belum | P1 |
 |---|---:|---:|---:|---:|---:|
-| File | 14 | 1 | 3 | 10 | 9 |
+| File | 14 | 2 | 2 | 10 | 9 |
 | Edit | 9 | 4 | 1 | 4 | 7 |
 | View | 11 | 1 | 6 | 4 | 8 |
 | Insert | 12 | 0 | 1 | 11 | 5 |
@@ -28,7 +28,7 @@ Perubahan setelah v0.2.0 mencakup EDIT-05 dan FORMAT-02. [Tinjauan format seleks
 | Table | 9 | 0 | 0 | 9 | 7 |
 | Window | 3 | 0 | 0 | 3 | 0 |
 | Help | 2 | 0 | 1 | 1 | 0 |
-| **Total** | 81 | 7 | 15 | 59 | 44 |
+| **Total** | 81 | 8 | 14 | 59 | 44 |
 
 ## File
 
@@ -40,7 +40,7 @@ Perubahan setelah v0.2.0 mencakup EDIT-05 dan FORMAT-02. [Tinjauan format seleks
 | FILE-04 | Buka teks biasa | Terbatas | P1 | Buka TXT UTF-8. Uji CRLF dan karakter beraksen. Pilihan encoding lain belum ada. |
 | FILE-05 | Buka RTF | Belum | P2 | Periksa gaya, tab dan paragraf dari berkas RTF. |
 | FILE-06 | Simpan ke berkas aktif | Belum | P1 | Uji penyimpanan atomik dan pemulihan jika ruang habis. Saat ini hanya salinan baru. |
-| FILE-07 | Simpan dengan nama lain | Terbatas | P1 | Ctrl+S membuat TXT atau DOCX baru. Tolak tujuan yang sudah ada. Belum ada dialog penelusuran. |
+| FILE-07 | Simpan dengan nama lain | Ada | P1 | Ctrl+S membuka Save As. Pilih folder dan format TXT atau DOCX. Batal dengan Esc. Nama lama dilindungi. |
 | FILE-08 | Daftar dokumen terakhir | Belum | P3 | Pilih berkas yang baru dibuka dan tangani berkas yang sudah dipindah. |
 | FILE-09 | Properti dokumen | Belum | P3 | Ubah judul dan subjek, lalu buka kembali. |
 | FILE-10 | Ukuran dan orientasi kertas | Belum | P1 | Uji A4 dan ukuran kustom F4 sesuai kertas lokal, tegak dan mendatar. |
@@ -169,7 +169,7 @@ Perubahan setelah v0.2.0 mencakup EDIT-05 dan FORMAT-02. [Tinjauan format seleks
 
 ## Prioritas lanjutan
 
-Lihat [urutan enam tahap dan kriteria penerimaan](REVIEW-ARMv6-2026-12-19.md#urutan-pengembangan-yang-disarankan). Lanjutkan pengujian format dokumen eksternal dan dialog Open serta Save As. Ukur memori sejak awal dan ulangi pada setiap tahap.
+Lihat [urutan enam tahap dan kriteria penerimaan](REVIEW-ARMv6-2026-12-19.md#urutan-pengembangan-yang-disarankan). Dialog Open dan Save As tersedia sejak v0.4.0. Lanjutkan pengujian format dokumen eksternal serta Find dan Replace. Ukur memori sejak awal dan ulangi pada setiap tahap.
 
 Pertahankan ID saat memperbarui baris. Jika menambah kelompok, gunakan nomor baru di akhir bagian. Perbarui ringkasan dan sertakan bukti commit, berkas uji atau run CI. Jangan menaikkan status berdasarkan jumlah ikon atau hasil build saja.
 

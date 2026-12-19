@@ -9,6 +9,7 @@ use wordcraft_doc::StoryRef;
 
 mod classic;
 mod icons;
+mod picker;
 mod rich;
 use classic::Format;
 use rich::{Fields, Rich, Styles};
@@ -96,6 +97,8 @@ struct Editor {
     focus: bool,
     quitting: bool,
     show_path: bool,
+    directory: Option<std::path::PathBuf>,
+    picker: Option<picker::Picker>,
 }
 
 impl Default for Editor {
@@ -122,15 +125,17 @@ impl Default for Editor {
             focus: true,
             quitting: false,
             show_path: false,
+            directory: None,
+            picker: None,
         }
     }
 }
 
 impl Editor {
-    fn replace(&mut self, open: bool) {
+    fn replace(&mut self, open: bool) -> bool {
         if self.dirty {
             self.status = "Save a copy before replacing this draft.".into();
-            return;
+            return false;
         }
         let path = Path::new(&self.path);
         let result = if open { read_draft(path) } else { Ok((String::new(), Styles::default(), "New draft")) };
@@ -141,16 +146,23 @@ impl Editor {
                 self.rich = Rich::new(styles);
                 self.fields = Fields::default();
                 self.text = text;
+                if open {
+                    self.directory = path.parent().map(Path::to_path_buf);
+                }
                 self.path.clear();
                 self.show_path = false;
                 self.revision += 1;
                 self.focus = true;
+                true
             }
-            Err(e) => self.status = format!("Open failed: {e}"),
+            Err(e) => {
+                self.status = format!("Open failed: {e}");
+                false
+            }
         }
     }
 
-    fn save(&mut self) {
+    fn save(&mut self) -> bool {
         match write_copy(Path::new(&self.path), &self.text, &self.rich.styles.borrow()) {
             Ok(()) => {
                 self.dirty = false;
@@ -159,19 +171,25 @@ impl Editor {
                 } else {
                     "TXT copy saved without formatting".into()
                 };
+                self.directory = Path::new(&self.path).parent().map(Path::to_path_buf);
                 self.path.clear();
                 self.show_path = false;
                 self.focus = true;
+                true
             }
-            Err(e) => self.status = format!("Save failed: {e}"),
+            Err(e) => {
+                self.status = format!("Save failed: {e}");
+                false
+            }
         }
     }
 
     fn file_action(&mut self, open: bool) {
-        if !self.show_path || self.path.is_empty() {
-            self.path_focus = true;
-            self.show_path = true;
-            self.status = if open { "Enter a path to import text" } else { "Enter a new filename" }.into();
+        if open && self.dirty {
+            self.status = "Save a copy before replacing this draft.".into();
+        } else if !self.show_path || self.path.is_empty() {
+            let dir = self.directory.clone().filter(|p| p.is_dir()).unwrap_or_else(picker::home);
+            self.picker = Some(picker::Picker::new(open, dir));
         } else if open {
             self.replace(true);
         } else {
@@ -185,20 +203,23 @@ impl eframe::App for Editor {
         let ctx = ui.ctx().clone();
         if ctx.input(|i| i.viewport().close_requested()) && self.dirty {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            self.picker = None;
             self.quitting = true;
         }
-        if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::S)) {
-            self.file_action(false);
-        }
-        if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::O)) {
-            self.file_action(true);
-        }
-        if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::N)) {
-            self.replace(false);
-        }
-        if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::L)) {
-            self.show_path = true;
-            self.path_focus = true;
+        if self.picker.is_none() {
+            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::S)) {
+                self.file_action(false);
+            }
+            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::O)) {
+                self.file_action(true);
+            }
+            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::N)) {
+                self.replace(false);
+            }
+            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::L)) {
+                self.show_path = true;
+                self.path_focus = true;
+            }
         }
         let before = self.fmt;
         let revision = self.revision;
@@ -218,7 +239,11 @@ impl eframe::App for Editor {
             });
         });
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(Color32::from_rgb(122, 128, 137)).inner_margin(6)).show(ui, |ui| self.paper(ui));
-        self.dialogs(&ctx);
+        if self.picker.is_some() {
+            self.show_picker(&ctx);
+        } else {
+            self.dialogs(&ctx);
+        }
         if self.quitting && !self.dirty {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         } else if self.quitting {

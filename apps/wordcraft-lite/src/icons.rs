@@ -188,7 +188,12 @@ pub const COUNT: Icon = [
 pub fn tool(ui: &mut egui::Ui, pixels: &Icon, name: &str, mirror: bool) -> bool {
     let response = ui.add(egui::Button::new("").min_size(vec2(24.0, 22.0)).frame_when_inactive(false));
 
-    let Pos2 { x, y } = response.rect.center();
+    draw(ui, pixels, response.rect, mirror);
+    response.accessible_name(name).on_hover_text(name).clicked()
+}
+
+pub fn draw(ui: &egui::Ui, pixels: &Icon, rect: Rect, mirror: bool) {
+    let Pos2 { x, y } = rect.center();
     let origin = pos2(x.round() - 8.0, y.round() - 8.0);
     for (row, bits) in pixels.iter().enumerate() {
         let index = |col: usize| ((bits >> (4 * if mirror { col } else { 15 - col })) & 15) as usize;
@@ -206,5 +211,4 @@ pub fn tool(ui: &mut egui::Ui, pixels: &Icon, name: &str, mirror: bool) -> bool 
             left = right;
         }
     }
-    response.accessible_name(name).on_hover_text(name).clicked()
 }

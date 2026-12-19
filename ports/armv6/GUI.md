@@ -6,7 +6,7 @@ Ini editor draf X11 untuk Linux. Aplikasi memakai Rust, eframe dengan renderer G
 
 ## Mencoba editor
 
-Untuk Raspberry Pi 1 atau Zero generasi pertama, pilih artefak **wordcraft-lite-armv6-gnueabihf** pada run Classic GUI yang berhasil. Ekstrak ZIP di Raspberry Pi OS 32-bit dengan sesi grafis X11, lalu buka terminal di folder hasil ekstraksi.
+Untuk Raspberry Pi 1 atau Zero generasi pertama, unduh **wordcraft-lite-armv6-gnueabihf.zip** dari [GitHub Releases](https://github.com/isutriadi/wordcraft-lite/releases). Ekstrak ZIP di Raspberry Pi OS 32-bit dengan sesi grafis X11, lalu buka terminal di folder hasil ekstraksi.
 
 ```sh
 chmod +x wordcraft-lite
@@ -15,15 +15,23 @@ chmod +x wordcraft-lite
 
 Jika jendela gagal terbuka, periksa DISPLAY, libX11, libXcursor, libXi, libXrandr, libxkbcommon-x11 dan driver Mesa. Untuk diagnosis, coba `LIBGL_ALWAYS_SOFTWARE=1 ./wordcraft-lite`. Rendering software dapat meningkatkan pemakaian CPU dan RAM. Raspberry Pi OS Lite tanpa X11 belum dapat menampilkan jendela.
 
-## Menggunakan editor setelah v0.2.0
+## Dialog Open dan Save As mulai v0.4.0
+
+- Tekan Ctrl+O untuk membuka atau Ctrl+S untuk menyimpan salinan. Gunakan menu File atau ikon folder dan disket untuk perintah yang sama. Simpan perubahan sebelum membuka dokumen lain.
+- Klik nama lalu Open atau klik dua kali. Dari kolom nama, gunakan panah atas atau bawah dan Enter. Alt+Up menuju induk, Home menuju folder pengguna, Refresh memuat ulang daftar. Ctrl+L di dalam dialog kembali ke kolom nama. Esc atau Cancel membatalkan. Folder terakhir diingat selama sesi.
+- Pilih filter DOCX atau TXT. Both menampilkan keduanya. Save As melengkapi ekstensi yang belum ditulis sesuai pilihan. Nama yang sudah ada ditolak, termasuk ketika berkas muncul tepat sebelum penulisan. TXT hanya menyimpan teks.
+- Daftar menampung maksimal 1.024 entri cocok pertama dalam urutan pembacaan direktori, lalu mengurutkannya dengan folder di depan. Lite hanya menggambar baris yang terlihat. Nama tersembunyi, tautan simbolis dan nama non-UTF-8 tidak muncul. Masukkan jalur lengkap berformat UTF-8 untuk berkas di luar daftar.
+- Uji GUI mencakup simpan DOCX, penolakan penimpaan, buka dengan panah dan Enter, penyimpanan ulang, ekspor TXT dan pembatalan. Uji unit memeriksa filter, folder induk, nama Unicode dan batas daftar.
+
+## Penyuntingan dan akses langsung
 
 Panduan berikut berlaku untuk build yang memuat pemformatan per seleksi. Pada prarilis v0.2.0, format berlaku ke seluruh draf dan impor hanya mengambil teks.
 
-- Ketik di lembar putih. Ctrl+L menampilkan dan memfokuskan kolom File. Gunakan jalur lengkap seperti `/home/pi/Documents/surat.docx`. Setelah mengisi jalur pilih **Open draft** atau tekan Ctrl+O. Periksa pemberitahuan hasil impor pada bilah status.
+- Ketik di lembar putih. Sebagai alternatif dialog, Ctrl+L di editor menampilkan dan memfokuskan kolom File. Gunakan jalur lengkap seperti `/home/pi/Documents/surat.docx`. Setelah mengisi jalur pilih **Open draft** atau tekan Ctrl+O. Periksa pemberitahuan hasil impor pada bilah status.
 - Pilih rentang teks lalu atur font, ukuran, tebal (Ctrl+B), miring (Ctrl+I) atau garis bawah (Ctrl+U). Tanpa seleksi, perubahan huruf berlaku untuk teks selanjutnya. Klik di area draf untuk menggunakan pintasan. Untuk tampilan huruf yang sesuai, gunakan paket sistem `fonts-dejavu-core`. Bila font tidak tersedia, tampilan memakai huruf pengganti.
 - Gunakan Left, Center (Ctrl+E) atau Right (Ctrl+R) untuk paragraf aktif. Saat menyeleksi beberapa paragraf, perataan berhenti di paragraf terakhir yang memuat karakter terpilih. Seleksi yang berakhir tepat di awal paragraf berikutnya tidak mengubah paragraf itu.
 - Pilih persentase zoom di toolbar standar. Zoom hanya mengubah tampilan teks. Penggaris menunjukkan skala visual, bukan ukuran untuk mencetak. Menu View dapat menyembunyikan penggaris atau toolbar format.
-- Ctrl+L lalu masukkan jalur tujuan **baru**. Pilih **Save copy** atau tekan Ctrl+S. Folder harus sudah ada. DOCX menyimpan format per rentang dan perataan paragraf, TXT hanya teks. Jika penyimpanan gagal karena ruang habis, periksa kemungkinan keluaran parsial.
+- Untuk menyimpan langsung lewat kolom File, tekan Ctrl+L lalu masukkan jalur tujuan **baru**. Pilih **Save copy** atau tekan Ctrl+S. Folder harus sudah ada. DOCX menyimpan format per rentang dan perataan paragraf, TXT hanya teks. Jika penyimpanan gagal karena ruang habis, periksa kemungkinan keluaran parsial.
 - Ctrl+N membuat draf kosong setelah perubahan disimpan. Ctrl+Z dan Ctrl+Y mengurungkan dan mengulangi perubahan teks serta format. Riwayat dibatasi hingga 32 keadaan dan anggaran data 2 MiB per arah, sehingga draf panjang menyimpan lebih sedikit langkah. Tools membuka hitungan kata. Table menyisipkan teks bertab tanpa membuat sel tabel.
 - Lihat [matriks acuan Word 2002](../../docs/WORD-2002-CHECKLIST.md) untuk memeriksa fitur, prioritas dan keterbatasan.
 

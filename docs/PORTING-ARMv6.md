@@ -62,3 +62,7 @@ Versi ini diterbitkan sebagai prarilis [v0.2.0](https://github.com/isutriadi/wor
 ## Versi pengembangan sesudah v0.2.0
 
 Baca [tinjauan format per seleksi dan per paragraf](REVIEW-ARMv6-2026-12-19-selection.md) untuk hasil pengujian terbaru. Dokumen teks sederhana kini dapat dibuka kembali dengan format dasar. Pengukuran pada Raspberry Pi fisik masih diperlukan.
+
+## Dialog berkas v0.4.0
+
+Gunakan [Open dan Save As](../ports/armv6/GUI.md) untuk menelusuri folder tanpa pustaka GUI tambahan. Penelusuran membatasi daftar ke 1.024 entri dan menggunakan kembali ikon 4 bit. Ukur waktu membuka folder dan memori pada Pi. Berikutnya, prioritaskan pencarian dan penggantian teks dengan perlindungan format serta undo. Ambil build di [Releases](https://github.com/isutriadi/wordcraft-lite/releases) karena artefak sementara dibersihkan setelah verifikasi.

@@ -95,10 +95,10 @@ impl Editor {
                 if item(ui, "New     Ctrl+N") {
                     self.replace(false);
                 }
-                if item(ui, "Open draft...     Ctrl+O") {
+                if item(ui, "Open...     Ctrl+O") {
                     self.file_action(true);
                 }
-                if item(ui, "Save copy...     Ctrl+S") {
+                if item(ui, "Save As...     Ctrl+S") {
                     self.file_action(false);
                 }
                 ui.separator();
@@ -188,10 +188,10 @@ impl Editor {
             if tool(ui, &icons::NEW, "New (Ctrl+N)", false) {
                 self.replace(false);
             }
-            if tool(ui, &icons::OPEN, "Open draft (Ctrl+O)", false) {
+            if tool(ui, &icons::OPEN, "Open (Ctrl+O)", false) {
                 self.file_action(true);
             }
-            if tool(ui, &icons::SAVE, "Save copy (Ctrl+S)", false) {
+            if tool(ui, &icons::SAVE, "Save As (Ctrl+S)", false) {
                 self.file_action(false);
             }
             ui.separator();
@@ -257,7 +257,7 @@ impl Editor {
     }
 
     pub(super) fn toolbar(&mut self, ui: &mut Ui) {
-        if !self.path_focus && ui.memory(|m| m.has_focus(egui::Id::unique(("body", self.revision)))) {
+        if self.picker.is_none() && !self.path_focus && ui.memory(|m| m.has_focus(egui::Id::unique(("body", self.revision)))) {
             if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::E)) {
                 self.fmt.align = Align::Center;
                 self.fields.align = true;
@@ -336,8 +336,9 @@ impl Editor {
         if self.help {
             egui::Window::new("WordCraft Lite").open(&mut self.help).show(ctx, |ui| {
                 ui.label("Ctrl+L     Enter a file path");
-                ui.label("Ctrl+O     Import TXT or basic DOCX");
-                ui.label("Ctrl+S     Save a new copy without overwriting");
+                ui.label("Ctrl+O     Open TXT or basic DOCX");
+                ui.label("Ctrl+S     Save As (new file only)");
+                ui.label("File dialog: Up/Down to select, Enter to open, Alt+Up for parent, Esc to cancel.");
                 ui.label("Select text to style it. Alignment affects touched paragraphs.");
                 ui.label("Ruler ticks show approximate screen units, not print dimensions.");
             });
