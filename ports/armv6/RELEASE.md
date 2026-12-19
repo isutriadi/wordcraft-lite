@@ -1,25 +1,24 @@
 # Penerbitan WordCraft Lite
 
-Untuk versi v0.2.0 gunakan [halaman rilis](https://github.com/isutriadi/wordcraft-lite/releases/tag/v0.2.0). Semua unduhan disalin sebagai aset GitHub Release. Hapus artefak Actions hanya setelah memeriksa unduhan rilis. Menghapus rilis atau asetnya akan menghilangkan salinan tersebut.
+[Prarilis v0.3.0](https://github.com/isutriadi/wordcraft-lite/releases/tag/v0.3.0) memuat format per seleksi, perataan per paragraf dan penyimpanan ulang DOCX teks sederhana. Sumbernya [528f28f](https://github.com/isutriadi/wordcraft-lite/commit/528f28f1cd8f8eff32b3b18afa3b3582efb4a05c), dari [build 50456243580](https://github.com/isutriadi/wordcraft-lite/actions/runs/50456243580) melalui [workflow penerbitan](https://github.com/isutriadi/wordcraft-lite/actions/runs/50459472631).
 
-## Cara kerja
+## Setiap build fitur mendapat tag
 
-1. Gunakan hasil Classic GUI yang sukses dari push ke `port/armv6-classic-gui` atau jalankan Classic GUI secara manual pada `main` setelah perubahan workflow ini digabung. Hanya run dari repositori ini yang dapat dipakai. Run pull request tidak memenuhi syarat penerbitan. Ambil SHA lengkap dan nomor run yang berhasil.
-2. Siapkan cabang baru `release-lite/vX.Y.Z` dari commit yang sudah diuji. Salin workflow [publish-lite.yml](../../.github/workflows/publish-lite.yml) dan [release.json](release.json) ke cabang baru. Pastikan daftar dokumentasi dan catatan versi di workflow sesuai dengan versi yang akan diterbitkan.
-3. Isi `source` dengan SHA commit yang diuji dan `run` dengan nomor run. Push perubahan berkas tersebut hanya saat penerbitan telah disetujui. Push ini memicu pembuatan tag **vX.Y.Z** dan prarilis publik. Tag menunjuk ke commit aplikasi yang sudah diuji, sedangkan workflow penerbitan tetap berada pada cabang rilis.
-4. Workflow memeriksa identitas sumber dan status pengujian, menolak tag yang sudah ada, memverifikasi kedua ZIP dan menerbitkan enam aset. Paket ARMv6 memakai GNU hard-float. Paket desktop memuat build debug x86_64.
-5. Buka halaman Releases dan periksa bahwa semua aset dapat diunduh. Jika seluruh berkas sudah diunduh dalam satu folder, jalankan `sha256sum -c SHA256SUMS.txt`. Bandingkan SHA tag dengan `source`. Jangan pindahkan tag lama ketika merevisi aplikasi.
+Untuk setiap penambahan fitur Lite, awali judul commit dengan `feat(lite): ` atau `feat: `. Contohnya `feat(lite): tambahkan dialog Open`. Alternatifnya, tulis `[lite-feature]` dalam pesan commit. Saat squash, pertahankan penanda di pesan yang masuk ke cabang tujuan. Tidak perlu mengisi nomor versi. Gunakan `fix:`, `docs:` atau `ci:` untuk perubahan biasa.
 
-Bila artefak sudah kedaluwarsa sebelum penerbitan, jalankan kembali build yang sesuai dan periksa hasilnya. Jangan gunakan artefak dari commit lain untuk tag tersebut.
+1. [Classic GUI](../../.github/workflows/classic-gui.yml) berjalan untuk perubahan terkait Lite di `port/armv6-classic-gui` dan di `main` setelah workflow masuk ke sana. Pull request dan build manual tidak menerbitkan rilis otomatis.
+2. Sesudah uji desktop, GUI X11, lint dan build serta uji ARMv6 berhasil, Classic GUI memanggil [Publish WordCraft Lite](../../.github/workflows/publish-lite.yml). Hanya tahap penerbitan yang memperoleh izin tulis.
+3. [Pemilih tag](feature-tag.sh) mencari fitur sejak tag Lite terakhir yang menjadi leluhur commit. Harus ada perubahan selain Markdown pada `apps/wordcraft-lite`, `crates/doc` atau `crates/docx`. Judul `feat:` atau `feat(scope):` berlaku untuk commit yang menyentuh jalur itu. Penanda eksplisit berlaku juga untuk pesan merge. Satu build merangkum semua fitur yang belum dirilis, termasuk yang sebelumnya gagal diuji.
+4. Nomor minor naik dari tag numerik `v0.X.Y` tertinggi di repositori. Sesudah v0.3.0, urutannya v0.4.0, v0.5.0 dan seterusnya. Tag menunjuk tepat ke SHA build. Pengulangan pada commit yang sudah diberi tag tidak menaikkan nomor. Versi ini terpisah dari `version.workspace` pada Cargo.toml.
+5. Workflow memeriksa identitas run, SHA-256 ZIP, tipe biner dan tangkapan layar. Prarilis publik menyimpan ZIP ARMv6 hard-float, biner ARMv6, ZIP debug desktop Linux x86_64, PNG, ZIP dokumentasi dan `SHA256SUMS.txt`. Batasan GUI di Raspberry Pi fisik dan RAM 256 MB tetap dicantumkan sampai ada pengukuran perangkat.
 
-## Penomoran versi
+## Memeriksa dan memulihkan rilis
 
-Tag Lite (`v0.1.0`, `v0.2.0`) dinomori terpisah dari versi crate. Paket `wordcraft-lite` mewarisi `version.workspace` dari WordCraft induk, saat ini `0.21.0`, sehingga `Cargo.toml` tidak menunjukkan versi Lite. Gunakan nama tag dan SHA di `release.json` sebagai identitas rilis. Jika versi crate kelak diselaraskan dengan tag, lakukan sebelum build yang akan diterbitkan dan perbarui Cargo.lock dalam commit yang sama.
+- Jalankan `bash ports/armv6/test-feature-tag.sh` dari akar repo untuk menguji keputusan penerbitan dengan riwayat Git sementara.
+- Periksa tag, SHA dan enam unduhan di [GitHub Releases](https://github.com/isutriadi/wordcraft-lite/releases) sebelum membersihkan artefak Actions. Setelah mengunduh keenamnya dalam satu folder, jalankan `sha256sum -c SHA256SUMS.txt`. Membersihkan artefak Actions tidak menghapus aset rilis. Menghapus rilis atau asetnya akan menghilangkan salinan tersebut.
+- Jika penerbitan gagal, periksa log, tag dan draf rilis sebelum mencoba ulang. Jangan pindahkan tag lama. Bila artefak kedaluwarsa, bangun ulang commit yang sama dan periksa hasilnya.
+- Untuk penerbitan manual dari build sukses, buat cabang `release-lite/vX.Y.Z` dari commit yang diuji. Di cabang itu saja, isi `source` dan `run` pada [release.json](release.json) dengan SHA lengkap dan ID run. Push perubahan manifest untuk menerbitkan versi yang disetujui. Jalur ini menerima push Classic GUI pada cabang pengembangan atau main dan run manual pada main. Manifest tidak dipakai untuk penomoran otomatis.
 
 ## Jalur CLI tanpa GUI (v0.1.0)
 
 Prarilis [v0.1.0](https://github.com/isutriadi/wordcraft-lite/releases/tag/v0.1.0) memakai workflow lain, [armv6.yml](../../.github/workflows/armv6.yml). Workflow itu membangun `wordcraft-cli` dan contoh `lite_docx` untuk `arm-unknown-linux-musleabihf`, memeriksa instruksi dan atribut ELF ARMv6, lalu menjalankannya di QEMU ARM1176. Jalankan dari tab Actions. Kosongkan `version` untuk build dan pemeriksaan saja. Isi `version` dengan tag baru untuk membuat tag dan prarilis berisi biner yang lolos pemeriksaan. Jalur ini tidak membangun editor GUI.
-
-## Letak berkas
-
-`publish-lite.yml` dan `release.json` juga tersedia di `main` sebagai acuan. Workflow hanya berjalan pada push ke cabang `release-lite/v*`, jadi perubahan di `main` tidak menerbitkan apa pun. `release.json` di `main` masih menunjuk ke v0.2.0. Ganti isinya hanya di cabang rilis yang baru.

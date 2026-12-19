@@ -1,7 +1,14 @@
 name: Classic GUI
 on:
   push:
-    branches: [port/armv6-classic-gui]
+    branches: [port/armv6-classic-gui, main]
+    paths:
+      - 'apps/wordcraft-lite/**'
+      - 'crates/doc/**'
+      - 'crates/docx/**'
+      - 'ports/armv6/**'
+      - '.github/workflows/classic-gui.yml'
+      - '.github/workflows/publish-lite.yml'
   pull_request:
     paths:
       - 'apps/wordcraft-lite/**'
@@ -9,12 +16,13 @@ on:
       - 'crates/docx/**'
       - 'ports/armv6/**'
       - '.github/workflows/classic-gui.yml'
+      - '.github/workflows/publish-lite.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: classic-gui-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   desktop:
     runs-on: ubuntu-24.04
@@ -23,6 +31,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Test feature release decisions
+        run: bash ports/armv6/test-feature-tag.sh
       - run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri libxkbcommon-x11-0
@@ -43,6 +53,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: classic-desktop
+          if-no-files-found: error
           path: |
             target/debug/wordcraft-lite
             classic.png
@@ -73,3 +84,10 @@ jobs:
           name: wordcraft-lite-armv6-gnueabihf
           path: target/arm-unknown-linux-gnueabihf/release/wordcraft-lite
           if-no-files-found: error
+  release:
+    needs: [desktop, armv6]
+    if: github.event_name == 'push' && github.repository == 'isutriadi/wordcraft-lite'
+    permissions:
+      actions: read
+      contents: write
+    uses: ./.github/workflows/publish-lite.yml
