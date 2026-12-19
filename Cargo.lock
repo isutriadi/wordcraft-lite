@@ -9041,6 +9041,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "wordcraft-lite"
+version = "0.21.0"
+dependencies = [
+ "eframe",
+ "wordcraft-doc",
+ "wordcraft-docx",
+]
+
+[[package]]
 name = "wordcraft-mcp"
 version = "0.21.0"
 dependencies = [
