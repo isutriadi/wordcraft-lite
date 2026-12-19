@@ -24,28 +24,36 @@ concurrency:
   group: classic-gui-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check Lite formatting
+        run: |
+          rustup update stable --no-self-update
+          rustup component add rustfmt --toolchain stable
+          cargo +stable fmt --manifest-path apps/wordcraft-lite/Cargo.toml -- --check
+      - name: Test feature release decisions
+        run: bash ports/armv6/test-feature-tag.sh
   desktop:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Test feature release decisions
-        run: bash ports/armv6/test-feature-tag.sh
       - run: |
+          rustup update stable --no-self-update
           sudo apt-get update
           sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri libxkbcommon-x11-0
-          rustup update stable --no-self-update
           # WordCraft Lite is its own Cargo workspace; keep its output in the root target/.
           export CARGO_TARGET_DIR="$PWD/target"
           cargo +stable test --locked --manifest-path apps/wordcraft-lite/Cargo.toml
           cargo +stable build --locked --manifest-path apps/wordcraft-lite/Cargo.toml
-      - name: Check Lite formatting
-        if: always()
-        run: |
-          rustup component add rustfmt --toolchain stable
-          cargo +stable fmt --manifest-path apps/wordcraft-lite/Cargo.toml -- --check
       - name: Exercise the X11 editor on software GL
         run: xvfb-run -a -s '-screen 0 1024x768x24' sh ports/armv6/gui-smoke.sh
         env:
@@ -64,6 +72,7 @@ jobs:
           rustup component add clippy rustfmt --toolchain stable
           cargo +stable clippy --locked --manifest-path apps/wordcraft-lite/Cargo.toml --all-targets -- -D warnings
   armv6:
+    needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -88,6 +97,6 @@ jobs:
     needs: [desktop, armv6]
     if: github.event_name == 'push' && github.repository == 'isutriadi/wordcraft-lite'
     permissions:
-      actions: read
+      actions: write
       contents: write
     uses: ./.github/workflows/publish-lite.yml

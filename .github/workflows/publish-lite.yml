@@ -10,7 +10,7 @@ on:
 
 permissions:
   contents: write
-  actions: read
+  actions: write
 
 concurrency:
   group: publish-lite-versions
@@ -117,6 +117,8 @@ jobs:
 
           Prarilis editor klasik untuk Raspberry Pi 1 dan Zero generasi pertama. Gunakan Raspberry Pi OS 32-bit dengan X11 dan driver OpenGL yang sesuai.
 
+          Editor mendukung dialog Open dan Save As. Gunakan Ctrl+O atau Ctrl+S, pilih folder dengan tombol panah dan Enter, lalu tekan Esc untuk membatalkan. Pilih nama baru agar sumber tetap aman.
+
           | Berkas | Isi |
           |---|---|
           | `wordcraft-lite-armv6-gnueabihf.zip` | Aplikasi ARMv6 32-bit hard-float |
@@ -151,3 +153,8 @@ jobs:
             jq -e --arg sha "$SOURCE_SHA" '.object.sha == $sha'
           printf '[WordCraft Lite %s](%s/%s/releases/tag/%s)\n' \
             "$TAG" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$TAG" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify downloadable release and remove superseded Classic GUI artifacts
+        if: steps.version.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash ports/armv6/cleanup-released.sh
