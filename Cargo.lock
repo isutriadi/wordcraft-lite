@@ -3043,7 +3043,6 @@ dependencies = [
  "egui-wgpu",
  "egui-winit",
  "egui_glow",
- "glow",
  "glutin",
  "glutin-winit",
  "image",
@@ -9039,15 +9038,6 @@ dependencies = [
  "wordcraft-doc",
  "wordcraft-fonts",
  "wordcraft-geom",
-]
-
-[[package]]
-name = "wordcraft-lite"
-version = "0.21.0"
-dependencies = [
- "eframe",
- "wordcraft-doc",
- "wordcraft-docx",
 ]
 
 [[package]]

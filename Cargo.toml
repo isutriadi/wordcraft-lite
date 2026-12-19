@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
+# WordCraft Lite has its own workspace and Cargo.lock: its eframe `glow` feature must not be
+# unified into the desktop app (it changes `eframe::App::on_exit` and the default renderer).
+exclude = ["apps/wordcraft-lite"]
 default-members = ["crates/*", "apps/wordcraft", "apps/wordcraft-cli", "xtask"]
 
 [workspace.metadata.cl]
