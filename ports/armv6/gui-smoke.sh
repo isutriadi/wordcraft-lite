@@ -32,6 +32,7 @@ xdotool key Escape
 sleep 0.5
 test "$before" = "$(stat -c '%i:%y' "$tmp/test.docx")"
 check_docx() {
+echo "Checking $1"
 python3 - "$1" "${2:-ARMv6}" <<'PY'
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -48,7 +49,8 @@ assert len(ps) == 2
 assert ps[0].find(f"{w}pPr/{w}jc").get(w+"val") == "center"
 assert "".join(runs(ps[0], "b")) == "WordCraft Lite"
 assert not "".join(runs(ps[1], "b"))
-assert "".join(runs(ps[1], "i")).strip() == sys.argv[2]
+italic = "".join(runs(ps[1], "i")).strip()
+assert italic == sys.argv[2], (sys.argv[1], italic, sys.argv[2], "".join(t.text or "" for t in ps[1].iter(w+"t")))
 PY
 }
 check_docx "$tmp/test.docx"

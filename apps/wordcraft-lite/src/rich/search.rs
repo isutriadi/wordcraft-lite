@@ -58,6 +58,25 @@ fn hits<'a>(text: &'a str, needle: &'a str) -> impl Iterator<Item = Range<usize>
     })
 }
 
+// X11 may send both an Alt shortcut and a printable character. Remove only
+// the matching text event immediately following that shortcut, before either field edits it.
+fn take_alt(events: &mut Vec<egui::Event>, key: Key, letter: &str) -> bool {
+    let mut pressed = false;
+    let mut paired = false;
+    events.retain(|event| {
+        let skip = paired && matches!(event, egui::Event::Text(s) if s.eq_ignore_ascii_case(letter));
+        paired = match event {
+            egui::Event::Key { key: k, pressed: true, modifiers, .. } => {
+                *k == key && modifiers.alt && !modifiers.ctrl && !modifiers.command && !modifiers.shift
+            }
+            _ => false,
+        };
+        pressed |= paired;
+        !paired && !skip
+    });
+    pressed
+}
+
 impl Editor {
     fn select_hit(&mut self, range: Range<usize>) {
         self.rich.cursor = cursor(range.clone());
@@ -194,6 +213,18 @@ impl Editor {
         let enter = active && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
         let mut action = (again || enter).then_some(Action::Next);
         let mut close = ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape));
+        if search.replace {
+            if ctx.input_mut(|i| take_alt(&mut i.events, Key::W, "w")) {
+                search.focus = false;
+                ctx.memory_mut(|m| m.request_focus(target));
+            }
+            if ctx.input_mut(|i| take_alt(&mut i.events, Key::R, "r")) {
+                action = Some(Action::Replace);
+            }
+            if ctx.input_mut(|i| take_alt(&mut i.events, Key::A, "a")) {
+                action = Some(Action::All);
+            }
+        }
         if search.focus {
             let mut state = egui::TextEdit::load_state(&ctx, query).unwrap_or_default();
             state.cursor.set_char_range(Some(CCursorRange::select_all_str(&search.needle)));
@@ -213,17 +244,14 @@ impl Editor {
             close |= ui.button("Close    Esc").clicked();
         });
         if search.replace {
-            if ctx.input_mut(|i| i.consume_key(Modifiers::ALT, Key::W)) {
-                ctx.memory_mut(|m| m.request_focus(target));
-            }
             ui.horizontal_wrapped(|ui| {
                 ui.add_sized([80.0, 22.0], egui::Label::new("Replace with"));
                 let field = egui::TextEdit::singleline(&mut search.replacement).id(target).char_limit(FIELD_LIMIT).desired_width(210.0);
                 ui.add(field).accessible_name("Replace with").on_hover_text("Focus replacement (Alt+W)");
-                if ui.button("Replace    Alt+R").clicked() || ctx.input_mut(|i| i.consume_key(Modifiers::ALT, Key::R)) {
+                if ui.button("Replace    Alt+R").clicked() {
                     action = Some(Action::Replace);
                 }
-                if ui.button("Replace All    Alt+A").clicked() || ctx.input_mut(|i| i.consume_key(Modifiers::ALT, Key::A)) {
+                if ui.button("Replace All    Alt+A").clicked() {
                     action = Some(Action::All);
                 }
             });
@@ -251,6 +279,16 @@ mod tests {
         e.search.needle = needle.into();
         e.search.replacement = replacement.into();
         e
+    }
+
+    #[test]
+    fn alt_command_does_not_insert_a_letter_or_swallow_normal_typing() {
+        use eframe::egui::{Event, Key, Modifiers};
+        let key = Event::Key { key: Key::A, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::ALT };
+        let mut events = vec![Event::Text("before".into()), key, Event::Text("a".into()), Event::Text("after".into())];
+        assert!(super::take_alt(&mut events, Key::A, "a"));
+        assert!(matches!(&events[..], [Event::Text(a), Event::Text(b)] if a == "before" && b == "after"));
+        assert!(!super::take_alt(&mut events, Key::A, "a"));
     }
 
     #[test]
