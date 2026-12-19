@@ -77,3 +77,12 @@ WordCraft is a Rust word processor targeting Microsoft Word parity, for macOS, W
 - Headless column ([RFC-0052](https://github.com/storytold/craft-contrib/blob/main/rfcs/0052-headless-reach.md)): `cargo xtask parity` marks a catalog feature `headless: yes` only when its command is in the engine registry that `wordcraft-cli` and the MCP server load (never a `ui.*` id). A missing feature takes its `no`/`partial` value and `reach:` (`window`, `os` or `engine-gap`) from `HEADLESS` in `crates/engine/src/catalog.rs`, or reads `unknown`. When a command lands, delete its mark; `headless_marks_are_current` fails on a stale one.
 - Notes and progress: `plan/` is an optional gitignored notebook. Committed: `ROADMAP.md` (progress log), `docs/gaps.md`, `docs/roadmap.md`, `docs/target-app-parity.md`, `docs/architecture.md` and the parity checklists.
 - Contributor credits: `docs/contributors.md`.
+
+## WordCraft Lite (this fork)
+
+This fork adds WordCraft Lite for Raspberry Pi ARMv6 (256 MB system RAM). Its docs are in Indonesian. Read [docs/PORTING-ARMv6.md](docs/PORTING-ARMv6.md) first, then [ports/armv6/GUI.md](ports/armv6/GUI.md), [docs/WORD-2002-CHECKLIST.md](docs/WORD-2002-CHECKLIST.md) and the newest dated review in `docs/REVIEW-ARMv6-*.md`.
+
+- Code: `apps/wordcraft-lite` (classic X11 editor on eframe/Glow; its own Cargo workspace and Cargo.lock, excluded from the root workspace so the `glow` feature never reaches the desktop app; keep its `[patch.crates-io]` pins equal to the root's), `crates/docx/examples/lite_docx.rs` (display-independent DOCX probe) and `ports/armv6/` (build, test and smoke scripts).
+- Checks: `cargo test --locked --manifest-path apps/wordcraft-lite/Cargo.toml` and `cargo clippy` with the same argument plus `--all-targets -- -D warnings`. `cargo xtask ci` does not cover Lite; `.github/workflows/classic-gui.yml` does, on pull requests that touch it. The ARMv6 GUI builds with `ports/armv6/gui-build.sh` in the cross-rs `arm-unknown-linux-gnueabihf` image (`.github/workflows/classic-gui.yml`). The musl CLI and probe build through `.github/workflows/armv6.yml`.
+- Releases: follow [ports/armv6/RELEASE.md](ports/armv6/RELEASE.md). Lite tags (`v0.1.0`, `v0.2.0`) are numbered apart from the workspace crate version inherited from WordCraft.
+- Do not claim Pi or 256 MB support from QEMU, Xvfb or binary size alone. Record device measurements with the protocol in `docs/PORTING-ARMv6.md`.

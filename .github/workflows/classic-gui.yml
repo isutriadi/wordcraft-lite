@@ -1,0 +1,64 @@
+name: Classic GUI
+on:
+  push:
+    branches: [port/armv6-classic-gui]
+  pull_request:
+    paths:
+      - 'apps/wordcraft-lite/**'
+      - 'crates/doc/**'
+      - 'crates/docx/**'
+      - 'ports/armv6/**'
+      - '.github/workflows/classic-gui.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: classic-gui-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri libxkbcommon-x11-0
+          rustup update stable --no-self-update
+          # WordCraft Lite is its own Cargo workspace; keep its output in the root target/.
+          export CARGO_TARGET_DIR="$PWD/target"
+          cargo +stable test --locked --manifest-path apps/wordcraft-lite/Cargo.toml
+          cargo +stable build --locked --manifest-path apps/wordcraft-lite/Cargo.toml
+      - name: Exercise the X11 editor on software GL
+        run: xvfb-run -a -s '-screen 0 1024x768x24' sh ports/armv6/gui-smoke.sh
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: classic-desktop
+          path: |
+            target/debug/wordcraft-lite
+            classic.png
+  armv6:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Cross-build for Raspberry Pi 1 and Zero
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add arm-unknown-linux-gnueabihf
+          docker run --rm -v "$PWD:/work" -w /work \
+            -v "$(rustc --print sysroot):/rust:ro" \
+            ghcr.io/cross-rs/arm-unknown-linux-gnueabihf@sha256:4765f8d472ab71a798c9cb892016fa317c0fef3a226ad5657d3a16a3c62dcb72 \
+            bash -ec 'export PATH="/rust/bin:$PATH"; sh ports/armv6/gui-build.sh'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wordcraft-lite-armv6-gnueabihf
+          path: target/arm-unknown-linux-gnueabihf/release/wordcraft-lite
+          if-no-files-found: error
