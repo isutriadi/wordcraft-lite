@@ -39,7 +39,8 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" > "$RUNNER_TEMP/build.json"
           jq -e --arg sha "$source_sha" --arg repo "$GITHUB_REPOSITORY" '
             .head_sha == $sha and .head_repository.full_name == $repo and
-            .head_branch == "port/armv6-classic-gui" and .event == "push" and
+            ((.head_branch == "port/armv6-classic-gui" and .event == "push") or
+             (.head_branch == "main" and .event == "workflow_dispatch")) and
             .path == ".github/workflows/classic-gui.yml" and .conclusion == "success"
           ' "$RUNNER_TEMP/build.json"
           gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" |
@@ -105,7 +106,7 @@ jobs:
           ./wordcraft-lite
           ```
 
-          **Batas versi ini.** Impor DOCX hanya membaca teks badan. Format berlaku untuk seluruh draf. Simpan hasil ke nama baru. Pengujian mesin dokumen memakai QEMU ARM1176 dan pengujian jendela memakai Linux x86_64. GUI pada Raspberry Pi fisik dan target RAM 256 MB belum terverifikasi.
+          **Batas versi ini.** Editor mendukung format teks dasar dan perataan paragraf. Gambar, tabel dan tata letak sumber belum dipertahankan. Simpan hasil ke nama baru. Pengujian mesin dokumen memakai QEMU ARM1176 dan pengujian jendela memakai Linux x86_64. GUI pada Raspberry Pi fisik dan target RAM 256 MB belum terverifikasi.
           NOTES
           printf '\n[Hasil pengujian](%s/%s/actions/runs/%s) · [Kode sumber](%s/%s/tree/%s)\n' \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$BUILD_RUN" \
