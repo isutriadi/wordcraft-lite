@@ -4,7 +4,7 @@ Untuk versi v0.2.0 gunakan [halaman rilis](https://github.com/isutriadi/wordcraf
 
 ## Cara kerja
 
-1. Workflow Classic GUI membangun aplikasi dan menguji cabang `port/armv6-classic-gui`. Ambil SHA lengkap dan nomor run yang berhasil.
+1. Gunakan hasil Classic GUI yang sukses dari push ke `port/armv6-classic-gui` atau jalankan Classic GUI secara manual pada `main` setelah perubahan workflow ini digabung. Hanya run dari repositori ini yang dapat dipakai. Run pull request tidak memenuhi syarat penerbitan. Ambil SHA lengkap dan nomor run yang berhasil.
 2. Siapkan cabang baru `release-lite/vX.Y.Z` dari commit yang sudah diuji. Salin workflow [publish-lite.yml](../../.github/workflows/publish-lite.yml) dan [release.json](release.json) ke cabang baru. Pastikan daftar dokumentasi dan catatan versi di workflow sesuai dengan versi yang akan diterbitkan.
 3. Isi `source` dengan SHA commit yang diuji dan `run` dengan nomor run. Push perubahan berkas tersebut hanya saat penerbitan telah disetujui. Push ini memicu pembuatan tag **vX.Y.Z** dan prarilis publik. Tag menunjuk ke commit aplikasi yang sudah diuji, sedangkan workflow penerbitan tetap berada pada cabang rilis.
 4. Workflow memeriksa identitas sumber dan status pengujian, menolak tag yang sudah ada, memverifikasi kedua ZIP dan menerbitkan enam aset. Paket ARMv6 memakai GNU hard-float. Paket desktop memuat build debug x86_64.

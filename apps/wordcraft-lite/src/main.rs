@@ -10,8 +10,8 @@ use wordcraft_doc::StoryRef;
 mod classic;
 mod icons;
 mod rich;
-use rich::{Fields, Rich, Styles};
 use classic::Format;
+use rich::{Fields, Rich, Styles};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const LIMIT: usize = 64 * 1024;

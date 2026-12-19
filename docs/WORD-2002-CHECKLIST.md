@@ -4,7 +4,7 @@ Penilaian awal 19 Desember 2026 • [Panduan GUI](../ports/armv6/GUI.md) • [Ta
 
 Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan. Ruang lingkupnya editor Linux `apps/wordcraft-lite`. Fitur aplikasi WordCraft lengkap, CLI, Excel dan PowerPoint tidak masuk hitungan. [Katalog WordCraft utama](target-app-parity.md) membahas produk yang berbeda.
 
-**Kesimpulan untuk pekerjaan kantor.** Lite dapat menyusun draf dan mengekspor salinan DOCX dengan satu format umum. Impor hanya membaca teks badan. Untuk surat berkop, tabel anggaran atau dokumen yang harus dicetak sama persis, simpan sumber asli dan gunakan editor yang mempertahankan tata letak.
+**Kesimpulan untuk pekerjaan kantor.** Versi pengembangan setelah v0.2.0 mengedit gaya per pilihan dan perataan per paragraf serta mempertahankan format dasar DOCX sederhana. Jika struktur dokumen tak didukung, impor dapat beralih ke teks badan saja. Untuk surat berkop, tabel anggaran atau dokumen yang harus dicetak sama persis, simpan sumber asli dan gunakan editor yang mempertahankan tata letak.
 
 ## Cara membaca
 
@@ -15,18 +15,20 @@ Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan.
 
 ## Ringkasan
 
+Perubahan setelah v0.2.0 mencakup EDIT-05 dan FORMAT-02. [Tinjauan format seleksi](REVIEW-ARMv6-2026-12-19-selection.md) mencatat pengujian dan keterbatasan.
+
 | Menu | Kelompok | Ada | Terbatas | Belum | P1 |
 |---|---:|---:|---:|---:|---:|
 | File | 14 | 1 | 3 | 10 | 9 |
-| Edit | 9 | 3 | 2 | 4 | 7 |
+| Edit | 9 | 4 | 1 | 4 | 7 |
 | View | 11 | 1 | 6 | 4 | 8 |
 | Insert | 12 | 0 | 1 | 11 | 5 |
-| Format | 13 | 0 | 3 | 10 | 8 |
+| Format | 13 | 1 | 2 | 10 | 8 |
 | Tools | 8 | 0 | 1 | 7 | 0 |
 | Table | 9 | 0 | 0 | 9 | 7 |
 | Window | 3 | 0 | 0 | 3 | 0 |
 | Help | 2 | 0 | 1 | 1 | 0 |
-| **Total** | 81 | 5 | 17 | 59 | 44 |
+| **Total** | 81 | 7 | 15 | 59 | 44 |
 
 ## File
 
@@ -55,7 +57,7 @@ Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan.
 | EDIT-02 | Pilih sebagian teks | Ada | P1 | Seret tetikus dan uji Shift dengan tombol arah. |
 | EDIT-03 | Pilih semua | Ada | P1 | Pilih seluruh isi dengan Ctrl+A. |
 | EDIT-04 | Potong, salin dan tempel | Terbatas | P1 | Uji Ctrl+X, C dan V. Hanya teks, tanpa gambar atau gaya sumber. |
-| EDIT-05 | Urungkan dan ulangi | Terbatas | P1 | Uji Ctrl+Z dan Ctrl+Y setelah mengetik. Perubahan format global belum tercakup. |
+| EDIT-05 | Urungkan dan ulangi | Ada | P1 | Uji Ctrl+Z dan Ctrl+Y pada teks dan format pilihan. Riwayat dibatasi sesuai ukuran draf. |
 | EDIT-06 | Cari | Belum | P1 | Cari kemunculan berikutnya dan kembali ke awal. |
 | EDIT-07 | Ganti dan ganti semua | Belum | P1 | Ganti frasa berulang dan batalkan hasil sebagai satu tindakan. |
 | EDIT-08 | Lompat ke halaman | Belum | P2 | Masukkan nomor halaman dan pindahkan kursor. |
@@ -67,7 +69,7 @@ Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan.
 |---|---|---|---|---|
 | VIEW-01 | Bilah menu klasik | Ada | P1 | Kesembilan menu dapat dibuka dan urutannya mengikuti acuan. |
 | VIEW-02 | Toolbar standar | Terbatas | P1 | Periksa ikon dokumen, clipboard dan undo. Cetak dan pemeriksa ejaan belum tersedia. |
-| VIEW-03 | Toolbar pemformatan | Terbatas | P1 | Periksa jenis huruf, ukuran, B/I/U dan perataan. Format diterapkan ke seluruh draf. |
+| VIEW-03 | Toolbar pemformatan | Terbatas | P1 | Periksa jenis huruf, ukuran, B/I/U dan perataan. Periksa perubahan pada rentang pilihan dan paragraf aktif. |
 | VIEW-04 | Penggaris horizontal | Terbatas | P1 | Sembunyikan dan tampilkan skala visual. Belum mengatur inden, tab atau ukuran cetak. |
 | VIEW-05 | Penggaris vertikal | Belum | P3 | Ubah margin atas menggunakan penanda. |
 | VIEW-06 | Tampilan penyuntingan biasa | Terbatas | P1 | Gulir satu area teks berkelanjutan. Belum ada pergantian mode tata letak. |
@@ -98,11 +100,11 @@ Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan.
 
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
-| FORMAT-01 | Jenis dan ukuran huruf | Terbatas | P1 | Pilih keluarga DejaVu dan ukuran. Uji properti DOCX. Belum per seleksi. |
-| FORMAT-02 | Tebal, miring, garis bawah | Terbatas | P1 | Ctrl+B, Ctrl+I dan Ctrl+U berlaku ke seluruh draf. Periksa hasil DOCX. |
+| FORMAT-01 | Jenis dan ukuran huruf | Terbatas | P1 | Pilih keluarga DejaVu dan ukuran. Uji properti DOCX. Per seleksi dengan tiga keluarga font dan daftar ukuran terbatas. |
+| FORMAT-02 | Tebal, miring, garis bawah | Ada | P1 | Terapkan Ctrl+B, Ctrl+I dan Ctrl+U ke kata berbeda lalu buka kembali DOCX. |
 | FORMAT-03 | Warna teks dan sorotan | Belum | P2 | Warnai dua rentang berbeda dan buka kembali. |
 | FORMAT-04 | Superskrip dan subskrip | Belum | P2 | Simpan contoh pangkat serta rumus kimia sederhana. |
-| FORMAT-05 | Perataan paragraf | Terbatas | P1 | Kiri, tengah, kanan untuk seluruh draf. Belum ada rata kiri-kanan atau per paragraf. |
+| FORMAT-05 | Perataan paragraf | Terbatas | P1 | Kiri, tengah dan kanan per paragraf. Belum ada rata kiri-kanan. |
 | FORMAT-06 | Inden baris pertama dan gantung | Belum | P1 | Bandingkan awal baris pertama dengan baris lanjutan. |
 | FORMAT-07 | Spasi baris dan paragraf | Belum | P1 | Bandingkan jarak tunggal, 1,5 dan ganda. |
 | FORMAT-08 | Tab dan titik pemandu | Belum | P1 | Ratakan nominal di kanan dengan titik penghubung. |
@@ -167,7 +169,7 @@ Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan.
 
 ## Prioritas lanjutan
 
-Lihat [urutan enam tahap dan kriteria penerimaan](REVIEW-ARMv6-2026-12-19.md#urutan-pengembangan-yang-disarankan). Mulai dari pemformatan per seleksi dan per paragraf, lalu pastikan format tersebut tetap utuh ketika DOCX dibuka kembali di GUI. Ukur memori sejak awal dan ulangi pada setiap tahap.
+Lihat [urutan enam tahap dan kriteria penerimaan](REVIEW-ARMv6-2026-12-19.md#urutan-pengembangan-yang-disarankan). Lanjutkan pengujian format dokumen eksternal dan dialog Open serta Save As. Ukur memori sejak awal dan ulangi pada setiap tahap.
 
 Pertahankan ID saat memperbarui baris. Jika menambah kelompok, gunakan nomor baru di akhir bagian. Perbarui ringkasan dan sertakan bukti commit, berkas uji atau run CI. Jangan menaikkan status berdasarkan jumlah ikon atau hasil build saja.
 

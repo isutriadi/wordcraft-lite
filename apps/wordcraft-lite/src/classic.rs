@@ -1,6 +1,6 @@
 use super::{Editor, LIMIT, icons};
-use eframe::egui::{self, Align, Align2, Color32, Event, FontFamily, FontId, Key, Modifiers, RichText, Stroke, Ui, ViewportCommand, vec2};
 use crate::rich::Fields;
+use eframe::egui::{self, Align, Align2, Color32, Event, FontFamily, FontId, Key, Modifiers, RichText, Stroke, Ui, ViewportCommand, vec2};
 
 const FACE: Color32 = Color32::from_rgb(236, 233, 216);
 const EDGE: Color32 = Color32::from_rgb(154, 153, 139);
@@ -378,7 +378,6 @@ impl Editor {
             });
         });
     }
-
 }
 
 #[cfg(test)]

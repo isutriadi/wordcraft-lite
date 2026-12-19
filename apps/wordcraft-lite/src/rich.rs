@@ -63,11 +63,21 @@ impl Format {
     }
 
     fn patch(&mut self, before: Self, after: Self, force: Fields) {
-        if before.family != after.family || force.family { self.family = after.family; }
-        if before.size != after.size || force.size { self.size = after.size; }
-        if before.bold != after.bold || force.reset { self.bold = after.bold; }
-        if before.italic != after.italic || force.reset { self.italic = after.italic; }
-        if before.underline != after.underline || force.reset { self.underline = after.underline; }
+        if before.family != after.family || force.family {
+            self.family = after.family;
+        }
+        if before.size != after.size || force.size {
+            self.size = after.size;
+        }
+        if before.bold != after.bold || force.reset {
+            self.bold = after.bold;
+        }
+        if before.italic != after.italic || force.reset {
+            self.italic = after.italic;
+        }
+        if before.underline != after.underline || force.reset {
+            self.underline = after.underline;
+        }
         self.align = Align::Min;
     }
 }
@@ -89,10 +99,7 @@ impl Fields {
 
 impl Styles {
     pub fn uniform(text: &str, f: Format) -> Self {
-        Self {
-            chars: vec![Format { align: Align::Min, ..f }; text.chars().count()],
-            paragraphs: vec![f.align; breaks(text) + 1],
-        }
+        Self { chars: vec![Format { align: Align::Min, ..f }; text.chars().count()], paragraphs: vec![f.align; breaks(text) + 1] }
     }
 
     // Avoid applying run offsets to a flattened table, graphic or field.
@@ -102,8 +109,12 @@ impl Styles {
         let mut lines = text.split('\n');
         for block in &doc.body {
             let p = block.as_para()?;
-            if lines.next()? != p.text || !p.objects.is_empty() { return None; }
-            if !paragraphs.is_empty() { chars.push(Format::default()); }
+            if lines.next()? != p.text || !p.objects.is_empty() {
+                return None;
+            }
+            if !paragraphs.is_empty() {
+                chars.push(Format::default());
+            }
             paragraphs.push(match p.props.align {
                 Some(wordcraft_doc::Align::Center) => Align::Center,
                 Some(wordcraft_doc::Align::Right) => Align::Max,
@@ -116,9 +127,13 @@ impl Styles {
                 chars.extend(std::iter::repeat_n(Format::from_props(&run.props), chunk.chars().count()));
                 offset = end;
             }
-            if offset != p.text.len() { return None; }
+            if offset != p.text.len() {
+                return None;
+            }
         }
-        if lines.next().is_some() || paragraphs.is_empty() { return None; }
+        if lines.next().is_some() || paragraphs.is_empty() {
+            return None;
+        }
         Some(Self { chars, paragraphs })
     }
 
@@ -179,7 +194,9 @@ impl Styles {
             let f = chunk[0];
             let mut style = egui::TextFormat::simple(f.font(zoom), Color32::BLACK);
             style.italics = f.italic;
-            if f.underline { style.underline = egui::Stroke::new(1.0, Color32::BLACK); }
+            if f.underline {
+                style.underline = egui::Stroke::new(1.0, Color32::BLACK);
+            }
             job.append(&text[start..end], 0.0, style);
             start = end;
         }
@@ -197,7 +214,9 @@ impl Styles {
                     Align::Center => spare * 0.5,
                     Align::Max => spare,
                 };
-                if row.ends_with_newline { para += 1; }
+                if row.ends_with_newline {
+                    para += 1;
+                }
             }
             g.rect.max.x = g.rect.max.x.max(width);
             g.mesh_bounds.max.x += width;
@@ -215,8 +234,7 @@ struct Snapshot {
 
 impl Snapshot {
     fn size(&self) -> usize {
-        self.text.capacity() + self.styles.chars.capacity() * size_of::<Format>()
-            + self.styles.paragraphs.capacity() * size_of::<Align>()
+        self.text.capacity() + self.styles.chars.capacity() * size_of::<Format>() + self.styles.paragraphs.capacity() * size_of::<Align>()
     }
 }
 
@@ -266,17 +284,22 @@ struct Buffer<'a> {
 impl Buffer<'_> {
     fn checkpoint(&mut self) {
         if self.original.is_none() {
-            self.original = Some(Snapshot {
-                text: self.text.clone(), styles: self.styles.borrow().clone(), cursor: self.cursor, typing: self.typing,
-            });
+            self.original =
+                Some(Snapshot { text: self.text.clone(), styles: self.styles.borrow().clone(), cursor: self.cursor, typing: self.typing });
         }
     }
 }
 
 impl TextBuffer for Buffer<'_> {
-    fn is_mutable(&self) -> bool { true }
-    fn as_str(&self) -> &str { self.text }
-    fn type_id(&self) -> std::any::TypeId { std::any::TypeId::of::<Buffer<'static>>() }
+    fn is_mutable(&self) -> bool {
+        true
+    }
+    fn as_str(&self) -> &str {
+        self.text
+    }
+    fn type_id(&self) -> std::any::TypeId {
+        std::any::TypeId::of::<Buffer<'static>>()
+    }
 
     fn insert_text(&mut self, text: &str, at: CharIndex) -> usize {
         self.checkpoint();
@@ -291,7 +314,9 @@ impl TextBuffer for Buffer<'_> {
     }
 
     fn delete_char_range(&mut self, r: Range<CharIndex>) {
-        if r.is_empty() { return; }
+        if r.is_empty() {
+            return;
+        }
         self.checkpoint();
         let p = paragraph(self.text, r.start.0);
         let last = paragraph(self.text, r.end.0);
@@ -312,9 +337,7 @@ impl Editor {
             return;
         }
         let styles = self.rich.styles.get_mut();
-        push(&mut self.rich.undo, Snapshot {
-            text: self.text.clone(), styles: styles.clone(), cursor: self.rich.cursor, typing: before,
-        });
+        push(&mut self.rich.undo, Snapshot { text: self.text.clone(), styles: styles.clone(), cursor: self.rich.cursor, typing: before });
         self.rich.redo.clear();
         styles.apply(&self.text, range, before, self.fmt, fields);
         self.dirty = true;
@@ -333,7 +356,9 @@ impl Editor {
                     Some(Key::Y)
                 } else if i.consume_key(Modifiers::COMMAND, Key::Z) {
                     Some(Key::Z)
-                } else { None }
+                } else {
+                    None
+                }
             }),
             _ => None,
         };
@@ -363,16 +388,17 @@ impl Editor {
         let typing = self.fmt;
         let styles = &self.rich.styles;
         let zoom = self.zoom;
-        let mut layout = |ui: &Ui, text: &dyn TextBuffer, width: f32| {
-            styles.borrow().layout(ui, text.as_str(), width, zoom, typing)
-        };
-        let mut buffer = Buffer {
-            text: &mut self.text, styles, typing, cursor: self.rich.cursor, original: None,
-        };
+        let mut layout = |ui: &Ui, text: &dyn TextBuffer, width: f32| styles.borrow().layout(ui, text.as_str(), width, zoom, typing);
+        let mut buffer = Buffer { text: &mut self.text, styles, typing, cursor: self.rich.cursor, original: None };
         let mut out = egui::TextEdit::multiline(&mut buffer)
-            .id(id).font(typing.font(zoom)).layouter(&mut layout)
-            .desired_width(f32::INFINITY).desired_rows(36).char_limit(LIMIT)
-            .frame(egui::Frame::NONE).show(ui);
+            .id(id)
+            .font(typing.font(zoom))
+            .layouter(&mut layout)
+            .desired_width(f32::INFINITY)
+            .desired_rows(36)
+            .char_limit(LIMIT)
+            .frame(egui::Frame::NONE)
+            .show(ui);
         // Text-only undo snapshots would silently discard rich styles.
         out.state.clear_undoer();
         out.state.store(ui.ctx(), id);
@@ -428,9 +454,7 @@ mod tests {
     #[test]
     fn history_handles_backwards_selection_and_a_caret_on_a_blank_line() {
         let text = "abc\n\nxyz";
-        let mut editor = Editor {
-            text: text.into(), rich: Rich::new(Styles::uniform(text, Format::default())), ..Editor::default()
-        };
+        let mut editor = Editor { text: text.into(), rich: Rich::new(Styles::uniform(text, Format::default())), ..Editor::default() };
         editor.rich.cursor = selection(3, 1);
         let before = editor.fmt;
         editor.fmt.bold = true;

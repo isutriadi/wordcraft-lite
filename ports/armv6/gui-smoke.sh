@@ -20,7 +20,8 @@ sleep 1
 xdotool type --delay 60 "$tmp/test.docx"
 xdotool key ctrl+s
 sleep 1
-python3 - "$tmp/test.docx" <<'PY'
+check_docx() {
+python3 - "$1" <<'PY'
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 import sys
@@ -38,6 +39,8 @@ assert "".join(runs(ps[0], "b")) == "WordCraft Lite"
 assert not "".join(runs(ps[1], "b"))
 assert "".join(runs(ps[1], "i")).strip() == "ARMv6"
 PY
+}
+check_docx "$tmp/test.docx"
 xdotool key ctrl+n
 sleep 0.5
 xdotool key ctrl+l
@@ -45,6 +48,13 @@ sleep 0.5
 xdotool type --delay 60 "$tmp/test.docx"
 xdotool key ctrl+o
 sleep 0.5
+# Re-export from the GUI import path and check both paragraphs again.
+xdotool key ctrl+l
+sleep 0.5
+xdotool type --delay 40 "$tmp/reopened.docx"
+xdotool key ctrl+s
+sleep 1
+check_docx "$tmp/reopened.docx"
 xdotool key ctrl+l
 sleep 1
 xdotool type --delay 60 "$tmp/test.txt"

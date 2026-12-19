@@ -53,8 +53,12 @@ Pada [pengujian awal](https://github.com/isutriadi/wordcraft-lite/actions/runs/5
 
 Belum ada hasil pengujian jendela dengan driver grafis Raspberry Pi. Prioritas berikutnya adalah mengukur RAM sistem, batas GPU dan latensi input di Pi 256 MB serta memastikan data hasil impor tetap aman. Ukur kembali dengan dokumen uji beberapa ukuran sebelum mengembangkan dukungan tata letak.
 
-## Acuan versi klasik
+## Acuan versi klasik v0.2.0
 
 Gunakan [matriks Word 2002](WORD-2002-CHECKLIST.md) untuk menilai kemampuan GUI Lite dan [panduan editor](../ports/armv6/GUI.md) untuk mencobanya. Sejak revisi toolbar, keterangan sebelumnya tentang ekspor teks saja berlaku untuk prototipe awal. Versi ini menuliskan satu format umum ke salinan DOCX. Impor tetap mengambil teks tanpa gaya.
 
 Versi ini diterbitkan sebagai prarilis [v0.2.0](https://github.com/isutriadi/wordcraft-lite/releases/tag/v0.2.0) dari commit c49f4b5. Prarilis [v0.1.0](https://github.com/isutriadi/wordcraft-lite/releases/tag/v0.1.0) berisi CLI dan alat uji DOCX musl tanpa GUI. Cara penerbitan kedua jalur ada di [RELEASE.md](../ports/armv6/RELEASE.md).
+
+## Versi pengembangan sesudah v0.2.0
+
+Baca [tinjauan format per seleksi dan per paragraf](REVIEW-ARMv6-2026-12-19-selection.md) untuk hasil pengujian terbaru. Dokumen teks sederhana kini dapat dibuka kembali dengan format dasar. Pengukuran pada Raspberry Pi fisik masih diperlukan.
