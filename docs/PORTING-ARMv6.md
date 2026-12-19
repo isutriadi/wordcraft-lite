@@ -50,3 +50,7 @@ Cabang `port/armv6-classic-gui` menambahkan paket `wordcraft-lite`. Baca [cara m
 Pada [pengujian awal](https://github.com/isutriadi/wordcraft-lite/actions/runs/50422157582) berkas ELF memiliki atribut ARMv6, VFPv2 dan ABI hard-float. Pengujian mesin dokumen di QEMU ARM1176 memeriksa simpan salinan DOCX, baca kembali, penolakan penimpaan serta perlindungan draf. Jendela diuji di Linux x86_64 dengan Xvfb dan Mesa software GL. Skrip mengetik dua baris, menyimpan, membandingkan hasil per byte dan menangkap layar. VmRSS dan VmHWM proses masing-masing 122.476 KiB (119,6 MiB) pada sampel desktop debug ini.
 
 Belum ada hasil pengujian jendela dengan driver grafis Raspberry Pi. Prioritas berikutnya adalah mengukur RAM sistem, batas GPU dan latensi input di Pi 256 MB serta memastikan data hasil impor tetap aman. Ukur kembali dengan dokumen uji beberapa ukuran sebelum mengembangkan dukungan tata letak.
+
+## Acuan versi klasik
+
+Gunakan [matriks Word 2002](WORD-2002-CHECKLIST.md) untuk menilai kemampuan GUI Lite dan [panduan editor](../ports/armv6/GUI.md) untuk mencobanya. Sejak revisi toolbar, keterangan sebelumnya tentang ekspor teks saja berlaku untuk prototipe awal. Versi ini menuliskan satu format umum ke salinan DOCX. Impor tetap mengambil teks tanpa gaya.

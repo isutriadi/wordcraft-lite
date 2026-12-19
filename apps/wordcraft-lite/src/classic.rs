@@ -217,6 +217,11 @@ impl Editor {
     }
 
     pub(super) fn toolbar(&mut self, ui: &mut Ui) {
+        if !self.path_focus && !self.show_path {
+            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::B)) { self.fmt.bold ^= true; }
+            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::I)) { self.fmt.italic ^= true; }
+            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::U)) { self.fmt.underline ^= true; }
+        }
         self.menus(ui);
         ui.separator();
         self.standard(ui);
@@ -313,7 +318,7 @@ impl Editor {
     }
 
     fn body(&mut self, ui: &mut Ui) {
-        let id = egui::Id::new(("body", self.revision));
+        let id = egui::Id::unique(("body", self.revision));
         if self.focus || self.action.is_some() {
             ui.ctx().memory_mut(|m| m.request_focus(id));
             self.focus = false;
@@ -334,8 +339,10 @@ impl Editor {
             job.keep_trailing_whitespace = true;
             ui.fonts_mut(|fonts| fonts.layout_job(job))
         };
+        let mut alignment = Align2::LEFT_TOP;
+        alignment.set_x(f.align);
         let response = ui.add(egui::TextEdit::multiline(&mut self.text).id(id)
-            .font(font.clone()).horizontal_align(f.align).layouter(&mut layout)
+            .font(font.clone()).align(alignment).layouter(&mut layout)
             .desired_width(f32::INFINITY).desired_rows(36).char_limit(LIMIT).frame(egui::Frame::NONE));
         if response.changed() {
             self.dirty = true;

@@ -184,11 +184,6 @@ impl eframe::App for Editor {
         }
         let before = self.fmt;
         let revision = self.revision;
-        if !self.path_focus && !self.show_path {
-            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::B)) { self.fmt.bold ^= true; }
-            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::I)) { self.fmt.italic ^= true; }
-            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::U)) { self.fmt.underline ^= true; }
-        }
         egui::Panel::top("tools").show(ui, |ui| self.toolbar(ui));
         if before != self.fmt && revision == self.revision {
             self.dirty = true;
