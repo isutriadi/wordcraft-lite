@@ -5,7 +5,11 @@ use std::io::{Read, Write};
 use std::path::Path;
 
 use eframe::egui::{self, Color32, Key, Modifiers, ViewportCommand};
-use wordcraft_doc::{Document, StoryRef};
+use wordcraft_doc::StoryRef;
+
+mod classic;
+mod icons;
+use classic::Format;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const LIMIT: usize = 64 * 1024;
@@ -42,10 +46,10 @@ fn read_draft(path: &Path) -> Result<String> {
     Ok(text)
 }
 
-fn write_copy(path: &Path, text: &str) -> Result<()> {
+fn write_copy(path: &Path, text: &str, fmt: Format) -> Result<()> {
     let package;
     let bytes = if is_docx(path)? {
-        package = wordcraft_docx::write(&Document::from_text(text))?;
+        package = wordcraft_docx::write(&fmt.document(text))?;
         if wordcraft_docx::read(&package)?.plain_text(StoryRef::Body) != text {
             return Err("DOCX conversion changed the text. Save as TXT instead.".into());
         }
@@ -64,7 +68,17 @@ struct Editor {
     path: String,
     status: String,
     dirty: bool,
-    font: f32,
+    fmt: Format,
+    ruler: bool,
+    format_bar: bool,
+    zoom: u16,
+    count: bool,
+    help: bool,
+    grid: bool,
+    cols: usize,
+    rows: usize,
+    path_focus: bool,
+    action: Option<egui::Event>,
     revision: u64,
     focus: bool,
     quitting: bool,
@@ -78,11 +92,21 @@ impl Default for Editor {
             path: String::new(),
             status: "Ready".into(),
             dirty: false,
-            font: 17.0,
+            fmt: Format::default(),
+            ruler: true,
+            format_bar: true,
+            zoom: 100,
+            count: false,
+            help: false,
+            grid: false,
+            cols: 3,
+            rows: 2,
+            path_focus: false,
+            action: None,
             revision: 0,
             focus: true,
             quitting: false,
-            show_path: true,
+            show_path: false,
         }
     }
 }
@@ -99,6 +123,7 @@ impl Editor {
             Ok(text) => {
                 self.status = if open { "Imported text only. Use a new name to save." } else { "New draft" }.into();
                 self.text = text;
+                self.fmt = Format::default();
                 self.path.clear();
                 self.revision += 1;
                 self.focus = true;
@@ -108,78 +133,31 @@ impl Editor {
     }
 
     fn save(&mut self) {
-        self.show_path = true;
-        match write_copy(Path::new(&self.path), &self.text) {
+        match write_copy(Path::new(&self.path), &self.text, self.fmt) {
             Ok(()) => {
                 self.dirty = false;
-                self.status = "Copy saved. Next save requires another filename.".into();
+                self.status = if is_docx(Path::new(&self.path)).unwrap_or(false) {
+                    "DOCX copy saved".into()
+                } else {
+                    "TXT copy saved without formatting".into()
+                };
+                self.path.clear();
+                self.show_path = false;
+                self.focus = true;
             }
             Err(e) => self.status = format!("Save failed: {e}"),
         }
     }
 
-    fn toolbar(&mut self, ui: &mut egui::Ui) {
-        egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button("File", |ui| {
-                if ui.button("New   Ctrl+N").clicked() {
-                    self.replace(false);
-                    ui.close();
-                }
-                if ui.button("Import text from path   Ctrl+O").clicked() {
-                    self.replace(true);
-                    ui.close();
-                }
-                if ui.button("Save a copy   Ctrl+S").clicked() {
-                    self.save();
-                    ui.close();
-                }
-                if ui.button("Exit").clicked() {
-                    self.quitting = true;
-                    ui.close();
-                }
-            });
-            ui.menu_button("Insert", |ui| {
-                if ui.button("Append a separator").clicked() && self.text.chars().count() + 5 <= LIMIT {
-                    self.text.push_str("\n---\n");
-                    self.dirty = true;
-                    ui.close();
-                }
-            });
-            ui.menu_button("View", |ui| {
-                ui.checkbox(&mut self.show_path, "File toolbar");
-                if ui.button("Reset text size").clicked() {
-                    self.font = 17.0;
-                    ui.close();
-                }
-            });
-        });
-        ui.horizontal_wrapped(|ui| {
-            if ui.button("New").clicked() {
-                self.replace(false);
-            }
-            if ui.button("Open text").clicked() {
-                self.replace(true);
-            }
-            if ui.button("Save copy").clicked() {
-                self.save();
-            }
-            ui.separator();
-            if ui.button("A-").clicked() {
-                self.font = (self.font - 2.0).max(11.0);
-            }
-            if ui.button("A+").clicked() {
-                self.font = (self.font + 2.0).min(33.0);
-            }
-            ui.label("Draft view   |   Text only, no document formatting");
-        });
-        if self.show_path {
-            ui.horizontal(|ui| {
-                ui.label("File");
-                let path = ui.add(egui::TextEdit::singleline(&mut self.path).hint_text("Path to a .txt or .docx file").desired_width(f32::INFINITY));
-                if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::L)) {
-                    path.request_focus();
-                }
-            });
+    fn file_action(&mut self, open: bool) {
+        if !self.show_path || self.path.is_empty() {
+            self.path_focus = true;
+            self.show_path = true;
+            self.status = if open { "Enter a path to import text" } else { "Enter a new filename" }.into();
+        } else if open {
+            self.replace(true);
+        } else {
+            self.save();
         }
     }
 }
@@ -192,42 +170,44 @@ impl eframe::App for Editor {
             self.quitting = true;
         }
         if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::S)) {
-            self.save();
+            self.file_action(false);
         }
         if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::O)) {
-            self.replace(true);
+            self.file_action(true);
         }
         if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::N)) {
             self.replace(false);
         }
+        if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::L)) {
+            self.show_path = true;
+            self.path_focus = true;
+        }
+        let before = self.fmt;
+        let revision = self.revision;
+        if !self.path_focus && !self.show_path {
+            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::B)) { self.fmt.bold ^= true; }
+            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::I)) { self.fmt.italic ^= true; }
+            if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::U)) { self.fmt.underline ^= true; }
+        }
         egui::Panel::top("tools").show(ui, |ui| self.toolbar(ui));
+        if before != self.fmt && revision == self.revision {
+            self.dirty = true;
+            self.status = "Whole draft formatted".into();
+        }
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(if self.dirty { "Modified" } else { "Draft" });
+                ui.separator();
+                ui.label(format!("{} words", self.text.split_whitespace().count()));
                 ui.separator();
                 ui.label(format!("{} / {LIMIT}", self.text.chars().count()));
                 ui.separator();
                 ui.label(&self.status);
             });
         });
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(Color32::from_gray(128)).inner_margin(12)).show(ui, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                egui::Frame::NONE.fill(Color32::WHITE).inner_margin(22).show(ui, |ui| {
-                    let response = ui.add(egui::TextEdit::multiline(&mut self.text)
-                        .id_salt(("draft", self.revision))
-                        .font(egui::FontId::proportional(self.font))
-                        .desired_width(f32::INFINITY).desired_rows(24).char_limit(LIMIT).frame(egui::Frame::NONE));
-                    if self.focus {
-                        response.request_focus();
-                        self.focus = false;
-                    }
-                    if response.changed() {
-                        self.dirty = true;
-                        self.status = "Editing".into();
-                    }
-                });
-            });
-        });
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(Color32::from_rgb(122, 128, 137)).inner_margin(6))
+            .show(ui, |ui| self.paper(ui));
+        self.dialogs(&ctx);
         if self.quitting && !self.dirty {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         } else if self.quitting {
@@ -253,7 +233,11 @@ fn main() -> eframe::Result {
     };
     eframe::run_native(TITLE, options, Box::new(|cc| {
         cc.egui_ctx.set_theme(egui::Theme::Light);
-        Ok(Box::new(Editor::default()))
+        let mut editor = Editor::default();
+        if !classic::setup(&cc.egui_ctx) {
+            editor.status = "Font preview limited. Install fonts-dejavu-core.".into();
+        }
+        Ok(Box::new(editor))
     }))
 }
 
@@ -265,8 +249,8 @@ mod tests {
     fn preserve_draft_and_original() -> Result<()> {
         let path = std::env::temp_dir().join(format!("wc-lite-{}.docx", std::process::id()));
         let text = "Surat uji & café\n\nLampiran";
-        write_copy(&path, text)?;
-        assert!(write_copy(&path, "Replacement").is_err());
+        write_copy(&path, text, Default::default())?;
+        assert!(write_copy(&path, "Replacement", Default::default()).is_err());
         assert_eq!(read_draft(&path)?, text);
         let mut editor = Editor { dirty: true, text: "Unsaved".into(), path: path.display().to_string(), ..Editor::default() };
         editor.replace(true);

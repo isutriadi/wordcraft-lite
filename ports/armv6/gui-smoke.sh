@@ -11,6 +11,8 @@ sleep 2
 xdotool type --delay 75 'WordCraft Lite'
 xdotool key Return
 xdotool type --delay 50 'Raspberry Pi - ARMv6'
+xdotool key ctrl+b
+sleep 0.5
 xdotool key ctrl+l
 sleep 1
 xdotool type --delay 60 "$tmp/test.txt"
