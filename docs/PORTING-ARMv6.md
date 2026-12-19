@@ -2,6 +2,8 @@
 
 Catatan awal • 18 Desember 2026 • [Versi sebelum porting](https://github.com/isutriadi/wordcraft-lite/commit/7ba58e890c8dbc48b57de9e65a140de6851d90c4)
 
+**[Tinjauan 19 Desember 2026](REVIEW-ARMv6-2026-12-19.md)** memuat tangkapan layar, hasil pengujian GUI klasik dan enam tahap pengembangan berikutnya. Bagian awal di bawah mencatat kondisi pada 18 Desember.
+
 ## Keputusan bersama
 
 - Sasaran minimum adalah Raspberry Pi ARMv6 dengan **RAM fisik 256 MB untuk seluruh sistem**. Ulangi pengujian pada 512 MB. Uji satu aplikasi aktif dahulu.

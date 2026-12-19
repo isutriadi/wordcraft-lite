@@ -167,10 +167,9 @@ Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan.
 
 ## Prioritas lanjutan
 
-1. Pertahankan gaya dan paragraf saat buka–simpan–buka DOCX. Bandingkan teks, gaya per rentang, tabel dan objek dengan sumber. Simpan salinan jika ada risiko kehilangan data.
-2. Tambahkan pemformatan per seleksi dan per paragraf, pencarian, tabel asli dan penataan halaman. Uji surat satu halaman dan tabel anggaran lintas halaman dengan data sintetis.
-3. Verifikasi build 32-bit pada Pi 256 MB dan 512 MB. Catat versi, metode rendering, RAM, swap serta waktu buka, simpan dan respons masukan sesuai protokol porting.
-4. Pertahankan ID saat memperbarui baris. Jika menambah kelompok, gunakan nomor baru di akhir bagian. Perbarui ringkasan dan sertakan bukti commit, berkas uji atau run CI. Jangan menaikkan status berdasarkan jumlah ikon atau hasil build saja.
+Lihat [urutan enam tahap dan kriteria penerimaan](REVIEW-ARMv6-2026-12-19.md#urutan-pengembangan-yang-disarankan). Mulai dari pemformatan per seleksi dan per paragraf, lalu pastikan format tersebut tetap utuh ketika DOCX dibuka kembali di GUI. Ukur memori sejak awal dan ulangi pada setiap tahap.
+
+Pertahankan ID saat memperbarui baris. Jika menambah kelompok, gunakan nomor baru di akhir bagian. Perbarui ringkasan dan sertakan bukti commit, berkas uji atau run CI. Jangan menaikkan status berdasarkan jumlah ikon atau hasil build saja.
 
 ## Rujukan historis
 

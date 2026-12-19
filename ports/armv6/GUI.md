@@ -2,6 +2,8 @@
 
 Ini editor draf X11 untuk Linux. Aplikasi memakai Rust, eframe dengan renderer Glow, wordcraft-doc dan wordcraft-docx. Editor terpisah dari aplikasi desktop lengkap sehingga tidak perlu memuat ribbon, server otomasi, pemeriksa ejaan atau mesin tata letak cetak. Glow tetap memerlukan driver OpenGL yang kompatibel.
 
+[Lihat tampilan versi 19 Desember 2026, hasil pengujian dan rencana kerja](../../docs/REVIEW-ARMv6-2026-12-19.md).
+
 ## Mencoba editor
 
 Untuk Raspberry Pi 1 atau Zero generasi pertama, pilih artefak **wordcraft-lite-armv6-gnueabihf** pada run Classic GUI yang berhasil. Ekstrak ZIP di Raspberry Pi OS 32-bit dengan sesi grafis X11, lalu buka terminal di folder hasil ekstraksi.
