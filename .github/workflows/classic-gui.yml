@@ -1,0 +1,55 @@
+name: Classic GUI
+on:
+  push:
+    branches: [port/armv6-classic-gui]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: classic-gui-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  desktop:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri libxkbcommon-x11-0
+          rustup update stable --no-self-update
+          cargo +stable test --locked -p wordcraft-lite
+          cargo +stable build --locked -p wordcraft-lite
+      - name: Exercise the X11 editor on software GL
+        run: xvfb-run -a -s '-screen 0 1024x768x24' sh ports/armv6/gui-smoke.sh
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: classic-desktop
+          path: |
+            target/debug/wordcraft-lite
+            classic.png
+  armv6:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Cross-build for Raspberry Pi 1 and Zero
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add arm-unknown-linux-gnueabihf
+          docker run --rm -v "$PWD:/work" -w /work \
+            -v "$(rustc --print sysroot):/rust:ro" \
+            ghcr.io/cross-rs/arm-unknown-linux-gnueabihf:main \
+            bash -ec 'export PATH="/rust/bin:$PATH"; sh ports/armv6/gui-build.sh'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wordcraft-lite-armv6-gnueabihf
+          path: target/arm-unknown-linux-gnueabihf/release/wordcraft-lite
+          if-no-files-found: error
