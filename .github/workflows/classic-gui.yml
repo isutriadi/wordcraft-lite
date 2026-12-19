@@ -31,11 +31,11 @@ jobs:
           export CARGO_TARGET_DIR="$PWD/target"
           cargo +stable test --locked --manifest-path apps/wordcraft-lite/Cargo.toml
           cargo +stable build --locked --manifest-path apps/wordcraft-lite/Cargo.toml
-      - name: Collect rustfmt changes for review
+      - name: Check Lite formatting
         if: always()
         run: |
           rustup component add rustfmt --toolchain stable
-          cargo +stable fmt --manifest-path apps/wordcraft-lite/Cargo.toml -- --check || echo "::warning::Review rustfmt differences"
+          cargo +stable fmt --manifest-path apps/wordcraft-lite/Cargo.toml -- --check
       - name: Exercise the X11 editor on software GL
         run: xvfb-run -a -s '-screen 0 1024x768x24' sh ports/armv6/gui-smoke.sh
         env:
