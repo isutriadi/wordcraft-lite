@@ -42,3 +42,11 @@ Periksa `/proc/meminfo`, `/proc/<pid>/status` dan `vmstat 1`. Catat proses yang 
 - [wordcraft-lite](https://github.com/isutriadi/wordcraft-lite/blob/main/docs/PORTING-ARMv6.md)
 - [gridcraft-lite](https://github.com/isutriadi/gridcraft-lite/blob/main/docs/PORTING-ARMv6.md)
 - [deckcraft-lite](https://github.com/isutriadi/deckcraft-lite/blob/main/docs/PORTING-ARMv6.md)
+
+## 19 Desember 2026 • GUI draf pertama
+
+Cabang `port/armv6-classic-gui` menambahkan paket `wordcraft-lite`. Baca [cara menjalankan dan batas editor](../ports/armv6/GUI.md). Gunakan target GNU hard-float untuk GUI, terpisah dari jalur CLI musl. Perubahan belum menggantikan desktop utama.
+
+Pada [pengujian awal](https://github.com/isutriadi/wordcraft-lite/actions/runs/50422157582) berkas ELF memiliki atribut ARMv6, VFPv2 dan ABI hard-float. Pengujian mesin dokumen di QEMU ARM1176 memeriksa simpan salinan DOCX, baca kembali, penolakan penimpaan serta perlindungan draf. Jendela diuji di Linux x86_64 dengan Xvfb dan Mesa software GL. Skrip mengetik dua baris, menyimpan, membandingkan hasil per byte dan menangkap layar. VmRSS dan VmHWM proses masing-masing 122.476 KiB (119,6 MiB) pada sampel desktop debug ini.
+
+Belum ada hasil pengujian jendela dengan driver grafis Raspberry Pi. Prioritas berikutnya adalah mengukur RAM sistem, batas GPU dan latensi input di Pi 256 MB serta memastikan data hasil impor tetap aman. Ukur kembali dengan dokumen uji beberapa ukuran sebelum mengembangkan dukungan tata letak.
