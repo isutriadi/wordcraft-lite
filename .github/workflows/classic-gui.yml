@@ -20,6 +20,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri libxkbcommon-x11-0
           rustup update stable --no-self-update
+          cargo +stable tree -p wordcraft-lite --depth 1
+          git diff -- Cargo.lock
           cargo +stable test --locked -p wordcraft-lite
           cargo +stable build --locked -p wordcraft-lite
       - name: Exercise the X11 editor on software GL
@@ -46,8 +48,8 @@ jobs:
           rustup target add arm-unknown-linux-gnueabihf
           docker run --rm -v "$PWD:/work" -w /work \
             -v "$(rustc --print sysroot):/rust:ro" \
-            ghcr.io/cross-rs/arm-unknown-linux-gnueabihf:main \
-            bash -ec 'export PATH="/rust/bin:$PATH"; sh ports/armv6/gui-build.sh'
+            ghcr.io/cross-rs/arm-unknown-linux-gnueabihf@sha256:4765f8d472ab71a798c9cb892016fa317c0fef3a226ad5657d3a16a3c62dcb72 \
+            bash -ec 'export PATH="/rust/bin:$PATH"; cargo tree --target arm-unknown-linux-gnueabihf -p wordcraft-lite --depth 1; sh ports/armv6/gui-build.sh'
       - uses: actions/upload-artifact@v4
         with:
           name: wordcraft-lite-armv6-gnueabihf
