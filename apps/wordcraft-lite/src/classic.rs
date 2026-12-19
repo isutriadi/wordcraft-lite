@@ -1,20 +1,20 @@
 use super::{Editor, LIMIT, icons};
 use eframe::egui::{self, Align, Align2, Color32, Event, FontFamily, FontId, Key, Modifiers, RichText, Stroke, Ui, ViewportCommand, vec2};
-use wordcraft_doc::{Block, CharProps, Document, Paragraph, props::Underline};
+use crate::rich::Fields;
 
 const FACE: Color32 = Color32::from_rgb(236, 233, 216);
 const EDGE: Color32 = Color32::from_rgb(154, 153, 139);
 const BLUE: Color32 = Color32::from_rgb(25, 64, 135);
-const FONTS: [&str; 3] = ["DejaVu Serif", "DejaVu Sans", "DejaVu Sans Mono"];
+pub(super) const FONTS: [&str; 3] = ["DejaVu Serif", "DejaVu Sans", "DejaVu Sans Mono"];
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) struct Format {
-    family: usize,
-    size: u16,
-    bold: bool,
-    italic: bool,
-    underline: bool,
-    align: Align,
+    pub(super) family: usize,
+    pub(super) size: u16,
+    pub(super) bold: bool,
+    pub(super) italic: bool,
+    pub(super) underline: bool,
+    pub(super) align: Align,
 }
 
 impl Default for Format {
@@ -23,30 +23,10 @@ impl Default for Format {
     }
 }
 
+#[cfg(test)]
 impl Format {
-    pub(super) fn document(self, text: &str) -> Document {
-        let props = CharProps {
-            font: Some(FONTS[self.family].to_string()),
-            size: Some(f32::from(self.size)),
-            bold: Some(self.bold),
-            italic: Some(self.italic),
-            underline: Some(if self.underline { Underline::Single } else { Underline::None }),
-            ..Default::default()
-        };
-        let mut doc = Document::new();
-        doc.body = text
-            .split('\n')
-            .map(|line| {
-                let mut p = Paragraph::with_text(line, props.clone());
-                p.props.align = Some(match self.align {
-                    Align::Min => wordcraft_doc::Align::Left,
-                    Align::Center => wordcraft_doc::Align::Center,
-                    Align::Max => wordcraft_doc::Align::Right,
-                });
-                std::sync::Arc::new(Block::Para(p))
-            })
-            .collect();
-        doc
+    fn document(self, text: &str) -> wordcraft_doc::Document {
+        crate::rich::Styles::uniform(text, self).document(text)
     }
 }
 
@@ -115,7 +95,7 @@ impl Editor {
                 if item(ui, "New     Ctrl+N") {
                     self.replace(false);
                 }
-                if item(ui, "Open text...     Ctrl+O") {
+                if item(ui, "Open draft...     Ctrl+O") {
                     self.file_action(true);
                 }
                 if item(ui, "Save copy...     Ctrl+S") {
@@ -127,7 +107,7 @@ impl Editor {
                 }
             });
             ui.menu_button("Edit", |ui| {
-                for (name, key) in [("Undo typing    Ctrl+Z", Key::Z), ("Redo typing    Ctrl+Y", Key::Y), ("Select all    Ctrl+A", Key::A)] {
+                for (name, key) in [("Undo    Ctrl+Z", Key::Z), ("Redo    Ctrl+Y", Key::Y), ("Select all    Ctrl+A", Key::A)] {
                     if item(ui, name) {
                         self.action = Some(command(key));
                     }
@@ -159,12 +139,13 @@ impl Editor {
                 }
             });
             ui.menu_button("Format", |ui| {
-                ui.label("Whole draft");
+                ui.label("Selection");
                 ui.checkbox(&mut self.fmt.bold, "Bold    Ctrl+B");
                 ui.checkbox(&mut self.fmt.italic, "Italic    Ctrl+I");
                 ui.checkbox(&mut self.fmt.underline, "Underline    Ctrl+U");
                 if item(ui, "Reset formatting") {
                     self.fmt = Format::default();
+                    self.fields = Fields { family: true, size: true, align: true, reset: true };
                 }
             });
             ui.menu_button("Tools", |ui| {
@@ -207,7 +188,7 @@ impl Editor {
             if tool(ui, &icons::NEW, "New (Ctrl+N)", false) {
                 self.replace(false);
             }
-            if tool(ui, &icons::OPEN, "Open text (Ctrl+O)", false) {
+            if tool(ui, &icons::OPEN, "Open draft (Ctrl+O)", false) {
                 self.file_action(true);
             }
             if tool(ui, &icons::SAVE, "Save copy (Ctrl+S)", false) {
@@ -224,10 +205,10 @@ impl Editor {
                 self.paste(ui);
             }
             ui.separator();
-            if tool(ui, &icons::UNDO, "Undo typing", false) {
+            if tool(ui, &icons::UNDO, "Undo", false) {
                 self.action = Some(command(Key::Z));
             }
-            if tool(ui, &icons::UNDO, "Redo typing", true) {
+            if tool(ui, &icons::UNDO, "Redo", true) {
                 self.action = Some(command(Key::Y));
             }
             ui.separator();
@@ -244,7 +225,7 @@ impl Editor {
                 }
             });
             ui.separator();
-            ui.label(RichText::new("Draft   |   Text import").color(BLUE));
+            ui.label(RichText::new("Draft   |   Basic DOCX").color(BLUE));
         });
     }
 
@@ -253,15 +234,15 @@ impl Editor {
         let f = &mut self.fmt;
         ui.horizontal_wrapped(|ui| {
             grip(ui);
-            ui.label("Whole draft");
+            ui.label("Selection");
             egui::ComboBox::from_id_salt("family").width(132.0).selected_text(FONTS[f.family]).show_ui(ui, |ui| {
                 for (i, name) in FONTS.iter().enumerate() {
-                    ui.selectable_value(&mut f.family, i, *name);
+                    self.fields.family |= ui.selectable_value(&mut f.family, i, *name).clicked();
                 }
             });
             egui::ComboBox::from_id_salt("size").width(48.0).selected_text(f.size.to_string()).show_ui(ui, |ui| {
                 for size in [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 36, 48] {
-                    ui.selectable_value(&mut f.size, size, size.to_string());
+                    self.fields.size |= ui.selectable_value(&mut f.size, size, size.to_string()).clicked();
                 }
             });
             ui.separator();
@@ -270,13 +251,21 @@ impl Editor {
             ui.toggle_value(&mut f.underline, RichText::new("U").underline()).on_hover_text("Underline (Ctrl+U)");
             ui.separator();
             for (value, label) in [(Align::Min, "Left"), (Align::Center, "Center"), (Align::Max, "Right")] {
-                ui.selectable_value(&mut f.align, value, label);
+                self.fields.align |= ui.selectable_value(&mut f.align, value, label).clicked();
             }
         });
     }
 
     pub(super) fn toolbar(&mut self, ui: &mut Ui) {
-        if !self.path_focus && !self.show_path {
+        if !self.path_focus && ui.memory(|m| m.has_focus(egui::Id::unique(("body", self.revision)))) {
+            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::E)) {
+                self.fmt.align = Align::Center;
+                self.fields.align = true;
+            }
+            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::R)) {
+                self.fmt.align = Align::Max;
+                self.fields.align = true;
+            }
             if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::B)) {
                 self.fmt.bold ^= true;
             }
@@ -306,7 +295,7 @@ impl Editor {
                     path.request_focus();
                     self.path_focus = false;
                 }
-                if ui.button("Open text").clicked() {
+                if ui.button("Open draft").clicked() {
                     self.replace(true);
                 }
                 if ui.button("Save copy").clicked() {
@@ -347,9 +336,9 @@ impl Editor {
         if self.help {
             egui::Window::new("WordCraft Lite").open(&mut self.help).show(ctx, |ui| {
                 ui.label("Ctrl+L     Enter a file path");
-                ui.label("Ctrl+O     Import text only from TXT or DOCX");
+                ui.label("Ctrl+O     Import TXT or basic DOCX");
                 ui.label("Ctrl+S     Save a new copy without overwriting");
-                ui.label("Formatting applies to the whole draft and saves only in DOCX.");
+                ui.label("Select text to style it. Alignment affects touched paragraphs.");
                 ui.label("Ruler ticks show approximate screen units, not print dimensions.");
             });
         }
@@ -390,48 +379,6 @@ impl Editor {
         });
     }
 
-    fn body(&mut self, ui: &mut Ui) {
-        let id = egui::Id::unique(("body", self.revision));
-        if self.focus || self.action.is_some() {
-            ui.ctx().memory_mut(|m| m.request_focus(id));
-            self.focus = false;
-        }
-        if let Some(event) = self.action.take() {
-            ui.ctx().input_mut(|i| i.events.push(event));
-        }
-        let f = self.fmt;
-        let name = format!("{}{}", FONTS[f.family], if f.bold { "-Bold" } else { "" });
-        let font = FontId::new(f32::from(f.size) * self.zoom as f32 / 75.0, FontFamily::Name(name.into()));
-        let mut layout = |ui: &Ui, text: &dyn egui::TextBuffer, width: f32| {
-            let mut style = egui::TextFormat::simple(font.clone(), Color32::BLACK);
-            style.italics = f.italic;
-            if f.underline {
-                style.underline = Stroke::new(1.0, Color32::BLACK);
-            }
-            let mut job = egui::text::LayoutJob::simple_format(text.as_str().to_owned(), style);
-            job.wrap.max_width = width;
-            job.halign = f.align;
-            job.keep_trailing_whitespace = true;
-            ui.fonts_mut(|fonts| fonts.layout_job(job))
-        };
-        let mut alignment = Align2::LEFT_TOP;
-        alignment.set_x(f.align);
-        let response = ui.add(
-            egui::TextEdit::multiline(&mut self.text)
-                .id(id)
-                .font(font.clone())
-                .align(alignment)
-                .layouter(&mut layout)
-                .desired_width(f32::INFINITY)
-                .desired_rows(36)
-                .char_limit(LIMIT)
-                .frame(egui::Frame::NONE),
-        );
-        if response.changed() {
-            self.dirty = true;
-            self.status = "Editing".into();
-        }
-    }
 }
 
 #[cfg(test)]

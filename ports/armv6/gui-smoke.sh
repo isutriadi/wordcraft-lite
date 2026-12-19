@@ -11,7 +11,39 @@ sleep 2
 xdotool type --delay 75 'WordCraft Lite'
 xdotool key Return
 xdotool type --delay 50 'Raspberry Pi - ARMv6'
-xdotool key ctrl+b
+# Apply styles after typing: select the heading, then a word in the second paragraph.
+xdotool key --delay 180 ctrl+Home shift+End ctrl+b ctrl+e
+xdotool key --delay 180 ctrl+End ctrl+shift+Left ctrl+i ctrl+z ctrl+y Right
+sleep 0.5
+xdotool key ctrl+l
+sleep 1
+xdotool type --delay 60 "$tmp/test.docx"
+xdotool key ctrl+s
+sleep 1
+python3 - "$tmp/test.docx" <<'PY'
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+import sys
+w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+with ZipFile(sys.argv[1]) as f:
+    ps = ET.fromstring(f.read('word/document.xml')).findall(f"{w}body/{w}p")
+def runs(p, prop):
+    for r in p.findall(w+"r"):
+        tag = r.find(f"{w}rPr/{w}{prop}")
+        if tag is not None and tag.get(w+"val", "true") not in ("false","off","0"):
+            yield "".join(t.text or "" for t in r.iter(w+"t"))
+assert len(ps) == 2
+assert ps[0].find(f"{w}pPr/{w}jc").get(w+"val") == "center"
+assert "".join(runs(ps[0], "b")) == "WordCraft Lite"
+assert not "".join(runs(ps[1], "b"))
+assert "".join(runs(ps[1], "i")).strip() == "ARMv6"
+PY
+xdotool key ctrl+n
+sleep 0.5
+xdotool key ctrl+l
+sleep 0.5
+xdotool type --delay 60 "$tmp/test.docx"
+xdotool key ctrl+o
 sleep 0.5
 xdotool key ctrl+l
 sleep 1

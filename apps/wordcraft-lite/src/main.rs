@@ -1,4 +1,4 @@
-//! Small X11 draft editor. Rich documents are only ever imported as text.
+//! Small X11 draft editor with a deliberately limited DOCX import and save-copy path.
 use std::error::Error;
 use std::fs::File;
 use std::io::{Read, Write};
@@ -9,6 +9,8 @@ use wordcraft_doc::StoryRef;
 
 mod classic;
 mod icons;
+mod rich;
+use rich::{Fields, Rich, Styles};
 use classic::Format;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -23,7 +25,7 @@ fn is_docx(path: &Path) -> Result<bool> {
     }
 }
 
-fn read_draft(path: &Path) -> Result<String> {
+fn read_draft(path: &Path) -> Result<(String, Styles, &'static str)> {
     let docx = is_docx(path)?;
     let max = if docx { 2 * 1024 * 1024 } else { LIMIT * 4 };
     let mut bytes = Vec::new();
@@ -35,17 +37,30 @@ fn read_draft(path: &Path) -> Result<String> {
     if bytes.len() > max {
         return Err("Input exceeds the draft size limit".into());
     }
-    let text = if docx { wordcraft_docx::read(&bytes)?.plain_text(StoryRef::Body) } else { String::from_utf8(bytes)?.replace("\r\n", "\n") };
+    let (text, document) = if docx {
+        let doc = wordcraft_docx::read(&bytes)?;
+        (doc.plain_text(StoryRef::Body), Some(doc))
+    } else {
+        (String::from_utf8(bytes)?.replace("\r\n", "\n"), None)
+    };
     if text.chars().count() > LIMIT {
         return Err("Draft exceeds 65,536 characters".into());
     }
-    Ok(text)
+    if let Some(doc) = document {
+        if let Some(styles) = Styles::import(&doc, &text) {
+            return Ok((text, styles, "Basic styles only. Layout and objects are omitted."));
+        }
+        let plain = Styles::uniform(&text, Format::default());
+        return Ok((text, plain, "Text only. Tables, graphics and styles are omitted."));
+    }
+    let plain = Styles::uniform(&text, Format::default());
+    Ok((text, plain, "Text imported"))
 }
 
-fn write_copy(path: &Path, text: &str, fmt: Format) -> Result<()> {
+fn write_copy(path: &Path, text: &str, styles: &Styles) -> Result<()> {
     let package;
     let bytes = if is_docx(path)? {
-        package = wordcraft_docx::write(&fmt.document(text))?;
+        package = wordcraft_docx::write(&styles.document(text))?;
         if wordcraft_docx::read(&package)?.plain_text(StoryRef::Body) != text {
             return Err("DOCX conversion changed the text. Save as TXT instead.".into());
         }
@@ -65,6 +80,8 @@ struct Editor {
     status: String,
     dirty: bool,
     fmt: Format,
+    rich: Rich,
+    fields: Fields,
     ruler: bool,
     format_bar: bool,
     zoom: u16,
@@ -89,6 +106,8 @@ impl Default for Editor {
             status: "Ready".into(),
             dirty: false,
             fmt: Format::default(),
+            rich: Rich::default(),
+            fields: Fields::default(),
             ruler: true,
             format_bar: true,
             zoom: 100,
@@ -114,13 +133,16 @@ impl Editor {
             return;
         }
         let path = Path::new(&self.path);
-        let result = if open { read_draft(path) } else { Ok(String::new()) };
+        let result = if open { read_draft(path) } else { Ok((String::new(), Styles::default(), "New draft")) };
         match result {
-            Ok(text) => {
-                self.status = if open { "Imported text only. Use a new name to save." } else { "New draft" }.into();
+            Ok((text, styles, status)) => {
+                self.status = status.into();
+                self.fmt = styles.current(&text, 0..0);
+                self.rich = Rich::new(styles);
+                self.fields = Fields::default();
                 self.text = text;
-                self.fmt = Format::default();
                 self.path.clear();
+                self.show_path = false;
                 self.revision += 1;
                 self.focus = true;
             }
@@ -129,7 +151,7 @@ impl Editor {
     }
 
     fn save(&mut self) {
-        match write_copy(Path::new(&self.path), &self.text, self.fmt) {
+        match write_copy(Path::new(&self.path), &self.text, &self.rich.styles.borrow()) {
             Ok(()) => {
                 self.dirty = false;
                 self.status = if is_docx(Path::new(&self.path)).unwrap_or(false) {
@@ -181,9 +203,8 @@ impl eframe::App for Editor {
         let before = self.fmt;
         let revision = self.revision;
         egui::Panel::top("tools").show(ui, |ui| self.toolbar(ui));
-        if before != self.fmt && revision == self.revision {
-            self.dirty = true;
-            self.status = "Whole draft formatted".into();
+        if (before != self.fmt || self.fields.any()) && revision == self.revision {
+            self.commit_format(before);
         }
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -243,9 +264,10 @@ mod tests {
     fn preserve_draft_and_original() -> Result<()> {
         let path = std::env::temp_dir().join(format!("wc-lite-{}.docx", std::process::id()));
         let text = "Surat uji & café\n\nLampiran";
-        write_copy(&path, text, Default::default())?;
-        assert!(write_copy(&path, "Replacement", Default::default()).is_err());
-        assert_eq!(read_draft(&path)?, text);
+        let styles = super::Styles::uniform(text, Default::default());
+        write_copy(&path, text, &styles)?;
+        assert!(write_copy(&path, "Replacement", &super::Styles::uniform("Replacement", Default::default())).is_err());
+        assert_eq!(read_draft(&path)?.0, text);
         let mut editor = Editor { dirty: true, text: "Unsaved".into(), path: path.display().to_string(), ..Editor::default() };
         editor.replace(true);
         assert_eq!(editor.text, "Unsaved");
