@@ -34,15 +34,18 @@ impl Format {
             ..Default::default()
         };
         let mut doc = Document::new();
-        doc.body = text.split('\n').map(|line| {
-            let mut p = Paragraph::with_text(line, props.clone());
-            p.props.align = Some(match self.align {
-                Align::Min => wordcraft_doc::Align::Left,
-                Align::Center => wordcraft_doc::Align::Center,
-                Align::Max => wordcraft_doc::Align::Right,
-            });
-            std::sync::Arc::new(Block::Para(p))
-        }).collect();
+        doc.body = text
+            .split('\n')
+            .map(|line| {
+                let mut p = Paragraph::with_text(line, props.clone());
+                p.props.align = Some(match self.align {
+                    Align::Min => wordcraft_doc::Align::Left,
+                    Align::Center => wordcraft_doc::Align::Center,
+                    Align::Max => wordcraft_doc::Align::Right,
+                });
+                std::sync::Arc::new(Block::Para(p))
+            })
+            .collect();
         doc
     }
 }
@@ -86,7 +89,9 @@ pub(super) fn setup(ctx: &egui::Context) -> bool {
 
 fn item(ui: &mut Ui, label: &str) -> bool {
     let clicked = ui.button(label).clicked();
-    if clicked { ui.close(); }
+    if clicked {
+        ui.close();
+    }
     clicked
 }
 
@@ -107,30 +112,50 @@ impl Editor {
     fn menus(&mut self, ui: &mut Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button("File", |ui| {
-                if item(ui, "New     Ctrl+N") { self.replace(false); }
-                if item(ui, "Open text...     Ctrl+O") { self.file_action(true); }
-                if item(ui, "Save copy...     Ctrl+S") { self.file_action(false); }
+                if item(ui, "New     Ctrl+N") {
+                    self.replace(false);
+                }
+                if item(ui, "Open text...     Ctrl+O") {
+                    self.file_action(true);
+                }
+                if item(ui, "Save copy...     Ctrl+S") {
+                    self.file_action(false);
+                }
                 ui.separator();
-                if item(ui, "Exit") { self.quitting = true; }
+                if item(ui, "Exit") {
+                    self.quitting = true;
+                }
             });
             ui.menu_button("Edit", |ui| {
                 for (name, key) in [("Undo typing    Ctrl+Z", Key::Z), ("Redo typing    Ctrl+Y", Key::Y), ("Select all    Ctrl+A", Key::A)] {
-                    if item(ui, name) { self.action = Some(command(key)); }
+                    if item(ui, name) {
+                        self.action = Some(command(key));
+                    }
                 }
                 ui.separator();
-                if item(ui, "Cut") { self.action = Some(Event::Cut); }
-                if item(ui, "Copy") { self.action = Some(Event::Copy); }
-                if item(ui, "Paste") { self.paste(ui); }
+                if item(ui, "Cut") {
+                    self.action = Some(Event::Cut);
+                }
+                if item(ui, "Copy") {
+                    self.action = Some(Event::Copy);
+                }
+                if item(ui, "Paste") {
+                    self.paste(ui);
+                }
             });
             ui.menu_button("View", |ui| {
                 ui.checkbox(&mut self.ruler, "Ruler");
                 ui.checkbox(&mut self.show_path, "File toolbar");
                 ui.checkbox(&mut self.format_bar, "Formatting toolbar");
-                if item(ui, "Reset zoom") { self.zoom = 100; }
+                if item(ui, "Reset zoom") {
+                    self.zoom = 100;
+                }
             });
             ui.menu_button("Insert", |ui| {
                 for (name, value) in [("Separator", "\n---\n"), ("Bullet", "• "), ("Long dash", "—"), ("Degree sign", "°")] {
-                    if item(ui, name) { self.action = Some(Event::Text(value.to_owned())); }
+                    if item(ui, name) {
+                        self.action = Some(Event::Text(value.to_owned()));
+                    }
                 }
             });
             ui.menu_button("Format", |ui| {
@@ -138,21 +163,33 @@ impl Editor {
                 ui.checkbox(&mut self.fmt.bold, "Bold    Ctrl+B");
                 ui.checkbox(&mut self.fmt.italic, "Italic    Ctrl+I");
                 ui.checkbox(&mut self.fmt.underline, "Underline    Ctrl+U");
-                if item(ui, "Reset formatting") { self.fmt = Format::default(); }
+                if item(ui, "Reset formatting") {
+                    self.fmt = Format::default();
+                }
             });
             ui.menu_button("Tools", |ui| {
-                if item(ui, "Word count") { self.count = true; }
+                if item(ui, "Word count") {
+                    self.count = true;
+                }
             });
             ui.menu_button("Table", |ui| {
-                if item(ui, "Insert tab-separated text") { self.grid = true; }
+                if item(ui, "Insert tab-separated text") {
+                    self.grid = true;
+                }
                 ui.label("No table borders or merged cells.");
             });
             ui.menu_button("Window", |ui| {
-                if item(ui, "Maximize") { ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(true)); }
-                if item(ui, "Restore") { ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(false)); }
+                if item(ui, "Maximize") {
+                    ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(true));
+                }
+                if item(ui, "Restore") {
+                    ui.ctx().send_viewport_cmd(ViewportCommand::Maximized(false));
+                }
             });
             ui.menu_button("Help", |ui| {
-                if item(ui, "Using WordCraft Lite") { self.help = true; }
+                if item(ui, "Using WordCraft Lite") {
+                    self.help = true;
+                }
             });
         });
     }
@@ -162,23 +199,44 @@ impl Editor {
         ui.ctx().send_viewport_cmd(ViewportCommand::RequestPaste);
     }
 
+    #[expect(clippy::disallowed_types, reason = "Lite links only eframe to stay small on ARMv6; its fixed-size lists avoid egui#5225")]
     fn standard(&mut self, ui: &mut Ui) {
         use icons::tool;
         ui.horizontal_wrapped(|ui| {
             grip(ui);
-            if tool(ui, &icons::NEW, "New (Ctrl+N)", false) { self.replace(false); }
-            if tool(ui, &icons::OPEN, "Open text (Ctrl+O)", false) { self.file_action(true); }
-            if tool(ui, &icons::SAVE, "Save copy (Ctrl+S)", false) { self.file_action(false); }
+            if tool(ui, &icons::NEW, "New (Ctrl+N)", false) {
+                self.replace(false);
+            }
+            if tool(ui, &icons::OPEN, "Open text (Ctrl+O)", false) {
+                self.file_action(true);
+            }
+            if tool(ui, &icons::SAVE, "Save copy (Ctrl+S)", false) {
+                self.file_action(false);
+            }
             ui.separator();
-            if tool(ui, &icons::CUT, "Cut", false) { self.action = Some(Event::Cut); }
-            if tool(ui, &icons::COPY, "Copy", false) { self.action = Some(Event::Copy); }
-            if tool(ui, &icons::PASTE, "Paste", false) { self.paste(ui); }
+            if tool(ui, &icons::CUT, "Cut", false) {
+                self.action = Some(Event::Cut);
+            }
+            if tool(ui, &icons::COPY, "Copy", false) {
+                self.action = Some(Event::Copy);
+            }
+            if tool(ui, &icons::PASTE, "Paste", false) {
+                self.paste(ui);
+            }
             ui.separator();
-            if tool(ui, &icons::UNDO, "Undo typing", false) { self.action = Some(command(Key::Z)); }
-            if tool(ui, &icons::UNDO, "Redo typing", true) { self.action = Some(command(Key::Y)); }
+            if tool(ui, &icons::UNDO, "Undo typing", false) {
+                self.action = Some(command(Key::Z));
+            }
+            if tool(ui, &icons::UNDO, "Redo typing", true) {
+                self.action = Some(command(Key::Y));
+            }
             ui.separator();
-            if tool(ui, &icons::TABLE, "Tab-separated grid", false) { self.grid = true; }
-            if tool(ui, &icons::COUNT, "Word count", false) { self.count = true; }
+            if tool(ui, &icons::TABLE, "Tab-separated grid", false) {
+                self.grid = true;
+            }
+            if tool(ui, &icons::COUNT, "Word count", false) {
+                self.count = true;
+            }
             ui.separator();
             egui::ComboBox::from_id_salt("zoom").width(66.0).selected_text(format!("{}%", self.zoom)).show_ui(ui, |ui| {
                 for z in [75, 90, 100, 110, 125, 150, 200] {
@@ -190,6 +248,7 @@ impl Editor {
         });
     }
 
+    #[expect(clippy::disallowed_types, reason = "Lite links only eframe to stay small on ARMv6; its fixed-size lists avoid egui#5225")]
     fn format_controls(&mut self, ui: &mut Ui) {
         let f = &mut self.fmt;
         ui.horizontal_wrapped(|ui| {
@@ -218,9 +277,15 @@ impl Editor {
 
     pub(super) fn toolbar(&mut self, ui: &mut Ui) {
         if !self.path_focus && !self.show_path {
-            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::B)) { self.fmt.bold ^= true; }
-            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::I)) { self.fmt.italic ^= true; }
-            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::U)) { self.fmt.underline ^= true; }
+            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::B)) {
+                self.fmt.bold ^= true;
+            }
+            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::I)) {
+                self.fmt.italic ^= true;
+            }
+            if ui.ctx().input_mut(|i| i.consume_key(Modifiers::CTRL, Key::U)) {
+                self.fmt.underline ^= true;
+            }
         }
         self.menus(ui);
         ui.separator();
@@ -232,13 +297,21 @@ impl Editor {
         if self.show_path {
             ui.horizontal(|ui| {
                 ui.label("File");
-                let path = ui.add(egui::TextEdit::singleline(&mut self.path).hint_text("Type a .txt or .docx path").desired_width((ui.available_width() - 150.0).max(80.0)));
+                let path = ui.add(
+                    egui::TextEdit::singleline(&mut self.path)
+                        .hint_text("Type a .txt or .docx path")
+                        .desired_width((ui.available_width() - 150.0).max(80.0)),
+                );
                 if self.path_focus {
                     path.request_focus();
                     self.path_focus = false;
                 }
-                if ui.button("Open text").clicked() { self.replace(true); }
-                if ui.button("Save copy").clicked() { self.save(); }
+                if ui.button("Open text").clicked() {
+                    self.replace(true);
+                }
+                if ui.button("Save copy").clicked() {
+                    self.save();
+                }
             });
         }
     }
@@ -332,7 +405,9 @@ impl Editor {
         let mut layout = |ui: &Ui, text: &dyn egui::TextBuffer, width: f32| {
             let mut style = egui::TextFormat::simple(font.clone(), Color32::BLACK);
             style.italics = f.italic;
-            if f.underline { style.underline = Stroke::new(1.0, Color32::BLACK); }
+            if f.underline {
+                style.underline = Stroke::new(1.0, Color32::BLACK);
+            }
             let mut job = egui::text::LayoutJob::simple_format(text.as_str().to_owned(), style);
             job.wrap.max_width = width;
             job.halign = f.align;
@@ -341,9 +416,17 @@ impl Editor {
         };
         let mut alignment = Align2::LEFT_TOP;
         alignment.set_x(f.align);
-        let response = ui.add(egui::TextEdit::multiline(&mut self.text).id(id)
-            .font(font.clone()).align(alignment).layouter(&mut layout)
-            .desired_width(f32::INFINITY).desired_rows(36).char_limit(LIMIT).frame(egui::Frame::NONE));
+        let response = ui.add(
+            egui::TextEdit::multiline(&mut self.text)
+                .id(id)
+                .font(font.clone())
+                .align(alignment)
+                .layouter(&mut layout)
+                .desired_width(f32::INFINITY)
+                .desired_rows(36)
+                .char_limit(LIMIT)
+                .frame(egui::Frame::NONE),
+        );
         if response.changed() {
             self.dirty = true;
             self.status = "Editing".into();

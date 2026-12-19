@@ -35,11 +35,7 @@ fn read_draft(path: &Path) -> Result<String> {
     if bytes.len() > max {
         return Err("Input exceeds the draft size limit".into());
     }
-    let text = if docx {
-        wordcraft_docx::read(&bytes)?.plain_text(StoryRef::Body)
-    } else {
-        String::from_utf8(bytes)?.replace("\r\n", "\n")
-    };
+    let text = if docx { wordcraft_docx::read(&bytes)?.plain_text(StoryRef::Body) } else { String::from_utf8(bytes)?.replace("\r\n", "\n") };
     if text.chars().count() > LIMIT {
         return Err("Draft exceeds 65,536 characters".into());
     }
@@ -200,8 +196,7 @@ impl eframe::App for Editor {
                 ui.label(&self.status);
             });
         });
-        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(Color32::from_rgb(122, 128, 137)).inner_margin(6))
-            .show(ui, |ui| self.paper(ui));
+        egui::CentralPanel::default().frame(egui::Frame::NONE.fill(Color32::from_rgb(122, 128, 137)).inner_margin(6)).show(ui, |ui| self.paper(ui));
         self.dialogs(&ctx);
         if self.quitting && !self.dirty {
             ctx.send_viewport_cmd(ViewportCommand::Close);
@@ -226,14 +221,18 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default().with_inner_size([780.0, 540.0]),
         ..Default::default()
     };
-    eframe::run_native(TITLE, options, Box::new(|cc| {
-        cc.egui_ctx.set_theme(egui::Theme::Light);
-        let mut editor = Editor::default();
-        if !classic::setup(&cc.egui_ctx) {
-            editor.status = "Font preview limited. Install fonts-dejavu-core.".into();
-        }
-        Ok(Box::new(editor))
-    }))
+    eframe::run_native(
+        TITLE,
+        options,
+        Box::new(|cc| {
+            cc.egui_ctx.set_theme(egui::Theme::Light);
+            let mut editor = Editor::default();
+            if !classic::setup(&cc.egui_ctx) {
+                editor.status = "Font preview limited. Install fonts-dejavu-core.".into();
+            }
+            Ok(Box::new(editor))
+        }),
+    )
 }
 
 #[cfg(test)]
