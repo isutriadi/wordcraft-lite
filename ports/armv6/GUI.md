@@ -15,6 +15,15 @@ chmod +x wordcraft-lite
 
 Jika jendela gagal terbuka, periksa DISPLAY, libX11, libXcursor, libXi, libXrandr, libxkbcommon-x11 dan driver Mesa. Untuk diagnosis, coba `LIBGL_ALWAYS_SOFTWARE=1 ./wordcraft-lite`. Rendering software dapat meningkatkan pemakaian CPU dan RAM. Raspberry Pi OS Lite tanpa X11 belum dapat menampilkan jendela.
 
+## Find dan Replace mulai v0.5.0
+
+- Buka **Edit → Find** atau tekan Ctrl+F. Jika ada seleksi satu baris, Lite menyalinnya ke kolom pencarian. Ketik kata atau frasa, lalu tekan Enter atau F3. Lite memilih hasil setelah kursor dan kembali ke awal jika sudah mencapai akhir. Tekan F3 untuk mengulang pencarian.
+- Ctrl+H menampilkan **Replace**. Isi **Find what**, lalu klik **Replace with** atau tekan Alt+W. Aktifkan **Match case** jika kapitalisasi harus sama.
+- **Replace** (Alt+R) hanya mengganti pilihan yang cocok. Bila pilihan belum cocok, perintah pertama memilih hasil berikutnya. Setelah penggantian, Lite mencari hasil berikutnya. **Replace All** (Alt+A) bekerja pada seluruh dokumen dari awal dan melewati hasil yang bertumpang tindih. Kosongkan pengganti untuk menghapus kecocokan.
+- Esc menutup bilah dan mengembalikan fokus ke draf. Gunakan Ctrl+Z di draf untuk mengurungkan satu tindakan, termasuk seluruh Replace All. Ctrl+Y mengulanginya.
+- Setiap karakter pengganti mewarisi gaya karakter pada posisi yang sama dalam hasil. Karakter tambahan mengikuti gaya karakter terakhir. Perataan paragraf tetap. Format salinan TXT hilang saat disimpan.
+- Pencarian literal satu baris, hingga 1.024 karakter per kolom. Tanpa Match case, pencocokan memakai huruf kecil Unicode per karakter, tanpa normalisasi atau perluasan beberapa karakter. Tidak ada pola ekspresi reguler. Hasil di atas 65.536 karakter ditolak seluruhnya.
+
 ## Dialog Open dan Save As mulai v0.4.0
 
 - Tekan Ctrl+O untuk membuka atau Ctrl+S untuk menyimpan salinan. Gunakan menu File atau ikon folder dan disket untuk perintah yang sama. Simpan perubahan sebelum membuka dokumen lain.

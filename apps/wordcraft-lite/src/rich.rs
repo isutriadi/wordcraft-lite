@@ -9,6 +9,8 @@ use std::ops::Range;
 use std::sync::Arc;
 use wordcraft_doc::{Block, CharProps, Document, Paragraph, props::Underline};
 
+pub(crate) mod search;
+
 #[derive(Clone)]
 pub(crate) struct Styles {
     chars: Vec<Format>,
@@ -399,6 +401,10 @@ impl Editor {
             .char_limit(LIMIT)
             .frame(egui::Frame::NONE)
             .show(ui);
+        if std::mem::take(&mut self.search.reveal) {
+            let rect = out.galley.pos_from_cursor(self.rich.cursor.secondary).translate(out.galley_pos.to_vec2());
+            ui.scroll_to_rect(rect, Some(Align::Center));
+        }
         // Text-only undo snapshots would silently discard rich styles.
         out.state.clear_undoer();
         out.state.store(ui.ctx(), id);

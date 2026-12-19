@@ -99,6 +99,7 @@ struct Editor {
     show_path: bool,
     directory: Option<std::path::PathBuf>,
     picker: Option<picker::Picker>,
+    search: rich::search::Search,
 }
 
 impl Default for Editor {
@@ -127,6 +128,7 @@ impl Default for Editor {
             show_path: false,
             directory: None,
             picker: None,
+            search: rich::search::Search::default(),
         }
     }
 }
@@ -144,6 +146,7 @@ impl Editor {
                 self.status = status.into();
                 self.fmt = styles.current(&text, 0..0);
                 self.rich = Rich::new(styles);
+                self.search = rich::search::Search::default();
                 self.fields = Fields::default();
                 self.text = text;
                 if open {
@@ -223,10 +226,13 @@ impl eframe::App for Editor {
         }
         let before = self.fmt;
         let revision = self.revision;
-        egui::Panel::top("tools").show(ui, |ui| self.toolbar(ui));
-        if (before != self.fmt || self.fields.any()) && revision == self.revision {
-            self.commit_format(before);
-        }
+        egui::Panel::top("tools").show(ui, |ui| {
+            self.toolbar(ui);
+            if (before != self.fmt || self.fields.any()) && revision == self.revision {
+                self.commit_format(before);
+            }
+            self.search_bar(ui);
+        });
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.label(if self.dirty { "Modified" } else { "Draft" });

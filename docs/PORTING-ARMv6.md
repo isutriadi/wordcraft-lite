@@ -65,4 +65,12 @@ Baca [tinjauan format per seleksi dan per paragraf](REVIEW-ARMv6-2026-12-19-sele
 
 ## Dialog berkas v0.4.0
 
-Gunakan [Open dan Save As](../ports/armv6/GUI.md) untuk menelusuri folder tanpa pustaka GUI tambahan. Penelusuran membatasi daftar ke 1.024 entri dan menggunakan kembali ikon 4 bit. Ukur waktu membuka folder dan memori pada Pi. Berikutnya, prioritaskan pencarian dan penggantian teks dengan perlindungan format serta undo. Ambil build di [Releases](https://github.com/isutriadi/wordcraft-lite/releases) karena artefak sementara dibersihkan setelah verifikasi.
+Gunakan [Open dan Save As](../ports/armv6/GUI.md) untuk menelusuri folder tanpa pustaka GUI tambahan. Penelusuran membatasi daftar ke 1.024 entri dan menggunakan kembali ikon 4 bit. Ukur waktu membuka folder dan memori pada Pi. Ambil build di [Releases](https://github.com/isutriadi/wordcraft-lite/releases) karena artefak sementara dibersihkan setelah verifikasi.
+
+## Pencarian dan penggantian v0.5.0
+
+[Find dan Replace](../apps/wordcraft-lite/src/rich/search.rs) memakai indeks karakter Unicode dan memproses hasil berurutan tanpa menyimpan daftar semua kecocokan. Pencarian tanpa membedakan kapitalisasi membuat teks huruf kecil sementara. Replace All menghitung panjang akhir sebelum mengubah draf, membangun teks dan gaya baru lalu menyimpan satu keadaan untuk Undo. Tidak ada dependensi baru.
+
+Uji unit mencakup perulangan pencarian, kapitalisasi, Unicode, format campuran, DOCX, Undo dan Redo, penghapusan dan batas draf. Uji X11 menyimpan kembali DOCX setelah Replace dan Replace All serta memeriksa XML setelah Undo. Untuk pengujian Pi 256 MB, catat memori saat mengganti banyak kecocokan pendek, termasuk saat hasil mendekati batas 65.536 karakter. Uji QEMU dan X11 tidak memvalidasi RAM perangkat.
+
+Urutan berikutnya meliputi inden baris pertama dan gantung, jarak baris serta spasi sebelum dan sesudah paragraf. Pertahankan kompatibilitas buka dan simpan ulang DOCX serta pembatasan memori riwayat.

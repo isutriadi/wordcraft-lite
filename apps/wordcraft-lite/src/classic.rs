@@ -122,6 +122,13 @@ impl Editor {
                 if item(ui, "Paste") {
                     self.paste(ui);
                 }
+                ui.separator();
+                if item(ui, "Find...    Ctrl+F") {
+                    self.open_search(false);
+                }
+                if item(ui, "Replace...    Ctrl+H") {
+                    self.open_search(true);
+                }
             });
             ui.menu_button("View", |ui| {
                 ui.checkbox(&mut self.ruler, "Ruler");
@@ -339,6 +346,9 @@ impl Editor {
                 ui.label("Ctrl+O     Open TXT or basic DOCX");
                 ui.label("Ctrl+S     Save As (new file only)");
                 ui.label("File dialog: Up/Down to select, Enter to open, Alt+Up for parent, Esc to cancel.");
+                ui.label("Ctrl+F     Find text, F3 for the next match, Esc to close");
+                ui.label("Ctrl+H     Replace. Alt+W focuses the replacement field.");
+                ui.label("Alt+R     Replace selection. Alt+A replaces all. Undo with Ctrl+Z.");
                 ui.label("Select text to style it. Alignment affects touched paragraphs.");
                 ui.label("Ruler ticks show approximate screen units, not print dimensions.");
             });

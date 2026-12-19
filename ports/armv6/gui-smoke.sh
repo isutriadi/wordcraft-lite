@@ -32,7 +32,7 @@ xdotool key Escape
 sleep 0.5
 test "$before" = "$(stat -c '%i:%y' "$tmp/test.docx")"
 check_docx() {
-python3 - "$1" <<'PY'
+python3 - "$1" "${2:-ARMv6}" <<'PY'
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 import sys
@@ -48,7 +48,7 @@ assert len(ps) == 2
 assert ps[0].find(f"{w}pPr/{w}jc").get(w+"val") == "center"
 assert "".join(runs(ps[0], "b")) == "WordCraft Lite"
 assert not "".join(runs(ps[1], "b"))
-assert "".join(runs(ps[1], "i")).strip() == "ARMv6"
+assert "".join(runs(ps[1], "i")).strip() == sys.argv[2]
 PY
 }
 check_docx "$tmp/test.docx"
@@ -84,6 +84,38 @@ mkdir "$tmp/Letters" "$tmp/Reports"
 xdotool key ctrl+o
 sleep 1
 xdotool key --delay 180 Down Down Down
+sleep 0.6
+xdotool key Escape
+sleep 0.6
+# Use the actual search controls and verify replacement text and formatting in DOCX.
+save_as_path() {
+    xdotool key ctrl+l
+    sleep 0.6
+    xdotool type --delay 45 "$1"
+    xdotool key ctrl+s
+    sleep 1
+}
+xdotool key ctrl+h
+sleep 0.6
+xdotool type --delay 80 'armv6'
+xdotool key alt+w
+sleep 0.5
+xdotool type --delay 80 'ARM1176'
+xdotool key alt+a
+sleep 0.6
+save_as_path "$tmp/changed.docx"
+check_docx "$tmp/changed.docx" ARM1176
+xdotool key --delay 300 ctrl+z ctrl+f ctrl+a
+xdotool type --delay 80 'armv6'
+xdotool key --delay 300 Return F3 ctrl+h alt+r
+sleep 0.6
+save_as_path "$tmp/single.docx"
+check_docx "$tmp/single.docx" ARM1176
+xdotool key ctrl+z
+sleep 0.6
+save_as_path "$tmp/restored.docx"
+check_docx "$tmp/restored.docx"
+xdotool key F3
 sleep 0.6
 import -window "$win" classic.png
 grep -E 'VmRSS|VmHWM' "/proc/$pid/status"

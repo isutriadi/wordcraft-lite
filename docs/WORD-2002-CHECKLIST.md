@@ -15,12 +15,12 @@ Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan.
 
 ## Ringkasan
 
-Perubahan setelah v0.2.0 mencakup EDIT-05 dan FORMAT-02. [Tinjauan format seleksi](REVIEW-ARMv6-2026-12-19-selection.md) mencatat pengujian dan keterbatasan.
+Versi v0.5.0 menambahkan EDIT-06 dan EDIT-07. [Panduan penggunaan](../ports/armv6/GUI.md) menjelaskan batas pencarian dan penggantian. [Tinjauan format seleksi](REVIEW-ARMv6-2026-12-19-selection.md) mencatat pengujian dan keterbatasan.
 
 | Menu | Kelompok | Ada | Terbatas | Belum | P1 |
 |---|---:|---:|---:|---:|---:|
 | File | 14 | 2 | 2 | 10 | 9 |
-| Edit | 9 | 4 | 1 | 4 | 7 |
+| Edit | 9 | 6 | 1 | 2 | 7 |
 | View | 11 | 1 | 6 | 4 | 8 |
 | Insert | 12 | 0 | 1 | 11 | 5 |
 | Format | 13 | 1 | 2 | 10 | 8 |
@@ -28,7 +28,7 @@ Perubahan setelah v0.2.0 mencakup EDIT-05 dan FORMAT-02. [Tinjauan format seleks
 | Table | 9 | 0 | 0 | 9 | 7 |
 | Window | 3 | 0 | 0 | 3 | 0 |
 | Help | 2 | 0 | 1 | 1 | 0 |
-| **Total** | 81 | 8 | 14 | 59 | 44 |
+| **Total** | 81 | 10 | 14 | 57 | 44 |
 
 ## File
 
@@ -58,8 +58,8 @@ Perubahan setelah v0.2.0 mencakup EDIT-05 dan FORMAT-02. [Tinjauan format seleks
 | EDIT-03 | Pilih semua | Ada | P1 | Pilih seluruh isi dengan Ctrl+A. |
 | EDIT-04 | Potong, salin dan tempel | Terbatas | P1 | Uji Ctrl+X, C dan V. Hanya teks, tanpa gambar atau gaya sumber. |
 | EDIT-05 | Urungkan dan ulangi | Ada | P1 | Uji Ctrl+Z dan Ctrl+Y pada teks dan format pilihan. Riwayat dibatasi sesuai ukuran draf. |
-| EDIT-06 | Cari | Belum | P1 | Cari kemunculan berikutnya dan kembali ke awal. |
-| EDIT-07 | Ganti dan ganti semua | Belum | P1 | Ganti frasa berulang dan batalkan hasil sebagai satu tindakan. |
+| EDIT-06 | Cari | Ada | P1 | Ctrl+F, F3, kembali ke awal dan Match case. Frasa literal dalam satu baris. |
+| EDIT-07 | Ganti dan ganti semua | Ada | P1 | Ctrl+H, Alt+R atau Alt+A. Uji gaya campuran dan batalkan seluruh penggantian dengan Ctrl+Z. |
 | EDIT-08 | Lompat ke halaman | Belum | P2 | Masukkan nomor halaman dan pindahkan kursor. |
 | EDIT-09 | Tempel khusus | Belum | P3 | Pilih teks tanpa gaya dari beberapa format clipboard. |
 
@@ -169,7 +169,7 @@ Perubahan setelah v0.2.0 mencakup EDIT-05 dan FORMAT-02. [Tinjauan format seleks
 
 ## Prioritas lanjutan
 
-Lihat [urutan enam tahap dan kriteria penerimaan](REVIEW-ARMv6-2026-12-19.md#urutan-pengembangan-yang-disarankan). Dialog Open dan Save As tersedia sejak v0.4.0. Lanjutkan pengujian format dokumen eksternal serta Find dan Replace. Ukur memori sejak awal dan ulangi pada setiap tahap.
+Lihat [urutan enam tahap dan kriteria penerimaan](REVIEW-ARMv6-2026-12-19.md#urutan-pengembangan-yang-disarankan). Dialog Open dan Save As tersedia sejak v0.4.0. Find dan Replace tersedia sejak v0.5.0. Berikutnya uji inden serta jarak baris dan paragraf. Ukur memori sejak awal dan ulangi pada setiap tahap.
 
 Pertahankan ID saat memperbarui baris. Jika menambah kelompok, gunakan nomor baru di akhir bagian. Perbarui ringkasan dan sertakan bukti commit, berkas uji atau run CI. Jangan menaikkan status berdasarkan jumlah ikon atau hasil build saja.
 
