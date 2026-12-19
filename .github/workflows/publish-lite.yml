@@ -44,9 +44,11 @@ jobs:
           ' "$RUNNER_TEMP/build.json"
           gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" |
             jq -e --arg ref "refs/tags/$tag" 'all(.[]; .ref != $ref)'
-          echo "TAG=$tag" >> "$GITHUB_ENV"
-          echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
-          echo "BUILD_RUN=$run" >> "$GITHUB_ENV"
+          {
+            echo "TAG=$tag"
+            echo "SOURCE_SHA=$source_sha"
+            echo "BUILD_RUN=$run"
+          } >> "$GITHUB_ENV"
       - name: Archive original build ZIPs and verify their digests
         env:
           GH_TOKEN: ${{ github.token }}
