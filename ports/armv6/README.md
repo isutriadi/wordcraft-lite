@@ -1,6 +1,6 @@
 # Uji mesin dokumen pada ARMv6
 
-Tahap pertama dari [rencana porting](../../docs/PORTING-ARMv6.md). Program ini memakai model dokumen dan pembaca serta penulis DOCX WordCraft. Contoh ini berjalan tanpa membuka jendela. Antarmuka klasik, pengukuran latensi mengetik dan dukungan dokumen berformat masih perlu dikerjakan.
+Tahap pertama dari [rencana porting](../../docs/PORTING-ARMv6.md). Program ini memakai model dokumen dan pembaca serta penulis DOCX WordCraft. Contoh ini berjalan tanpa membuka jendela. Editor dengan antarmuka klasik kini tersedia terpisah di `apps/wordcraft-lite`. Baca [panduan GUI](GUI.md) untuk mencobanya. Contoh ini tetap mengekspor teks tanpa format dan tidak mengukur latensi mengetik.
 
 ## Pemeriksaan di PC Linux
 

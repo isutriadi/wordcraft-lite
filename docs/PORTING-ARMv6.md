@@ -41,7 +41,7 @@ Periksa `/proc/meminfo`, `/proc/<pid>/status` dan `vmstat 1`. Catat proses yang 
 
 ## Catatan terkait
 
-- [wordcraft-lite](https://github.com/isutriadi/wordcraft-lite/blob/main/docs/PORTING-ARMv6.md)
+- [wordcraft-lite](PORTING-ARMv6.md) (dokumen ini)
 - [gridcraft-lite](https://github.com/isutriadi/gridcraft-lite/blob/main/docs/PORTING-ARMv6.md)
 - [deckcraft-lite](https://github.com/isutriadi/deckcraft-lite/blob/main/docs/PORTING-ARMv6.md)
 
@@ -49,10 +49,12 @@ Periksa `/proc/meminfo`, `/proc/<pid>/status` dan `vmstat 1`. Catat proses yang 
 
 Cabang `port/armv6-classic-gui` menambahkan paket `wordcraft-lite`. Baca [cara menjalankan dan batas editor](../ports/armv6/GUI.md). Gunakan target GNU hard-float untuk GUI, terpisah dari jalur CLI musl. Perubahan belum menggantikan desktop utama.
 
-Pada [pengujian awal](https://github.com/isutriadi/wordcraft-lite/actions/runs/50422157582) berkas ELF memiliki atribut ARMv6, VFPv2 dan ABI hard-float. Pengujian mesin dokumen di QEMU ARM1176 memeriksa simpan salinan DOCX, baca kembali, penolakan penimpaan serta perlindungan draf. Jendela diuji di Linux x86_64 dengan Xvfb dan Mesa software GL. Skrip mengetik dua baris, menyimpan, membandingkan hasil per byte dan menangkap layar. VmRSS dan VmHWM proses masing-masing 122.476 KiB (119,6 MiB) pada sampel desktop debug ini.
+Pada [pengujian awal](https://github.com/isutriadi/wordcraft-lite/actions/runs/50422157582) berkas ELF memiliki atribut ARMv6, VFPv2 dan ABI hard-float. Pengujian mesin dokumen di QEMU ARM1176 memeriksa simpan salinan DOCX, baca kembali, penolakan penimpaan serta perlindungan draf. Jendela diuji di Linux x86_64 dengan Xvfb dan Mesa software GL. Skrip mengetik dua baris, menyimpan, membandingkan hasil per byte dan menangkap layar. VmRSS dan VmHWM proses masing-masing 122.476 KiB (119,6 MiB) pada sampel desktop debug ini. Sesudah kontrol klasik ditambahkan, angka sampel yang sama menjadi 127.428 KiB (sekitar 124,4 MiB) di commit 5660b64. Rinciannya ada di [tinjauan 19 Desember](REVIEW-ARMv6-2026-12-19.md#bukti-pengujian-pada-5660b64).
 
 Belum ada hasil pengujian jendela dengan driver grafis Raspberry Pi. Prioritas berikutnya adalah mengukur RAM sistem, batas GPU dan latensi input di Pi 256 MB serta memastikan data hasil impor tetap aman. Ukur kembali dengan dokumen uji beberapa ukuran sebelum mengembangkan dukungan tata letak.
 
 ## Acuan versi klasik
 
 Gunakan [matriks Word 2002](WORD-2002-CHECKLIST.md) untuk menilai kemampuan GUI Lite dan [panduan editor](../ports/armv6/GUI.md) untuk mencobanya. Sejak revisi toolbar, keterangan sebelumnya tentang ekspor teks saja berlaku untuk prototipe awal. Versi ini menuliskan satu format umum ke salinan DOCX. Impor tetap mengambil teks tanpa gaya.
+
+Versi ini diterbitkan sebagai prarilis [v0.2.0](https://github.com/isutriadi/wordcraft-lite/releases/tag/v0.2.0) dari commit c49f4b5. Prarilis [v0.1.0](https://github.com/isutriadi/wordcraft-lite/releases/tag/v0.1.0) berisi CLI dan alat uji DOCX musl tanpa GUI. Cara penerbitan kedua jalur ada di [RELEASE.md](../ports/armv6/RELEASE.md).

@@ -5,7 +5,8 @@
 #
 # The CLI and the DOCX probe are built with a cross compiler and checked three ways before anything is published: no
 # ARMv7-only instruction in the binary, ARMv6 in its ELF attributes, and a run under an emulated
-# ARM1176 (the Pi 1 core). There is no GUI build yet: WordCraft's window needs a non-wgpu renderer.
+# ARM1176 (the Pi 1 core). This workflow builds no GUI. The classic WordCraft Lite editor (eframe/Glow,
+# GNU hard-float) is built and tested by classic-gui.yml and published by publish-lite.yml.
 name: ARMv6
 
 on:
