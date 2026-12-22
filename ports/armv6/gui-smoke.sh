@@ -117,7 +117,45 @@ xdotool key ctrl+z
 sleep 0.6
 save_as_path "$tmp/restored.docx"
 check_docx "$tmp/restored.docx"
-xdotool key F3
+# Format the active paragraph. Cancel a second edit, then check actual DOCX attributes.
+xdotool key --delay 260 F3 Escape ctrl+End ctrl+shift+p
+sleep 0.8
+xdotool key --delay 260 ctrl+t ctrl+5 ctrl+Return
 sleep 0.6
+xdotool key ctrl+shift+p
+sleep 0.6
+xdotool key --delay 260 ctrl+2 Escape
+sleep 0.6
+save_as_path "$tmp/paragraph.docx"
+check_docx "$tmp/paragraph.docx"
+check_settings() {
+python3 - "$1" <<'PY'
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+import sys
+w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+with ZipFile(sys.argv[1]) as f:
+    ps = ET.fromstring(f.read("word/document.xml")).findall(f"{w}body/{w}p")
+ind = ps[1].find(f"{w}pPr/{w}ind")
+spacing = ps[1].find(f"{w}pPr/{w}spacing")
+assert ind is not None and ind.get(w+"hanging") == "360", ET.tostring(ps[1])
+assert ind.get(w+"left", ind.get(w+"start")) == "360", ind.attrib
+assert spacing is not None and spacing.get(w+"line") == "360", ET.tostring(ps[1])
+assert spacing.get(w+"lineRule", "auto") == "auto"
+other = ps[0].find(f"{w}pPr/{w}spacing")
+assert other is None or other.get(w+"line") != "360"
+PY
+}
+check_settings "$tmp/paragraph.docx"
+xdotool key --delay 300 ctrl+n ctrl+l
+sleep 0.5
+xdotool type --delay 50 "$tmp/paragraph.docx"
+xdotool key ctrl+o
+sleep 0.6
+save_as_path "$tmp/paragraph-reopened.docx"
+check_docx "$tmp/paragraph-reopened.docx"
+check_settings "$tmp/paragraph-reopened.docx"
+xdotool key --delay 280 ctrl+End ctrl+shift+p
+sleep 0.8
 import -window "$win" classic.png
 grep -E 'VmRSS|VmHWM' "/proc/$pid/status"

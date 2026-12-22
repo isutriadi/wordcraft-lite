@@ -334,14 +334,14 @@ mod tests {
         style.chars[1].italic = true;
         style.chars[3].underline = true;
         style.chars[4].underline = true;
-        style.paragraphs[0] = Align::Center;
+        style.paragraphs[0].align = Align::Center;
         e.rich.cursor = cursor(3..5);
         e.search_action(Action::All);
         assert_eq!(e.text, "Été\nÉté!");
         let bytes = wordcraft_docx::write(&e.rich.styles.get_mut().document(&e.text))?;
         let doc = wordcraft_docx::read(&bytes)?;
         let styles = Styles::import(&doc, &e.text).ok_or("missing runs")?;
-        assert_eq!(styles.paragraphs, [Align::Center, Align::Min]);
+        assert_eq!(styles.paragraphs, [Align::Center, Align::Min].map(crate::rich::Para::new));
         assert!(styles.chars[0].bold && styles.chars[1].italic && styles.chars[2].italic);
         assert!(styles.chars[4..7].iter().all(|c| c.underline));
         assert!(!styles.chars[7].underline);

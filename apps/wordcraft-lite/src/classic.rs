@@ -146,6 +146,10 @@ impl Editor {
                 }
             });
             ui.menu_button("Format", |ui| {
+                if item(ui, "Paragraph...    Ctrl+Shift+P") {
+                    self.open_paragraph();
+                }
+                ui.separator();
                 ui.label("Selection");
                 ui.checkbox(&mut self.fmt.bold, "Bold    Ctrl+B");
                 ui.checkbox(&mut self.fmt.italic, "Italic    Ctrl+I");
@@ -350,6 +354,8 @@ impl Editor {
                 ui.label("Ctrl+H     Replace. Alt+W focuses the replacement field.");
                 ui.label("Alt+R     Replace selection. Alt+A replaces all. Undo with Ctrl+Z.");
                 ui.label("Select text to style it. Alignment affects touched paragraphs.");
+                ui.label("Ctrl+Shift+P     Paragraph settings. Ctrl+Enter applies, Esc cancels.");
+                ui.label("In Paragraph: Ctrl+1, Ctrl+5 or Ctrl+2 for line spacing, Ctrl+T for hanging.");
                 ui.label("Ruler ticks show approximate screen units, not print dimensions.");
             });
         }

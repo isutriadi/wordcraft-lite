@@ -99,6 +99,7 @@ struct Editor {
     show_path: bool,
     directory: Option<std::path::PathBuf>,
     picker: Option<picker::Picker>,
+    para_dialog: Option<rich::paragraph::ParagraphDialog>,
     search: rich::search::Search,
 }
 
@@ -128,6 +129,7 @@ impl Default for Editor {
             show_path: false,
             directory: None,
             picker: None,
+            para_dialog: None,
             search: rich::search::Search::default(),
         }
     }
@@ -207,9 +209,13 @@ impl eframe::App for Editor {
         if ctx.input(|i| i.viewport().close_requested()) && self.dirty {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             self.picker = None;
+            self.para_dialog = None;
             self.quitting = true;
         }
-        if self.picker.is_none() {
+        if self.picker.is_none() && self.para_dialog.is_none() && ctx.input_mut(|i| i.consume_key(Modifiers::CTRL | Modifiers::SHIFT, Key::P)) {
+            self.open_paragraph();
+        }
+        if self.picker.is_none() && self.para_dialog.is_none() {
             if ctx.input_mut(|i| i.consume_key(Modifiers::CTRL, Key::S)) {
                 self.file_action(false);
             }
@@ -231,7 +237,9 @@ impl eframe::App for Editor {
             if (before != self.fmt || self.fields.any()) && revision == self.revision {
                 self.commit_format(before);
             }
-            self.search_bar(ui);
+            if self.para_dialog.is_none() {
+                self.search_bar(ui);
+            }
         });
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
@@ -247,6 +255,8 @@ impl eframe::App for Editor {
         egui::CentralPanel::default().frame(egui::Frame::NONE.fill(Color32::from_rgb(122, 128, 137)).inner_margin(6)).show(ui, |ui| self.paper(ui));
         if self.picker.is_some() {
             self.show_picker(&ctx);
+        } else if self.para_dialog.is_some() {
+            self.paragraph_dialog(&ctx);
         } else {
             self.dialogs(&ctx);
         }

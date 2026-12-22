@@ -73,4 +73,10 @@ Gunakan [Open dan Save As](../ports/armv6/GUI.md) untuk menelusuri folder tanpa 
 
 Uji unit mencakup perulangan pencarian, kapitalisasi, Unicode, format campuran, DOCX, Undo dan Redo, penghapusan dan batas draf. Uji X11 menyimpan kembali DOCX setelah Replace dan Replace All serta memeriksa XML setelah Undo. Untuk pengujian Pi 256 MB, catat memori saat mengganti banyak kecocokan pendek, termasuk saat hasil mendekati batas 65.536 karakter. Uji QEMU dan X11 tidak memvalidasi RAM perangkat.
 
-Urutan berikutnya meliputi inden baris pertama dan gantung, jarak baris serta spasi sebelum dan sesudah paragraf. Pertahankan kompatibilitas buka dan simpan ulang DOCX serta pembatasan memori riwayat.
+## Paragraf v0.6.0 • 22 Desember 2026
+
+[Dialog Paragraph](../apps/wordcraft-lite/src/rich/paragraph.rs) menyimpan inden bertanda dan jarak dalam satuan 1/20 pt, serta kelipatan baris dalam satuan 1/240 baris. [Tata letak draf](../apps/wordcraft-lite/src/rich/flow.rs) menghitung lebar baris pertama secara terpisah jika ada inden khusus. Editor menggunakan kembali baris hasil tata letak tanpa menambah tab atau spasi ke teks. Batas riwayat 2 MiB per arah ikut memperhitungkan data paragraf. Tidak ada dependensi baru.
+
+Uji unit membandingkan posisi baris terbungkus dan jumlah karakter, memeriksa format campuran, pemisahan serta penggabungan paragraf, lalu menguji DOCX dan riwayat. Uji X11 menerapkan inden gantung 18 pt dan spasi 1,5, membatalkan perubahan lanjutan, memeriksa XML hasil simpan lalu membuka dan menyimpan ulang DOCX. [Panduan GUI](../ports/armv6/GUI.md) memuat batas format.
+
+Pada Pi fisik, ukur memori puncak dan respons mengetik pada naskah panjang dengan banyak paragraf pendek dan inden berbeda. Ulangi setelah Undo dan Redo. Tahap berikutnya adalah pengaturan kertas A4 dan F4, orientasi serta margin. Pisahkan pengaturan halaman dari penggaris visual pada mode draf.

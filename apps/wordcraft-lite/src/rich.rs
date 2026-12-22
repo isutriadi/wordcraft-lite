@@ -1,20 +1,23 @@
 //! Character offsets in the editor, UTF-8 byte lengths at the WordCraft boundary.
 use crate::classic::{FONTS, Format};
 use crate::{Editor, LIMIT};
-use eframe::egui::text::{CCursorRange, CharIndex, Galley, LayoutJob};
-use eframe::egui::{self, Align, Color32, FontFamily, FontId, Key, Modifiers, TextBuffer, Ui};
+use eframe::egui::text::{CCursorRange, CharIndex};
+use eframe::egui::{self, Align, FontFamily, FontId, Key, Modifiers, TextBuffer, Ui};
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::ops::Range;
 use std::sync::Arc;
 use wordcraft_doc::{Block, CharProps, Document, Paragraph, props::Underline};
 
+mod flow;
+pub(crate) mod paragraph;
 pub(crate) mod search;
+use paragraph::Para;
 
 #[derive(Clone)]
 pub(crate) struct Styles {
     chars: Vec<Format>,
-    paragraphs: Vec<Align>,
+    paragraphs: Vec<Para>,
 }
 
 impl Default for Styles {
@@ -101,7 +104,8 @@ impl Fields {
 
 impl Styles {
     pub fn uniform(text: &str, f: Format) -> Self {
-        Self { chars: vec![Format { align: Align::Min, ..f }; text.chars().count()], paragraphs: vec![f.align; breaks(text) + 1] }
+        let chars = vec![Format { align: Align::Min, ..f }; text.chars().count()];
+        Self { chars, paragraphs: vec![Para::new(f.align); breaks(text) + 1] }
     }
 
     // Avoid applying run offsets to a flattened table, graphic or field.
@@ -117,11 +121,7 @@ impl Styles {
             if !paragraphs.is_empty() {
                 chars.push(Format::default());
             }
-            paragraphs.push(match p.props.align {
-                Some(wordcraft_doc::Align::Center) => Align::Center,
-                Some(wordcraft_doc::Align::Right) => Align::Max,
-                _ => Align::Min,
-            });
+            paragraphs.push(Para::read(&p.props));
             let mut offset = 0usize;
             for run in &p.runs {
                 let end = offset.checked_add(run.len)?;
@@ -152,11 +152,7 @@ impl Styles {
                 (len, chunk[0].props())
             });
             p.append_text_runs(line, runs);
-            p.props.align = Some(match self.paragraphs[i] {
-                Align::Min => wordcraft_doc::Align::Left,
-                Align::Center => wordcraft_doc::Align::Center,
-                Align::Max => wordcraft_doc::Align::Right,
-            });
+            self.paragraphs[i].write(&mut p.props);
             doc.body.push(Arc::new(Block::Para(p)));
             offset = end + 1;
         }
@@ -169,7 +165,7 @@ impl Styles {
         let after_break = prev.is_some_and(|i| text.chars().nth(i) == Some('\n'));
         let from = if range.is_empty() && !after_break { pos.saturating_sub(1) } else { pos };
         let mut f = self.chars.get(from).copied().unwrap_or_default();
-        f.align = self.paragraphs[paragraph(text, pos)];
+        f.align = self.paragraphs[paragraph(text, pos)].align;
         f
     }
 
@@ -178,52 +174,13 @@ impl Styles {
             let first = paragraph(text, r.start);
             // An end exactly at the next paragraph start leaves that paragraph untouched.
             let last = paragraph(text, r.end.saturating_sub(1).max(r.start));
-            self.paragraphs[first..=last].fill(after.align);
+            for p in &mut self.paragraphs[first..=last] {
+                p.align = after.align;
+            }
         }
         for f in &mut self.chars[r] {
             f.patch(before, after, fields);
         }
-    }
-
-    fn layout(&self, ui: &Ui, text: &str, width: f32, zoom: u16, typing: Format) -> Arc<Galley> {
-        let mut job = LayoutJob::default();
-        job.wrap.max_width = width;
-        job.keep_trailing_whitespace = true;
-        let mut bytes = text.char_indices();
-        let mut start = 0;
-        for chunk in self.chars.chunk_by(|a, b| a == b) {
-            let end = bytes.by_ref().take(chunk.len()).last().map_or(start, |(at, c)| at + c.len_utf8());
-            let f = chunk[0];
-            let mut style = egui::TextFormat::simple(f.font(zoom), Color32::BLACK);
-            style.italics = f.italic;
-            if f.underline {
-                style.underline = egui::Stroke::new(1.0, Color32::BLACK);
-            }
-            job.append(&text[start..end], 0.0, style);
-            start = end;
-        }
-        if text.is_empty() {
-            job.append("", 0.0, egui::TextFormat::simple(typing.font(zoom), Color32::BLACK));
-        }
-        let mut galley = ui.fonts_mut(|fonts| fonts.layout_job(job));
-        if width.is_finite() && self.paragraphs.iter().any(|&a| a != Align::Min) {
-            let g = Arc::make_mut(&mut galley);
-            let mut para = 0;
-            for row in &mut g.rows {
-                let spare = (width - row.row.size.x).max(0.0);
-                row.pos.x = match self.paragraphs.get(para).copied().unwrap_or(Align::Min) {
-                    Align::Min => 0.0,
-                    Align::Center => spare * 0.5,
-                    Align::Max => spare,
-                };
-                if row.ends_with_newline {
-                    para += 1;
-                }
-            }
-            g.rect.max.x = g.rect.max.x.max(width);
-            g.mesh_bounds.max.x += width;
-        }
-        galley
     }
 }
 
@@ -236,7 +193,7 @@ struct Snapshot {
 
 impl Snapshot {
     fn size(&self) -> usize {
-        self.text.capacity() + self.styles.chars.capacity() * size_of::<Format>() + self.styles.paragraphs.capacity() * size_of::<Align>()
+        self.text.capacity() + self.styles.chars.capacity() * size_of::<Format>() + self.styles.paragraphs.capacity() * size_of::<Para>()
     }
 }
 
@@ -449,7 +406,7 @@ mod tests {
         let doc = wordcraft_docx::read(&bytes)?;
         assert_eq!(doc.plain_text(StoryRef::Body), text);
         let opened = Styles::import(&doc, text).ok_or("styles lost on import")?;
-        assert_eq!(opened.paragraphs, [Align::Center, Align::Min, Align::Min]);
+        assert_eq!(opened.paragraphs, [Align::Center, Align::Min, Align::Min].map(super::Para::new));
         assert!(opened.chars[0].bold && opened.chars[0].size == 18);
         assert!(!opened.chars[6].bold && !opened.chars[11].italic);
         assert!(opened.chars[12..16].iter().all(|c| c.italic && c.family == 1));
@@ -475,7 +432,7 @@ mod tests {
         let before = editor.fmt;
         editor.fmt.align = Align::Max;
         editor.commit_format(before);
-        assert_eq!(editor.rich.styles.borrow().paragraphs, [Align::Min, Align::Max, Align::Min]);
+        assert_eq!(editor.rich.styles.borrow().paragraphs, [Align::Min, Align::Max, Align::Min].map(super::Para::new));
     }
 
     #[test]
@@ -483,7 +440,7 @@ mod tests {
         let mut text = "éé\nZ".to_owned();
         let mut s = Styles::uniform(&text, Format::default());
         s.chars[1].bold = true;
-        s.paragraphs[1] = Align::Max;
+        s.paragraphs[1].align = Align::Max;
         let rich = Rich::new(s);
         let mut b = Buffer { text: &mut text, styles: &rich.styles, cursor: selection(1, 1), typing: Format::default(), original: None };
         b.insert_text("é", CharIndex(1));
@@ -491,9 +448,9 @@ mod tests {
         assert!(!b.styles.borrow().chars[1].bold);
         b.delete_char_range(CharIndex(3)..CharIndex(4));
         assert_eq!(b.as_str(), "éééZ");
-        assert_eq!(b.styles.borrow().paragraphs, [Align::Min]);
+        assert_eq!(b.styles.borrow().paragraphs, [Align::Min].map(super::Para::new));
         b.insert_text("\n", CharIndex(3));
-        assert_eq!(b.styles.borrow().paragraphs, [Align::Min, Align::Min]);
+        assert_eq!(b.styles.borrow().paragraphs, [Align::Min, Align::Min].map(super::Para::new));
         assert_eq!(b.styles.borrow().chars.len(), b.as_str().chars().count());
     }
 }

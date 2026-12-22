@@ -15,7 +15,7 @@ Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan.
 
 ## Ringkasan
 
-Versi v0.5.0 menambahkan EDIT-06 dan EDIT-07. [Panduan penggunaan](../ports/armv6/GUI.md) menjelaskan batas pencarian dan penggantian. [Tinjauan format seleksi](REVIEW-ARMv6-2026-12-19-selection.md) mencatat pengujian dan keterbatasan.
+Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pada v0.5.0. [Panduan penggunaan](../ports/armv6/GUI.md) menjelaskan batas pencarian dan penggantian. [Tinjauan format seleksi](REVIEW-ARMv6-2026-12-19-selection.md) mencatat pengujian dan keterbatasan.
 
 | Menu | Kelompok | Ada | Terbatas | Belum | P1 |
 |---|---:|---:|---:|---:|---:|
@@ -23,12 +23,12 @@ Versi v0.5.0 menambahkan EDIT-06 dan EDIT-07. [Panduan penggunaan](../ports/armv
 | Edit | 9 | 6 | 1 | 2 | 7 |
 | View | 11 | 1 | 6 | 4 | 8 |
 | Insert | 12 | 0 | 1 | 11 | 5 |
-| Format | 13 | 1 | 2 | 10 | 8 |
+| Format | 13 | 3 | 2 | 8 | 8 |
 | Tools | 8 | 0 | 1 | 7 | 0 |
 | Table | 9 | 0 | 0 | 9 | 7 |
 | Window | 3 | 0 | 0 | 3 | 0 |
 | Help | 2 | 0 | 1 | 1 | 0 |
-| **Total** | 81 | 10 | 14 | 57 | 44 |
+| **Total** | 81 | 12 | 14 | 55 | 44 |
 
 ## File
 
@@ -105,8 +105,8 @@ Versi v0.5.0 menambahkan EDIT-06 dan EDIT-07. [Panduan penggunaan](../ports/armv
 | FORMAT-03 | Warna teks dan sorotan | Belum | P2 | Warnai dua rentang berbeda dan buka kembali. |
 | FORMAT-04 | Superskrip dan subskrip | Belum | P2 | Simpan contoh pangkat serta rumus kimia sederhana. |
 | FORMAT-05 | Perataan paragraf | Terbatas | P1 | Kiri, tengah dan kanan per paragraf. Belum ada rata kiri-kanan. |
-| FORMAT-06 | Inden baris pertama dan gantung | Belum | P1 | Bandingkan awal baris pertama dengan baris lanjutan. |
-| FORMAT-07 | Spasi baris dan paragraf | Belum | P1 | Bandingkan jarak tunggal, 1,5 dan ganda. |
+| FORMAT-06 | Inden baris pertama dan gantung | Ada | P1 | Ctrl+Shift+P membuka Paragraph. Uji inden kiri, kanan, baris pertama dan gantung pada paragraf panjang serta setelah buka ulang DOCX. |
+| FORMAT-07 | Spasi baris dan paragraf | Ada | P1 | Spasi tunggal, 1,5 dan ganda serta Before dan After dalam poin. Uji Undo dan penyimpanan ulang DOCX. |
 | FORMAT-08 | Tab dan titik pemandu | Belum | P1 | Ratakan nominal di kanan dengan titik penghubung. |
 | FORMAT-09 | Daftar butir dan penomoran | Belum | P1 | Enter meneruskan nomor, Tab mengubah tingkat. Karakter butir manual tidak dihitung. |
 | FORMAT-10 | Gaya paragraf dan karakter | Belum | P1 | Ubah gaya judul dan perbarui semua judul terkait. |
@@ -169,7 +169,7 @@ Versi v0.5.0 menambahkan EDIT-06 dan EDIT-07. [Panduan penggunaan](../ports/armv
 
 ## Prioritas lanjutan
 
-Lihat [urutan enam tahap dan kriteria penerimaan](REVIEW-ARMv6-2026-12-19.md#urutan-pengembangan-yang-disarankan). Dialog Open dan Save As tersedia sejak v0.4.0. Find dan Replace tersedia sejak v0.5.0. Berikutnya uji inden serta jarak baris dan paragraf. Ukur memori sejak awal dan ulangi pada setiap tahap.
+Lihat [urutan enam tahap dan kriteria penerimaan](REVIEW-ARMv6-2026-12-19.md#urutan-pengembangan-yang-disarankan). Dialog Open dan Save As tersedia sejak v0.4.0. Find dan Replace tersedia sejak v0.5.0. Inden dan spasi tersedia sejak v0.6.0. Berikutnya uji ukuran A4 dan F4, orientasi serta margin. Ukur memori sejak awal dan ulangi pada setiap tahap.
 
 Pertahankan ID saat memperbarui baris. Jika menambah kelompok, gunakan nomor baru di akhir bagian. Perbarui ringkasan dan sertakan bukti commit, berkas uji atau run CI. Jangan menaikkan status berdasarkan jumlah ikon atau hasil build saja.
 

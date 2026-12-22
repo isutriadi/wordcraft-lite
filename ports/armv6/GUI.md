@@ -15,6 +15,19 @@ chmod +x wordcraft-lite
 
 Jika jendela gagal terbuka, periksa DISPLAY, libX11, libXcursor, libXi, libXrandr, libxkbcommon-x11 dan driver Mesa. Untuk diagnosis, coba `LIBGL_ALWAYS_SOFTWARE=1 ./wordcraft-lite`. Rendering software dapat meningkatkan pemakaian CPU dan RAM. Raspberry Pi OS Lite tanpa X11 belum dapat menampilkan jendela.
 
+## Paragraph mulai v0.6.0
+
+Tekan **Ctrl+Shift+P** atau pilih **Format → Paragraph**. Letakkan kursor di satu paragraf atau seleksi beberapa paragraf. Seleksi yang berakhir persis di awal paragraf berikutnya tidak mengubah paragraf itu. Jika nilainya beragam, dialog menampilkan nilai paragraf pertama dan hanya menerapkan pengaturan yang diedit.
+
+- **Alignment** memilih rata kiri, tengah atau kanan.
+- **Left** dan **Right** mengatur inden masing-masing tepi dalam poin (pt). Seret angka atau klik lalu ketik. Satu inci sama dengan 72 pt.
+- **Special** menyediakan None, First line dan Hanging. Isi **By** untuk menentukan besarnya. First line menggeser baris pertama ke kanan. Hanging menggesernya ke kiri dari posisi baris lanjutan. Nilai Left minimal sebesar inden gantung agar baris pertama tetap di area teks.
+- **Before** dan **After** mengatur spasi di atas dan di bawah paragraf. Di antara dua paragraf, editor memakai nilai terbesar dari After dan Before yang bersebelahan.
+- **Line spacing** memilih Single, 1.5 lines atau Double. Di dalam dialog, gunakan Ctrl+1, Ctrl+5, Ctrl+2 atau Ctrl+T untuk inden gantung.
+- **Preview** memperlihatkan skema perubahan. Pilih OK atau Ctrl+Enter untuk menerapkan, Cancel atau Esc untuk membatalkan. Ctrl+Z di draf mengurungkan semua perubahan dalam satu tindakan. Ctrl+Y mengulanginya. Paragraf baru mewarisi pengaturan saat Enter ditekan.
+
+Simpan ke DOCX untuk mempertahankan format. TXT hanya memuat teks. Inden langsung dibatasi 144 pt dan jarak sebelum atau sesudah 72 pt. Impor kelipatan spasi dibatasi 1–3. Aturan Exactly, At least, inden berbasis karakter, gaya turunan dan spasi otomatis tidak direkonstruksi. Pada jendela sempit atau zoom tinggi, inden tampilan diperkecil agar teks tetap terbaca. Nilai yang disimpan tetap mengikuti dialog. Tampilan masih berupa draf, tanpa paginasi cetak.
+
 ## Find dan Replace mulai v0.5.0
 
 - Buka **Edit → Find** atau tekan Ctrl+F. Jika ada seleksi satu baris, Lite menyalinnya ke kolom pencarian. Ketik kata atau frasa, lalu tekan Enter atau F3. Lite memilih hasil setelah kursor dan kembali ke awal jika sudah mencapai akhir. Tekan F3 untuk mengulang pencarian.
