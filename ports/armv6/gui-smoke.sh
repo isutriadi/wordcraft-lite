@@ -5,11 +5,11 @@ bash ports/armv6/page-window.sh "$PWD/target/debug/wordcraft-lite" --page
 target/debug/wordcraft-lite --classic &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -rf "$tmp"' EXIT
-win=$(timeout 45 xdotool search --sync --onlyvisible --name 'WordCraft Lite' | head -n1)
+win=$(timeout 45 xdotool search --sync --onlyvisible --name 'Ruztpi WordCraft' | head -n1)
 test -n "$win"
 xdotool windowfocus --sync "$win"
 sleep 2
-xdotool type --delay 75 'WordCraft Lite'
+xdotool type --delay 75 'Ruztpi WordCraft'
 xdotool key Return
 xdotool type --delay 50 'Raspberry Pi - ARMv6'
 # Apply styles after typing: select the heading, then a word in the second paragraph.
@@ -48,7 +48,7 @@ def runs(p, prop):
             yield "".join(t.text or "" for t in r.iter(w+"t"))
 assert len(ps) == 2
 assert ps[0].find(f"{w}pPr/{w}jc").get(w+"val") == "center"
-assert "".join(runs(ps[0], "b")) == "WordCraft Lite"
+assert "".join(runs(ps[0], "b")) == "Ruztpi WordCraft"
 assert not "".join(runs(ps[1], "b"))
 italic = "".join(runs(ps[1], "i")).strip()
 assert italic == sys.argv[2], (sys.argv[1], italic, sys.argv[2], "".join(t.text or "" for t in ps[1].iter(w+"t")))
@@ -74,7 +74,7 @@ sleep 1
 xdotool type --delay 70 'test.txt'
 xdotool key Return
 sleep 1
-printf 'WordCraft Lite\nRaspberry Pi - ARMv6' > "$tmp/expected"
+printf 'Ruztpi WordCraft\nRaspberry Pi - ARMv6' > "$tmp/expected"
 cmp "$tmp/expected" "$tmp/test.txt"
 # Verify Escape discards a tentative name, not the document.
 xdotool key ctrl+s

@@ -6,7 +6,7 @@ cd "$dir"
 "$@" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -rf "$dir"' EXIT
-win=$(timeout 30 xdotool search --sync --onlyvisible --name 'WordCraft Lite - X11' | head -n1)
+win=$(timeout 30 xdotool search --sync --onlyvisible --name 'Ruztpi WordCraft - X11' | head -n1)
 xdotool windowfocus --sync "$win"
 xdotool type --delay 8 'Surat uji ARMv6'
 xdotool key Return
@@ -61,7 +61,7 @@ echo "Direct X11: menu and toolbar saved correct copies"
 # Format separate runs. Exercise both keyboard actions and both native icons.
 # The second save uses the styles imported by reopening the first DOCX.
 xdotool key ctrl+n
-xdotool type 'Ini adalah WordCraft Lite'
+xdotool type 'Ini adalah Ruztpi WordCraft'
 xdotool key Home shift+Right shift+Right shift+Right ctrl+b ctrl+b
 xdotool mousemove --window "$win" 266 38 click 1
 xdotool key ctrl+z ctrl+y
@@ -100,7 +100,7 @@ for path in ['format.docx', 'reopen.docx']:
             prop = run.find(w+'rPr/'+w+key)
             if prop is not None and prop.get(w+'val', 'true') not in ('none', 'false', 'off', '0'):
                 spans[key] += part
-    assert text == 'Ini adalah WordCraft Lite', (path, text)
+    assert text == 'Ini adalah Ruztpi WordCraft', (path, text)
     assert spans == {'b': 'Ini', 'u': 'Lite'}, (path, spans)
 print('Direct X11: bold and underline survived DOCX reopen')
 PY

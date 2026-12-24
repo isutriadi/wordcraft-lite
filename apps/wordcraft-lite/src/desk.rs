@@ -5,6 +5,7 @@
 mod canvas;
 mod chrome;
 mod dialogs;
+mod files;
 mod form;
 mod menu;
 mod page;
@@ -16,6 +17,7 @@ use std::sync::Arc;
 
 use canvas::{Canvas, R};
 use chrome::{Face, Marker, Popup, Ruler, Status};
+use files::{Chosen, Files};
 use form::{Form, List, Reply};
 use page::View;
 use serde_json::{Value, json};
@@ -92,8 +94,7 @@ struct App {
     keys: HashMap<(u8, String), String>,
     popup: Option<Popup>,
     form: Option<Form>,
-    /// The file an overwrite question is about: its dialog and path.
-    target: Option<(&'static str, PathBuf)>,
+    files: Option<Files>,
     then: Then,
     dir: PathBuf,
     fit: bool,
@@ -215,7 +216,7 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         keys,
         popup: None,
         form: None,
-        target: None,
+        files: None,
         then: Then::Stay,
         dir: dir.unwrap_or_else(|| "/".into()),
         fit: true,
@@ -271,7 +272,7 @@ impl App {
             Event::KeyPress(k) => self.key(k)?,
             Event::ButtonPress(b) => self.press(b)?,
             Event::ButtonRelease(b) if b.detail == 1 => self.release(b.event_x.into(), b.event_y.into())?,
-            Event::MotionNotify(m) => self.motion(m.event_x.into(), m.event_y.into()),
+            Event::MotionNotify(m) => self.motion(m.event_x.into(), m.event_y.into(), m.state.contains(KeyButMask::BUTTON1)),
             Event::ConfigureNotify(e) => self.resize(e.width.into(), e.height.into()),
             Event::Expose(e) => self.mark(R::new(e.x.into(), e.y.into(), e.width.into(), e.height.into())),
             Event::MappingNotify(_) => self.win.remap()?,
@@ -319,6 +320,9 @@ impl App {
         self.c.resize(w, h);
         if let Some(form) = &mut self.form {
             form.place(R::new(0, 0, w, h));
+        }
+        if let Some(files) = &mut self.files {
+            files.place(R::new(0, 0, w, h));
         }
         self.popup = None;
         self.arrange();
@@ -600,6 +604,12 @@ impl App {
     }
 
     fn paste(&mut self, text: &str) {
+        if let Some(files) = &mut self.files {
+            files.text(text);
+            let r = files.r;
+            self.mark(r);
+            return;
+        }
         if self.form.is_some() {
             for c in text.lines().next().unwrap_or_default().chars().filter(|c| !c.is_control()) {
                 let window = self.c.bounds();
@@ -629,6 +639,15 @@ impl App {
         if let Some(form) = self.form.take() {
             self.mark(form.extent());
         }
+        if let Some(files) = self.files.take() {
+            self.mark(files.r);
+        }
+    }
+
+    /// Say in a box of its own that something did not work.
+    fn fail(&mut self, text: &str) {
+        self.then = Then::Stay;
+        self.ask("message", TITLE, &[text.to_owned()], &["OK"]);
     }
 
     fn ask(&mut self, name: &'static str, title: &str, lines: &[String], buttons: &[&'static str]) {
@@ -643,8 +662,11 @@ impl App {
             "pdf" => stem.unwrap_or_else(|| "Document".into()) + ".pdf",
             _ => String::new(),
         };
-        let form = dialogs::files(name, &self.dir, &suggested);
-        self.show(form);
+        self.hide();
+        let mut files = Files::new(name, &self.dir, &suggested, self.s.path.as_deref());
+        files.place(self.c.bounds());
+        self.mark(files.r);
+        self.files = Some(files);
     }
 
     fn open(&mut self, path: &Path) {
@@ -655,7 +677,7 @@ impl App {
                 self.follow = true;
                 self.arrange();
             }
-            Err(e) => self.say(&e),
+            Err(e) => self.fail(&e),
         }
     }
 
@@ -668,10 +690,10 @@ impl App {
 
     /// Save, export or print to `path`, then go on closing if that is why it was saved.
     fn write(&mut self, name: &str, path: &Path) {
-        let Some(text) = path.to_str() else { return self.say("That file name is not valid text") };
+        let Some(text) = path.to_str() else { return self.fail("That file name is not valid text") };
         let id = if name == "pdf" { "file.exportPdf" } else { "file.saveAs" };
         if let Err(e) = dialogs::run(&mut self.s, id, &json!({"path": text})) {
-            return self.say(&e);
+            return self.fail(&e);
         }
         self.hide();
         let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -781,7 +803,6 @@ impl App {
         let Some(form) = self.form.take() else { return Ok(()) };
         self.mark(form.extent());
         let name = form.name;
-        let files = matches!(name, "open" | "saveAs" | "pdf" | "picture" | "insertFile");
         let button = match reply {
             Reply::Stay => None,
             Reply::Press(b) => Some(b),
@@ -796,9 +817,8 @@ impl App {
             Reply::Pick(id) => {
                 let mut form = form;
                 let picked = form.get(id);
-                let to = if files && !picked.ends_with('/') { "name" } else { "word" };
                 if id == "list"
-                    && let Some(f) = form.field(to)
+                    && let Some(f) = form.field("word")
                 {
                     f.set(picked);
                 }
@@ -807,17 +827,10 @@ impl App {
             }
             Reply::Open(_) => Some(0),
         };
-        let folder = files && matches!(reply, Reply::Open(_)) || files && form.get("name").is_empty() && button == Some(0);
-        let picked = form.get(if folder { "list" } else { "name" });
         self.form = Some(form);
         let Some(button) = button else { return Ok(()) };
         self.touched = true;
         match name {
-            _ if files && button == 0 => self.file(name, &picked),
-            _ if files => {
-                self.then = Then::Stay;
-                self.hide();
-            }
             "message" => self.hide(),
             "unsaved" => {
                 self.hide();
@@ -829,14 +842,6 @@ impl App {
                         self.finish();
                     }
                     _ => self.then = Then::Stay,
-                }
-            }
-            "overwrite" => {
-                self.hide();
-                match (button, self.target.take()) {
-                    (0, Some((name, path))) => self.write(name, &path),
-                    (_, Some((name, _))) => self.file_dialog(name),
-                    _ => {}
                 }
             }
             "print" if button == 0 => {
@@ -885,35 +890,29 @@ impl App {
         }
     }
 
-    /// A name was accepted in a file dialog.
-    fn file(&mut self, name: &'static str, typed: &str) {
-        let path = match dialogs::target(name, typed, &self.dir) {
-            Ok(path) => path,
-            Err(e) => return self.say(&e),
+    /// What a key or click did to the file dialog.
+    fn choose_file(&mut self, chosen: Chosen) {
+        let Some(name) = self.files.as_ref().map(|f| f.name) else { return };
+        let path = match chosen {
+            Chosen::Nothing => return self.mark(self.files.as_ref().map(|f| f.r).unwrap_or_default()),
+            Chosen::Cancel => {
+                self.then = Then::Stay;
+                return self.hide();
+            }
+            Chosen::File(path) => path,
         };
-        if path.is_dir() {
-            let kept = self.form.as_ref().map(|f| f.get("name")).filter(|n| n != typed).unwrap_or_default();
-            self.dir = path;
-            let mut form = dialogs::files(name, &self.dir, &kept);
-            form.focus_on("list");
-            return self.show(form);
-        }
+        self.hide();
+        self.touched = true;
         if let Some(dir) = path.parent() {
             self.dir = dir.to_path_buf();
         }
         match name {
             "open" => self.open(&path),
-            "saveAs" | "pdf" if path.exists() && self.s.path.as_ref() != Some(&path) => {
-                let lines = [format!("{} already exists.", path.file_name().unwrap_or_default().to_string_lossy()), "Replace it?".into()];
-                self.target = Some((name, path));
-                self.ask("overwrite", TITLE, &lines, &["Replace", "Cancel"]);
-            }
             "saveAs" | "pdf" => self.write(name, &path),
             _ => {
                 let id = if name == "picture" { "insert.picture" } else { "insert.textFromFile" };
-                match dialogs::run(&mut self.s, id, &json!({"path": path})) {
-                    Ok(_) => self.hide(),
-                    Err(e) => self.say(&e),
+                if let Err(e) = dialogs::run(&mut self.s, id, &json!({"path": path})) {
+                    self.fail(&e);
                 }
                 self.follow = true;
             }
@@ -931,7 +930,7 @@ impl App {
         if self.popup.is_some() {
             return self.popup_key(sym, typed.or_else(|| printable(base)));
         }
-        if self.form.is_some() {
+        if self.form.is_some() || self.files.is_some() {
             if ctrl && matches!(printable(base), Some('v')) {
                 return if self.win.owns_clipboard() {
                     let text = self.s.clipboard_text.clone();
@@ -940,6 +939,11 @@ impl App {
                 } else {
                     self.win.ask_clipboard()
                 };
+            }
+            if let Some(files) = &mut self.files {
+                let chosen = files.key(sym, ctrl || alt);
+                self.choose_file(chosen);
+                return Ok(());
             }
             if ctrl || alt {
                 return Ok(());
@@ -1000,6 +1004,11 @@ impl App {
         if self.popup.is_some() {
             return self.popup_press(x, y);
         }
+        if let Some(files) = &mut self.files {
+            let chosen = files.press(x, y, count == 2);
+            self.choose_file(chosen);
+            return Ok(());
+        }
         if self.form.is_some() {
             let window = self.c.bounds();
             let before = self.form.as_ref().map(Form::extent).unwrap_or_default();
@@ -1023,6 +1032,11 @@ impl App {
     }
 
     fn wheel(&mut self, x: i32, y: i32, by: i32, ctrl: bool) {
+        if let Some(files) = &mut self.files {
+            files.wheel(by > 0);
+            let r = files.r;
+            return self.mark(r);
+        }
         match (&mut self.popup, &mut self.form) {
             (Some(Popup::List { list, .. }), _) => {
                 list.scroll(by as isize * 3);
@@ -1083,7 +1097,7 @@ impl App {
         }
     }
 
-    fn motion(&mut self, x: i32, y: i32) {
+    fn motion(&mut self, x: i32, y: i32, dragged: bool) {
         match self.drag {
             Some(Drag::Select) => {
                 // Past an edge, the page scrolls along with the pointer.
@@ -1110,6 +1124,13 @@ impl App {
                 self.touched = true;
             }
             None if self.popup.is_some() => self.popup_motion(x, y),
+            None if self.files.is_some() => {
+                if let Some(files) = self.files.as_mut().filter(|_| dragged) {
+                    files.motion(x, y);
+                    let r = files.r;
+                    self.mark(r);
+                }
+            }
             None if self.form.is_none() && !self.on_bar => {
                 let over = self.tool_at(x, y);
                 self.point_at(over);
@@ -1126,6 +1147,11 @@ impl App {
                 self.s.painter = None;
             }
             _ => {}
+        }
+        if let Some(files) = &mut self.files {
+            let chosen = files.release(x, y);
+            self.choose_file(chosen);
+            return Ok(());
         }
         if self.form.is_some() {
             let reply = self.form.as_mut().map_or(Reply::Stay, |f| f.release(x, y));

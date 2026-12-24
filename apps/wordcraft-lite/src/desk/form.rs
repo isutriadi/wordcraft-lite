@@ -325,12 +325,6 @@ impl Form {
         self.fields.iter_mut().find(|f| f.id == id)
     }
 
-    pub fn focus_on(&mut self, id: &str) {
-        if let Some(i) = self.fields.iter().position(|f| f.id == id) {
-            self.focus = i;
-        }
-    }
-
     fn stops(&self) -> usize {
         self.fields.len() + self.buttons.len()
     }

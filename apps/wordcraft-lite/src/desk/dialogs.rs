@@ -1,5 +1,5 @@
 //! What each dialog asks, and the engine commands its answers become.
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::{Value, json};
 use wordcraft_engine::Session;
@@ -7,8 +7,6 @@ use wordcraft_fonts::FontDb;
 
 use super::form::{Field, Form, number};
 
-/// Longest folder listing shown.
-const MAX_FILES: usize = 1024;
 pub(super) const DOCUMENTS: [&str; 9] = ["docx", "doc", "odt", "rtf", "txt", "md", "html", "htm", "docm"];
 pub(super) const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "gif", "bmp", "svg"];
 pub(super) const SIZES: [&str; 16] = ["8", "9", "10", "11", "12", "14", "16", "18", "20", "22", "24", "26", "28", "36", "48", "72"];
@@ -263,11 +261,11 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
         }
         "about" => {
             let rows = [
-                concat!("WordCraft Lite ", env!("CARGO_PKG_VERSION"), " for Raspberry Pi 1 and Zero"),
+                concat!("Ruztpi WordCraft ", env!("CARGO_PKG_VERSION"), " for Raspberry Pi 1 and Zero"),
                 "Based on the open-source WordCraft document engine.",
                 "MIT or Apache 2.0 license.  Source: github.com/isutriadi/wordcraft-lite",
             ];
-            Form::new("message", "About WordCraft Lite", rows.map(Field::note).into(), &["OK"])
+            Form::new("message", "About Ruztpi WordCraft", rows.map(Field::note).into(), &["OK"])
         }
         _ => return None,
     })
@@ -690,95 +688,13 @@ fn respell(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
     Ok(Next::Close)
 }
 
-/// Folders, then files with one of `types`, by name.
-fn listing(dir: &Path, types: &[&str]) -> std::io::Result<Vec<String>> {
-    let (mut folders, mut files) = (Vec::new(), Vec::new());
-    for entry in dir.read_dir()?.flatten().take(MAX_FILES * 8) {
-        let Ok(name) = entry.file_name().into_string() else { continue };
-        if name.starts_with('.') {
-            continue;
-        }
-        if entry.path().is_dir() {
-            folders.push(name + "/");
-        } else if has_type(Path::new(&name), types) {
-            files.push(name);
-        }
-    }
-    for list in [&mut folders, &mut files] {
-        list.sort_unstable_by_key(|n| n.to_lowercase());
-        list.truncate(MAX_FILES);
-    }
-    let mut all = Vec::new();
-    if dir.parent().is_some() {
-        all.push("../".to_owned());
-    }
-    all.append(&mut folders);
-    all.append(&mut files);
-    Ok(all)
-}
-
 pub(super) fn has_type(path: &Path, types: &[&str]) -> bool {
     path.extension().and_then(|e| e.to_str()).is_some_and(|e| types.iter().any(|t| t.eq_ignore_ascii_case(e)))
 }
 
-/// The file types a file dialog shows, first the one added to a bare name.
-fn types(name: &str) -> &'static [&'static str] {
-    match name {
-        "pdf" => &["pdf"],
-        "picture" => &PICTURES,
-        _ => &DOCUMENTS,
-    }
-}
-
-pub(super) fn files(name: &'static str, dir: &Path, suggested: &str) -> Form {
-    let (title, ok) = match name {
-        "open" => ("Open", "Open"),
-        "picture" => ("Insert Picture", "Insert"),
-        "insertFile" => ("Insert File", "Insert"),
-        "pdf" => ("Export PDF", "Save"),
-        _ => ("Save As", "Save"),
-    };
-    let (items, problem) = match listing(dir, types(name)) {
-        Ok(items) => (items, String::new()),
-        Err(e) => (vec!["../".to_owned()], e.to_string()),
-    };
-    let fields = vec![Field::note(dir.display().to_string()), Field::list("list", items, None, 10), Field::text("name", "File name", suggested)];
-    let mut form = Form::new(name, title, fields, &[ok, "Cancel"]);
-    form.message = problem;
-    form.focus_on(if ok == "Save" { "name" } else { "list" });
-    form
-}
-
-/// What the name in a file dialog means: a folder to enter or a file.
-pub(super) fn target(name: &str, typed: &str, dir: &Path) -> Reply<PathBuf> {
-    let typed = typed.trim();
-    if typed.is_empty() {
-        return Err("Choose a file or type a name".into());
-    }
-    let mut path = match (typed.strip_prefix("~/"), std::env::var_os("HOME")) {
-        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
-        _ => dir.join(typed),
-    };
-    if path.is_dir() {
-        return path.canonicalize().map_err(|e| e.to_string());
-    }
-    let saves = matches!(name, "saveAs" | "pdf");
-    if saves && !has_type(&path, types(name)) {
-        // `surat 1.2` keeps its dot and gains a type.
-        let mut full = path.into_os_string();
-        full.push(".");
-        full.push(types(name)[0]);
-        path = full.into();
-    }
-    if !saves && !path.is_file() {
-        return Err("There is no file with that name".into());
-    }
-    Ok(path)
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{Next, Session, build, files, json, listing, submit, target};
+    use super::{Next, Session, build, json, submit};
     use crate::desk::form::Form;
 
     fn session(text: &str) -> Session {
@@ -844,20 +760,5 @@ mod tests {
         let before = s.doc.clone();
         assert!(submit(&mut s, &f, 0).is_err());
         assert!(s.doc.same_content(&before));
-    }
-
-    #[test]
-    fn file_names_gain_a_type_and_folders_open() {
-        let dir = std::env::temp_dir().join(format!("wc-desk-{}", std::process::id()));
-        std::fs::create_dir_all(dir.join("Surat")).unwrap();
-        std::fs::write(dir.join("b.docx"), "").unwrap();
-        std::fs::write(dir.join("a.bin"), "").unwrap();
-        assert_eq!(listing(&dir, &super::DOCUMENTS).unwrap(), ["../", "Surat/", "b.docx"]);
-        assert_eq!(target("saveAs", "nota 1.2", &dir), Ok(dir.join("nota 1.2.docx")));
-        assert_eq!(target("pdf", "nota", &dir), Ok(dir.join("nota.pdf")));
-        assert!(target("open", "Surat/", &dir).unwrap().ends_with("Surat"));
-        assert!(target("open", "tidak ada", &dir).is_err());
-        assert!(files("open", &dir, "").message.is_empty());
-        std::fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -647,6 +647,9 @@ impl App {
         if let Some(form) = self.form.as_ref().filter(|f| touches(f.extent())) {
             form.draw(&mut self.c);
         }
+        if let Some(files) = self.files.as_mut().filter(|f| touches(f.r)) {
+            files.draw(&mut self.c);
+        }
         match &self.popup {
             Some(Popup::List { list, .. }) if touches(list.r) => list.draw(&mut self.c),
             Some(Popup::Menu { entries, sel, r, .. }) if touches(*r) => draw_menu(&mut self.c, entries, *sel, *r),
