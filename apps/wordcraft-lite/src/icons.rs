@@ -195,6 +195,38 @@ pub fn tool(ui: &mut egui::Ui, pixels: &Icon, name: &str, mirror: bool) -> bool 
 pub fn draw(ui: &egui::Ui, pixels: &Icon, rect: Rect, mirror: bool) {
     let Pos2 { x, y } = rect.center();
     let origin = pos2(x.round() - 8.0, y.round() - 8.0);
+    runs(pixels, mirror, |color, left, row, width| {
+        let rect = Rect::from_min_size(origin + vec2(left as f32, row as f32), vec2(width as f32, 1.0));
+        ui.painter().rect_filled(rect, 0, INK[color]);
+    });
+}
+
+// Original magnifying glass for Find, packed in the same four-bit palette.
+pub const FIND: Icon = [
+    0,
+    0x0000111110000000,
+    0x0001444441000000,
+    0x0014224444100000,
+    0x0014244444100000,
+    0x0014444444100000,
+    0x0014444444100000,
+    0x0001444441100000,
+    0x0000111111510000,
+    0x0000000001561000,
+    0x0000000000156100,
+    0x0000000000015610,
+    0x0000000000001510,
+    0x0000000000000100,
+    0,
+    0,
+];
+
+pub fn rgb(index: usize) -> u32 {
+    let [r, g, b, _] = INK[index].to_array();
+    u32::from_be_bytes([0, r, g, b])
+}
+
+pub fn runs(pixels: &Icon, mirror: bool, mut visit: impl FnMut(usize, usize, usize, usize)) {
     for (row, bits) in pixels.iter().enumerate() {
         let index = |col: usize| ((bits >> (4 * if mirror { col } else { 15 - col })) & 15) as usize;
         let mut left = 0;
@@ -205,8 +237,7 @@ pub fn draw(ui: &egui::Ui, pixels: &Icon, rect: Rect, mirror: bool) {
                 right += 1;
             }
             if color != 0 {
-                let rect = Rect::from_min_size(origin + vec2(left as f32, row as f32), vec2((right - left) as f32, 1.0));
-                ui.painter().rect_filled(rect, 0, INK[color]);
+                visit(color, left, row, right - left);
             }
             left = right;
         }

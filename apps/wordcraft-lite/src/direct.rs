@@ -7,14 +7,12 @@ use std::path::Path;
 
 use draft::Draft;
 use screen::Screen;
+use screen::bar::Focus;
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{ConnectionExt, GetKeyboardMappingReply, KeyButMask, KeyPressEvent};
 
 use crate::{Format, Result, Styles, read_draft, write_copy};
-
-const ACTIONS: [(&str, char); 9] =
-    [("New", 'n'), ("Open", 'o'), ("Save As", 's'), ("Undo", 'z'), ("Redo", 'y'), ("Cut", 'x'), ("Copy", 'c'), ("Paste", 'v'), ("Find", 'f')];
 
 #[derive(Default, PartialEq, Clone, Copy)]
 enum Mode {
@@ -37,6 +35,8 @@ struct State {
     notice: String,
     exit: bool,
     drag: bool,
+    focus: Option<Focus>,
+    hide_ruler: bool,
 }
 
 impl State {
@@ -51,6 +51,7 @@ impl State {
     }
 
     fn close(&mut self) {
+        self.focus = None;
         if self.draft.dirty {
             self.mode = Mode::Close;
         } else {
@@ -58,7 +59,8 @@ impl State {
         }
     }
 
-    fn start(&mut self, command: char) {
+    fn start(&mut self, command: char, screen: &mut Screen) {
+        self.focus = None;
         self.notice.clear();
         self.field.clear();
         match command {
@@ -68,6 +70,20 @@ impl State {
             's' => self.mode = Mode::Save,
             'f' => self.mode = Mode::Find,
             'q' => self.close(),
+            'r' => self.hide_ruler = !self.hide_ruler,
+            '+' | '-' | '=' => {
+                self.notice = match screen.zoom(command != '-') {
+                    Ok(true) => "Display size changed. Document unchanged.".into(),
+                    Ok(false) => "No other X11 font in that direction.".into(),
+                    Err(e) => e.to_string(),
+                };
+            }
+            'g' => {
+                let text = if self.draft.selection().is_empty() { &self.draft.text[..] } else { &self.draft.text[self.draft.selection()] };
+                let words = text.split(|c| c.is_whitespace()).filter(|s| !s.is_empty()).count();
+                let scope = if self.draft.selection().is_empty() { "Document" } else { "Selection" };
+                self.notice = format!("{scope}   {words} words   {} characters", text.len());
+            }
             'z' | 'y' => self.draft.history(command == 'y'),
             'a' => {
                 self.draft.go(0, false);
@@ -180,21 +196,31 @@ impl State {
         if self.rows.get(line + 1).is_some_and(|r| r.start == end) { end - 1 } else { end }
     }
 
-    fn key(&mut self, key: u32, flags: KeyButMask, page: usize) {
+    fn key(&mut self, key: u32, flags: KeyButMask, screen: &mut Screen) {
         let ctrl = flags.contains(KeyButMask::CONTROL);
         if self.mode != Mode::Edit {
             if !ctrl {
                 self.prompt(key);
             }
+        } else if key == 0xffc7 {
+            self.focus = Some(Focus::Menu(0, 0));
+        } else if key == 0xffc3 {
+            self.focus = Some(Focus::Tool(0));
+        } else if key == 0xff1b {
+            self.focus = None;
+        } else if let Some(focus) = &mut self.focus {
+            if let Some(command) = focus.key(key) {
+                self.start(command, screen);
+            }
         } else if ctrl && let Some(c) = printable(key) {
-            self.start(c.to_ascii_lowercase());
+            self.start(c.to_ascii_lowercase(), screen);
         } else {
             self.notice.clear();
             match key {
                 0xff08 | 0xffff => self.draft.erase(key == 0xff08),
                 0xff0d | 0xff8d => self.insert(vec!['\n']),
                 0xff09 => self.insert(vec![' '; 4]),
-                0xff50..=0xff57 => self.navigate(key, ctrl, flags.contains(KeyButMask::SHIFT), page),
+                0xff50..=0xff57 => self.navigate(key, ctrl, flags.contains(KeyButMask::SHIFT), screen.lines()),
                 _ => {
                     if let Some(c) = printable(key) {
                         self.insert(vec![c]);
@@ -210,16 +236,16 @@ impl State {
         self.draft.go(next, extend);
     }
 
-    fn click(&mut self, screen: &Screen, button: u8, x: i16, y: i16) {
+    fn click(&mut self, screen: &mut Screen, button: u8, x: i16, y: i16) {
         if self.mode != Mode::Edit {
             return;
         }
         match button {
             4 => self.top = self.top.saturating_sub(3),
             5 => self.top = (self.top + 3).min(self.rows.len().saturating_sub(screen.lines())),
-            1 if y < screen::BAR => {
-                if let Some((_, command)) = ACTIONS.get(screen.button_at(x)) {
-                    self.start(*command);
+            1 if y < screen::BAR || self.focus.is_some() => {
+                if let Some(command) = screen.hit(&mut self.focus, x, y) {
+                    self.start(command, screen);
                     self.layout(screen);
                 }
             }
@@ -268,12 +294,12 @@ pub(super) fn run() -> Result<()> {
             match event {
                 Event::KeyPress(k) => {
                     if !k.state.contains(KeyButMask::MOD1) {
-                        state.key(keysym(&mapping, first, k), k.state, screen.lines());
+                        state.key(keysym(&mapping, first, k), k.state, &mut screen);
                         state.layout(&screen);
                     }
                 }
                 Event::MappingNotify(_) => mapping = screen.conn.get_keyboard_mapping(first, count)?.reply()?,
-                Event::ButtonPress(b) => state.click(&screen, b.detail, b.event_x, b.event_y),
+                Event::ButtonPress(b) => state.click(&mut screen, b.detail, b.event_x, b.event_y),
                 Event::ButtonRelease(_) => state.drag = false,
                 Event::MotionNotify(m) if state.drag => state.point(&screen, m.event_x, m.event_y, true),
                 Event::ConfigureNotify(e) => {

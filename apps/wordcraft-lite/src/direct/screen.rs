@@ -1,14 +1,17 @@
 //! Core X11 text and rectangles. Cache only visible rows, never an RGBA framebuffer.
+pub(super) mod bar;
 use std::ops::Range;
+
+use bar::Focus;
 
 use x11rb::connection::Connection;
 use x11rb::protocol::xproto::{AtomEnum, ChangeGCAux, ConnectionExt, CreateGCAux, CreateWindowAux, EventMask, PropMode, Rectangle, WindowClass};
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
-use super::{ACTIONS, Mode, Result, State};
+use super::{Mode, Result, State};
 
-pub(super) const BAR: i16 = 35;
+pub(super) const BAR: i16 = 80;
 const LEFT: i16 = 30;
 const TOP: i16 = BAR + 22;
 const FOOT: i16 = 48;
@@ -44,6 +47,8 @@ pub(super) struct Screen {
     width: i16,
     height: i16,
     cell: i16,
+    fonts: Vec<(i16, u32)>,
+    strip_state: (Option<Focus>, bool),
     painted: Vec<Row>,
     footer: String,
 }
@@ -72,15 +77,24 @@ impl Screen {
         let protocol = conn.intern_atom(false, b"WM_PROTOCOLS")?.reply()?.atom;
         let delete = conn.intern_atom(false, b"WM_DELETE_WINDOW")?.reply()?.atom;
         conn.change_property32(PropMode::REPLACE, win, protocol, AtomEnum::ATOM, &[delete])?;
-        let font = conn.generate_id()?;
-        if conn.open_font(font, b"9x15")?.check().is_err() {
-            conn.open_font(font, b"fixed")?.check()?;
+        // X11 core fonts are optional on minimal Alpine installations.
+        let mut fonts = Vec::new();
+        for name in ["6x13", "8x13", "9x15", "10x20", "fixed"] {
+            let id = conn.generate_id()?;
+            if conn.open_font(id, name.as_bytes())?.check().is_ok() {
+                let width = conn.query_font(id)?.reply()?.max_bounds.character_width;
+                if (1..=10).contains(&width) {
+                    fonts.push((width, id));
+                }
+            }
         }
-        let cell = conn.query_font(font)?.reply()?.max_bounds.character_width.clamp(1, 32);
+        fonts.sort_by_key(|f| f.0);
+        fonts.dedup_by_key(|f| f.0);
+        let &(cell, font) = fonts.iter().min_by_key(|f| f.0.abs_diff(9)).ok_or("No usable X11 fixed font")?;
         conn.create_gc(gc, win, &CreateGCAux::new().font(font))?.check()?;
         conn.map_window(win)?;
         conn.flush()?;
-        Ok(Self { conn, win, gc, protocol, delete, masks, width: 760, height: 520, cell, painted: Vec::new(), footer: String::new() })
+        Ok(Self { conn, win, gc, protocol, delete, masks, width: 760, height: 520, cell, fonts, strip_state: (None, false), painted: Vec::new(), footer: String::new() })
     }
 
     pub fn invalidate(&mut self) {
@@ -90,7 +104,7 @@ impl Screen {
 
     pub fn resize(&mut self, width: u16, height: u16) {
         self.width = width.clamp(180, 8192) as i16;
-        self.height = height.clamp(120, 8192) as i16;
+        self.height = height.clamp(180, 8192) as i16;
         self.invalidate();
     }
 
@@ -110,20 +124,18 @@ impl Screen {
         ((x.saturating_sub(LEFT).max(0) + self.cell / 2) / self.cell) as usize
     }
 
-    fn button_width(&self) -> i16 {
-        self.cell * 7 + 12
-    }
-
-    pub fn button_at(&self, x: i16) -> usize {
-        (x.saturating_sub(5).max(0) / self.button_width()) as usize
+    pub fn zoom(&mut self, larger: bool) -> Result<bool> {
+        let next = self.fonts.iter().filter(|(width, _)| if larger { *width > self.cell } else { *width < self.cell })
+            .min_by_key(|f| f.0.abs_diff(self.cell));
+        let Some(&(width, font)) = next else { return Ok(false) };
+        self.conn.change_gc(self.gc, &ChangeGCAux::new().font(font))?;
+        self.cell = width;
+        self.invalidate();
+        Ok(true)
     }
 
     fn pixel(&self, rgb: u32) -> u32 {
-        self.masks.iter().enumerate().fold(0, |value, (i, mask)| {
-            let component = (rgb >> (16 - 8 * i)) & 255;
-            let shift = mask.trailing_zeros();
-            value | ((component * (mask >> shift) / 255) << shift)
-        })
+        visual_pixel(self.masks, rgb)
     }
 
     fn fill(&self, x: i16, y: i16, w: i16, h: i16, color: u32) -> Result<()> {
@@ -143,14 +155,7 @@ impl Screen {
     fn frame(&self) -> Result<()> {
         self.fill(0, 0, self.width, self.height, SHADOW)?;
         self.fill(0, 0, self.width, BAR, FACE)?;
-        let w = self.button_width();
-        for (i, (name, _)) in ACTIONS.iter().enumerate() {
-            let x = 5 + i as i16 * w;
-            self.fill(x, 4, w - 4, 26, BLACK)?;
-            self.fill(x, 4, w - 5, 25, WHITE)?;
-            self.fill(x + 1, 5, w - 6, 24, FACE)?;
-            self.text(x + (w - name.len() as i16 * self.cell) / 2 - 2, 7, name.as_bytes(), BLACK, FACE)?;
-        }
+        self.strip(self.strip_state.0, self.strip_state.1)?;
         self.fill(14, BAR + 9, self.width - 24, self.height - BAR - FOOT - 10, BLACK)?;
         self.fill(11, BAR + 6, self.width - 24, self.height - BAR - FOOT - 10, WHITE)
     }
@@ -189,7 +194,9 @@ impl Screen {
                 format!("{label} > {}_", state.field.chars().skip(skip).collect::<String>())
             }
         };
+        let hint = state.focus.map(Focus::hint);
         let notice = match state.mode {
+            Mode::Edit if hint.is_some() => hint.as_deref().unwrap_or_default(),
             Mode::Open | Mode::Save | Mode::Find if state.notice.is_empty() => "Enter = confirm    Esc = cancel    Backspace = erase",
             Mode::Edit if state.notice.is_empty() => "X11   Ctrl+O Open   Ctrl+F Find   Ctrl+Z Undo   Ctrl+Q Close",
             _ => &state.notice,
@@ -207,7 +214,13 @@ impl Screen {
     }
 
     pub fn paint(&mut self, state: &State) -> Result<()> {
-        if self.painted.is_empty() {
+        let strip_state = (state.focus, state.hide_ruler);
+        if self.strip_state != strip_state {
+            self.strip_state = strip_state;
+            self.invalidate();
+        }
+        let repaint = self.painted.is_empty();
+        if repaint {
             self.frame()?;
         }
         let d = &state.draft;
@@ -218,7 +231,7 @@ impl Screen {
             let range = state.rows.get(index).cloned().unwrap_or(0..0);
             let text = d.text[range.clone()].iter().copied().map(glyph).collect();
             let col = |pos: usize| pos.saturating_sub(range.start).min(range.len());
-            let caret = (index == active && state.mode == Mode::Edit).then_some(col(d.pos));
+            let caret = (index == active && state.mode == Mode::Edit && state.focus.is_none()).then_some(col(d.pos));
             let row = Row { text, selected: col(selected.start)..col(selected.end), caret };
             if self.painted.get(i) != Some(&row) {
                 self.draw_row(i, &row)?;
@@ -230,7 +243,36 @@ impl Screen {
             }
         }
         self.status(state)?;
+        if repaint && let Some(Focus::Menu(menu, item)) = state.focus {
+            self.dropdown(menu, item, state.hide_ruler)?;
+        }
         self.conn.flush()?;
         Ok(())
+    }
+}
+
+// Limit the color space to RGB565 without changing the user's X server.
+// A 24-bit or BGR visual may have different channel positions and widths.
+fn visual_pixel(masks: [u32; 3], rgb: u32) -> u32 {
+    let channels = [(rgb >> 19, 31), ((rgb >> 10) & 63, 63), ((rgb >> 3) & 31, 31)];
+    let mut pixel = 0;
+    for (mask, (value, max)) in masks.into_iter().zip(channels) {
+        let shift = mask.trailing_zeros();
+        pixel |= ((value * (mask >> shift) + max / 2) / max) << shift;
+    }
+    pixel
+}
+
+#[cfg(test)]
+mod tests {
+    use super::visual_pixel;
+
+    #[test]
+    fn map_palette_to_native_and_reversed_visuals() {
+        let rgb = [0xf800, 0x07e0, 0x001f];
+        assert_eq!(visual_pixel(rgb, 0xffffff), 0xffff);
+        assert_eq!(visual_pixel(rgb, 0x00ff00), 0x07e0);
+        assert_eq!(visual_pixel(rgb, 0x070307), 0);
+        assert_eq!(visual_pixel([0xff, 0xff00, 0xff0000], 0xff0000), 0xff);
     }
 }
