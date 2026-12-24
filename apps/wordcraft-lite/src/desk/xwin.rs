@@ -81,6 +81,7 @@ impl Window {
             title: atom(b"_NET_WM_NAME")?,
         };
         conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_CLASS, AtomEnum::STRING, b"wordcraft-lite\0WordCraftLite\0")?;
+        crate::window_icon::set(&conn, win)?;
         conn.change_property32(PropMode::REPLACE, win, atoms.protocols, AtomEnum::ATOM, &[atoms.delete])?;
         conn.create_gc(gc, win, &CreateGCAux::new().graphics_exposures(0))?.check()?;
         let keys = conn.get_keyboard_mapping(first_key, count)?.reply()?;

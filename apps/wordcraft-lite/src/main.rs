@@ -14,6 +14,7 @@ mod icons;
 mod lang;
 mod picker;
 mod rich;
+mod window_icon;
 use classic::Format;
 use rich::{Fields, Rich, Styles};
 
@@ -296,7 +297,7 @@ fn main() -> Result<()> {
     }
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
-        viewport: egui::ViewportBuilder::default().with_inner_size([780.0, 540.0]),
+        viewport: egui::ViewportBuilder::default().with_inner_size([780.0, 540.0]).with_icon(window_icon::classic()),
         ..Default::default()
     };
     eframe::run_native(
