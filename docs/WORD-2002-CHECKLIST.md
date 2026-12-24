@@ -92,8 +92,8 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | INSERT-03 | Pemisah bagian | Ada | P1 | Insert → Section Break. Ubah orientasi di bagian kedua saja. |
 | INSERT-04 | Nomor halaman | Terbatas | P1 | Atas atau bawah, tiga perataan, dan Page X of Y. Belum ada pengaturan nomor awal. |
 | INSERT-05 | Header dan footer | Ada | P1 | Klik dua kali di atas atau di bawah badan halaman. Halaman pertama serta ganjil-genap berbeda di Page Setup. |
-| INSERT-06 | Gambar dari berkas | Terbatas | P1 | PNG, JPG, GIF, BMP dan SVG. Belum dapat diubah ukurannya dengan tetikus. |
-| INSERT-07 | Kotak teks dan bentuk | Terbatas | P2 | Kotak teks dapat disisipkan dan diisi. Belum dapat digeser. Bentuk hanya ditampilkan. |
+| INSERT-06 | Gambar dari berkas | Terbatas | P1 | PNG, JPG, GIF, BMP dan SVG. Tarik sudut untuk mengubah ukuran, tarik badannya untuk memindahkan. Belum dapat dipotong. |
+| INSERT-07 | Kotak teks dan bentuk | Terbatas | P2 | Bilah gambar bentuk berisi 17 pilihan. Bentuk dapat digambar, ditarik, diputar dan diwarnai. Belum dapat dikelompokkan. |
 | INSERT-08 | Tautan dan penanda | Ada | P2 | Insert → Hyperlink dan Bookmark. |
 | INSERT-09 | Tanggal, waktu dan field | Ada | P2 | Insert → Date and Time, tetap atau diperbarui sendiri. |
 | INSERT-10 | Catatan kaki dan akhir | Ada | P2 | Insert → Footnote dan Endnote. |

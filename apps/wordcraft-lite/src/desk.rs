@@ -8,6 +8,7 @@ mod dialogs;
 mod files;
 mod form;
 mod menu;
+mod objects;
 mod page;
 mod xwin;
 
@@ -19,11 +20,13 @@ use canvas::{Canvas, R};
 use chrome::{Face, Marker, Popup, Ruler, Status};
 use files::{Chosen, Files};
 use form::{Form, List, Reply};
+use objects::{Frame, Grip, Ink};
 use page::View;
 use serde_json::{Value, json};
 use wordcraft_doc::props::LineSpacing;
 use wordcraft_doc::{Document, StoryRef};
 use wordcraft_engine::Session;
+use wordcraft_engine::cmd::objects::selected_or_text_box;
 use wordcraft_geom::Region;
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
@@ -84,6 +87,7 @@ enum Drag {
     Down(i32),
     Across(i32),
     Indent(Marker, i32),
+    Object,
 }
 
 struct App {
@@ -116,6 +120,13 @@ struct App {
     caret: R,
     damage: Vec<R>,
     plain_paste: bool,
+    /// The Drawing toolbar shows.
+    drawing: bool,
+    /// The drawing tool in hand.
+    brush: Option<&'static str>,
+    ink: Ink,
+    grip: Option<Grip>,
+    frame: Frame,
     quit: bool,
 }
 
@@ -235,6 +246,11 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         caret: R::default(),
         damage: Vec::new(),
         plain_paste: false,
+        drawing: true,
+        brush: None,
+        ink: Ink::default(),
+        grip: None,
+        frame: Frame::default(),
         quit: false,
     };
     for file in files {
@@ -272,8 +288,11 @@ impl App {
         match event {
             Event::KeyPress(k) => self.key(k)?,
             Event::ButtonPress(b) => self.press(b)?,
-            Event::ButtonRelease(b) if b.detail == 1 => self.release(b.event_x.into(), b.event_y.into())?,
-            Event::MotionNotify(m) => self.motion(m.event_x.into(), m.event_y.into(), m.state.contains(KeyButMask::BUTTON1)),
+            Event::ButtonRelease(b) if b.detail == 1 => self.release(b.event_x.into(), b.event_y.into(), b.state.contains(KeyButMask::SHIFT))?,
+            Event::MotionNotify(m) => {
+                let (x, y) = (m.event_x.into(), m.event_y.into());
+                self.motion(x, y, m.state)?;
+            }
             Event::ConfigureNotify(e) => self.resize(e.width.into(), e.height.into()),
             Event::Expose(e) => self.mark(R::new(e.x.into(), e.y.into(), e.width.into(), e.height.into())),
             Event::MappingNotify(_) => self.win.remap()?,
@@ -383,10 +402,17 @@ impl App {
             self.view.raster(&self.s.doc, damage);
             self.mark(damage);
         }
-        if std::mem::take(&mut self.follow)
-            && let Some(c) = self.caret_rect()
-        {
-            self.reveal(c);
+        if std::mem::take(&mut self.follow) {
+            // An object can be far from its place in the text, and larger than the window.
+            match self.object_rect() {
+                Some(r) if r.cut(self.view.area).empty() => self.reveal(r),
+                Some(_) => {}
+                None => {
+                    if let Some(c) = self.caret_rect() {
+                        self.reveal(c);
+                    }
+                }
+            }
         }
         self.sync_selection();
         self.sync_bars()
@@ -435,7 +461,8 @@ impl App {
         let hint = self.s.page_hint;
         let mut rects: Vec<R> = Vec::new();
         let sel = &self.s.sel;
-        if !sel.is_collapsed() {
+        let object = self.object_rect().is_some();
+        if !sel.is_collapsed() && !object {
             let whole = [sel.ordered()];
             let parts = self.s.column_segments().unwrap_or(&whole);
             for (page, r) in parts.iter().flat_map(|(a, b)| layout.selection_rects(&self.s.doc, a, b, hint)) {
@@ -457,12 +484,13 @@ impl App {
             self.mark(*r);
         }
         self.selected = rects;
-        let caret = self.caret_rect().filter(|_| self.selected.is_empty()).unwrap_or_default().cut(self.view.area);
+        let caret = self.caret_rect().filter(|_| self.selected.is_empty() && !object).unwrap_or_default().cut(self.view.area);
         if caret != self.caret {
             self.mark(self.caret);
             self.mark(caret);
             self.caret = caret;
         }
+        self.sync_frame();
     }
 
     // ---- Commands ----
@@ -548,9 +576,22 @@ impl App {
                 self.on_bar = true;
                 self.point_at(Some((0, 0)));
             }
-            "zoomList" | "styleList" | "fontList" | "sizeList" | "highlightList" | "colorList" => self.drop(name),
+            "drawing" => {
+                self.drawing = !self.drawing;
+                self.arrange();
+            }
+            "zoomList" | "styleList" | "fontList" | "sizeList" | "highlightList" | "colorList" | "shapeList" | "fillList" | "lineList"
+            | "weightList" => {
+                if !self.drawing && self.find_tool(name).is_none() {
+                    self.drawing = true;
+                    self.arrange();
+                }
+                self.drop(name);
+            }
             "spelling" => self.spelling(),
             "tableProperties" if self.s.why_disabled("table.properties").is_some() => self.say("Put the cursor in a table first"),
+            "object" if selected_or_text_box(&self.s).is_none() => self.say("Select a picture or shape first"),
+            _ if name.starts_with("draw:") => self.arm(&name[5..]),
             _ => {
                 if let Some(form) = dialogs::build(&mut self.s, name) {
                     self.show(form);
@@ -577,12 +618,16 @@ impl App {
             "fontList" => ("font", dialogs::fonts(), text(state["font"].as_str().unwrap_or_default())),
             "sizeList" => ("size", dialogs::SIZES.map(text).to_vec(), state["size"].as_f64().map(form::number).unwrap_or_default()),
             "highlightList" => ("highlight", dialogs::HIGHLIGHTS.map(|c| text(c.0)).to_vec(), String::new()),
+            "shapeList" => ("shape", objects::KINDS.map(|k| text(k.0)).to_vec(), String::new()),
+            "fillList" => ("fill", dialogs::paints("No Fill"), String::new()),
+            "lineList" => ("line", dialogs::paints("No Line"), String::new()),
+            "weightList" => ("weight", dialogs::WEIGHTS.map(text).to_vec(), format!("{} pt", self.ink.width)),
             _ => ("color", dialogs::COLORS.map(|c| text(c.0)).to_vec(), String::new()),
         };
         let sel = items.iter().position(|i| *i == now);
         let below = R { w: tool.w.max(130), ..tool };
         let below = R { x: below.x.min(self.c.w - below.w).max(0), ..below };
-        let words = matches!(name, "zoomList" | "highlightList" | "colorList");
+        let words = matches!(name, "zoomList" | "highlightList" | "colorList" | "shapeList" | "fillList" | "lineList");
         let list = List::drop(items, words, sel, below, self.c.bounds());
         self.mark(list.r);
         self.tool = Some(at);
@@ -601,6 +646,16 @@ impl App {
             "style" => self.command("para.style", &json!({"style": value})),
             "font" => self.command("format.font", &json!({"name": value})),
             "size" => self.command("format.size", &json!({"size": value.parse::<f64>().unwrap_or(12.0)})),
+            "shape" => {
+                self.brush = None;
+                self.arm(dialogs::value_of(&objects::KINDS, value));
+                self.touched = true;
+                Ok(())
+            }
+            "fill" | "line" | "weight" => {
+                self.recolor(act, value);
+                Ok(())
+            }
             "highlight" => self.command("format.highlight", &json!({"color": dialogs::value_of(&dialogs::HIGHLIGHTS, value)})),
             _ => self.command("format.color", &json!({"color": dialogs::value_of(&dialogs::COLORS, value)})),
         }
@@ -922,6 +977,8 @@ impl App {
                 let id = if name == "picture" { "insert.picture" } else { "insert.textFromFile" };
                 if let Err(e) = dialogs::run(&mut self.s, id, &json!({"path": path})) {
                     self.fail(&e);
+                } else if name == "picture" {
+                    self.say("Click the picture to move or resize it");
                 }
                 self.follow = true;
             }
@@ -980,6 +1037,9 @@ impl App {
         }
         let Some(name) = key_name(base) else { return Ok(()) };
         self.notice.clear();
+        if !alt && !shift && self.object_key(&name, ctrl) {
+            return Ok(());
+        }
         if matches!(name.as_str(), "PageUp" | "PageDown") && !ctrl && !alt {
             self.page_step(name == "PageDown", shift);
             return Ok(());
@@ -1030,9 +1090,11 @@ impl App {
         self.touched = true;
         if b.detail == 3 {
             if self.view.area.has(x, y) {
-                if self.s.sel.is_collapsed() {
+                if !self.pick_object(x, y) && (self.s.sel.is_collapsed() || self.object_rect().is_some()) {
                     self.point(x, y, false);
                 }
+                // Show the frame before the menu opens over it.
+                self.sync()?;
                 self.context(x, y);
             }
             return Ok(());
@@ -1078,6 +1140,9 @@ impl App {
     }
 
     fn click_page(&mut self, x: i32, y: i32, count: u8, extend: bool) -> Result<()> {
+        if !extend && self.press_object(x, y, count)? {
+            return Ok(());
+        }
         let (page, _, py) = self.view.locate(x, y);
         if count == 2 {
             let zone = self.view.layout.header_footer_zone(page, py);
@@ -1106,8 +1171,10 @@ impl App {
         }
     }
 
-    fn motion(&mut self, x: i32, y: i32, dragged: bool) {
+    fn motion(&mut self, x: i32, y: i32, state: KeyButMask) -> Result<()> {
+        let dragged = state.contains(KeyButMask::BUTTON1);
         match self.drag {
+            Some(Drag::Object) => self.drag_object(x, y, state.contains(KeyButMask::SHIFT)),
             Some(Drag::Select) => {
                 // Past an edge, the page scrolls along with the pointer.
                 let area = self.view.area;
@@ -1143,14 +1210,20 @@ impl App {
             None if self.form.is_none() && !self.on_bar => {
                 let over = self.tool_at(x, y);
                 self.point_at(over);
+                self.hover(x, y)?;
             }
             None => {}
         }
+        Ok(())
     }
 
-    fn release(&mut self, x: i32, y: i32) -> Result<()> {
+    fn release(&mut self, x: i32, y: i32, shift: bool) -> Result<()> {
         match self.drag.take() {
             Some(Drag::Indent(marker, at)) => self.set_indent(marker, at)?,
+            Some(Drag::Object) => {
+                self.drag_object(x, y, shift);
+                self.drop_object();
+            }
             Some(Drag::Select) if self.s.painter.is_some() => {
                 self.command("edit.pasteFormat", &json!({}))?;
                 self.s.painter = None;
@@ -1185,6 +1258,10 @@ impl App {
         let start = layout.line_span(pos, self.s.page_hint).map_or(0, |(a, _, _)| a.off);
         let text = self.s.doc.para_at(pos).and_then(|p| p.text.get(start..pos.off)).unwrap_or_default();
         (line, text.chars().count() + 1)
+    }
+
+    fn in_text_box(&self) -> bool {
+        matches!(self.s.sel.focus.story, StoryRef::Part(id) if self.view.layout.text_box(id, self.s.page_hint).is_some())
     }
 
     fn in_table(&self) -> bool {

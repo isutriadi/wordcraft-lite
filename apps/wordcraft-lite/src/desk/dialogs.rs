@@ -2,9 +2,12 @@
 use std::path::Path;
 
 use serde_json::{Value, json};
+use wordcraft_doc::para::InlineObject;
 use wordcraft_engine::Session;
+use wordcraft_engine::cmd::objects::selected_or_text_box;
 use wordcraft_fonts::FontDb;
 
+use super::objects::{WRAPS, wrap_value};
 use crate::lang::{fill, tr};
 
 use super::form::{Field, Form, number};
@@ -41,6 +44,8 @@ pub(super) const HIGHLIGHTS: [(&str, &str); 9] = [
     ("Teal", "teal"),
     ("Gray", "gray25"),
 ];
+/// Widths of lines and borders.
+pub(super) const WEIGHTS: [&str; 9] = ["0.25 pt", "0.5 pt", "0.75 pt", "1 pt", "1.5 pt", "2.25 pt", "3 pt", "4.5 pt", "6 pt"];
 /// Paper names and portrait sizes in points. F4 is 215 x 330 mm, as sold in Indonesia.
 const PAPERS: [(&str, f64, f64); 6] = [
     ("A4", 595.3, 841.9),
@@ -78,6 +83,13 @@ pub(super) fn value_of(table: &[(&'static str, &'static str)], name: &str) -> &'
 
 fn name_of(table: &[(&'static str, &'static str)], value: &str) -> &'static str {
     table.iter().find(|t| t.1.eq_ignore_ascii_case(value)).map_or("", |t| t.0)
+}
+
+/// Colours for a shape, after `none` for not painting it.
+pub(super) fn paints(none: &str) -> Vec<String> {
+    let mut all = vec![none.to_owned()];
+    all.extend(COLORS[1..].iter().map(|c| c.0.to_owned()));
+    all
 }
 
 fn strings(items: &[&str]) -> Vec<String> {
@@ -161,6 +173,7 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             ];
             Form::new("tableProperties", "Table Properties", fields, &OK)
         }
+        "object" => object(s)?,
         "borders" => borders(),
         "columns" => {
             let v = s.run("layout.pageSetup", &json!({})).unwrap_or_default();
@@ -423,6 +436,9 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
         "tabs" => return tabs(s, f, button),
         "bookmark" => return bookmark(s, f, button),
         "spelling" => return respell(s, f, button),
+        "object" if f.has_button(button, "Original Size") => {
+            run(s, "picture.size", &json!({"original": true}))?;
+        }
         "symbol" if button == 0 => {
             run(s, "insert.symbol", &json!({"char": f.get("char")}))?;
             return Ok(Next::Stay(String::new()));
@@ -433,6 +449,7 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
         "pageSetup" => apply_page(s, f)?,
         "borders" => apply_borders(s, f)?,
         "tableProperties" => apply_table(s, f)?,
+        "object" => apply_object(s, f)?,
         "goto" => {
             run(s, "edit.goto", &json!({"page": whole(f, "page")?}))?;
         }
@@ -486,6 +503,49 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
         _ => {}
     }
     Ok(Next::Close)
+}
+
+fn object(s: &mut Session) -> Option<Form> {
+    let (_, obj) = selected_or_text_box(s)?;
+    let (w, h, float) = obj.frame()?;
+    let picture = matches!(obj, InlineObject::Image { .. });
+    let points = |v: f32| cm(&json!(v));
+    let mut fields = vec![
+        Field::number("width", "Width (cm)", points(w)),
+        Field::number("height", "Height (cm)", points(h)),
+        Field::check("keep", "Keep proportions", picture),
+        Field::number("turn", "Rotation (degrees)", f64::from(float.spin().deg)),
+        Field::choice("wrap", "Text wrapping", names(&WRAPS), name_of(&WRAPS, wrap_value(float.wrap))),
+        Field::choice("place", "Across the page", strings(&["No change", "Left", "Center", "Right"]), "No change"),
+    ];
+    fields.retain(|f| !matches!(obj, InlineObject::Graphic { .. }) || matches!(f.id, "width" | "height" | "keep"));
+    let buttons: &[&str] = if picture { &["OK", "Original Size", "Cancel"] } else { &["OK", "Cancel"] };
+    Some(Form::new("object", "Format Object", fields, buttons))
+}
+
+fn apply_object(s: &mut Session, f: &Form) -> Reply<()> {
+    let length = |id: &str| f.num(id).and_then(|v| if (0.0..=140.0).contains(&v) { Ok(pt(v)) } else { Err("Enter a size up to 140 cm".into()) });
+    let (width, height) = (f.changed("width"), f.changed("height"));
+    if width || height {
+        let mut params = json!({"lockAspect": f.on("keep") && !(width && height)});
+        if width {
+            params["width"] = json!(length("width")?);
+        }
+        if height {
+            params["height"] = json!(length("height")?);
+        }
+        run(s, "picture.size", &params)?;
+    }
+    if f.changed("turn") {
+        run(s, "arrange.rotation", &json!({"degrees": f.num("turn")?}))?;
+    }
+    if f.changed("wrap") {
+        run(s, "arrange.wrap", &json!({"wrap": value_of(&WRAPS, &f.get("wrap"))}))?;
+    }
+    if f.changed("place") {
+        run(s, "arrange.align", &json!({"value": f.get("place").to_lowercase()}))?;
+    }
+    Ok(())
 }
 
 fn whole(f: &Form, id: &str) -> Reply<u64> {
@@ -700,7 +760,7 @@ pub(super) fn has_type(path: &Path, types: &[&str]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Next, Session, build, json, submit};
+    use super::{Next, Session, build, json, selected_or_text_box, submit};
     use crate::desk::form::Form;
 
     const DIALOGS: [&str; 21] = [
@@ -755,12 +815,32 @@ mod tests {
             DIALOGS.iter().chain(&["find", "replace", "goto", "tabs", "splitCells", "bookmark"]).map(|n| build(&mut s, n).unwrap()).collect();
         s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();
         forms.push(build(&mut s, "tableProperties").unwrap());
+        s.run("insert.shape", &json!({"kind": "star"})).unwrap();
+        forms.push(build(&mut s, "object").unwrap());
         for form in &forms {
             for (text, room) in form.words() {
                 let shown = words.get(text).unwrap_or_else(|| panic!("{}: not translated: {text}", form.name));
                 let w = canvas.width(shown, false);
                 assert!(w <= room, "{}: {shown} is {w} wide, room {room}", form.name);
             }
+        }
+    }
+
+    #[test]
+    fn a_new_width_keeps_the_proportions_only_when_asked() {
+        for keep in ["true", "false"] {
+            let mut s = session("Surat");
+            s.run("insert.shape", &json!({"kind": "star", "width": 100, "height": 50})).unwrap();
+            let mut f = build(&mut s, "object").unwrap();
+            set(&mut f, "width", "7,06");
+            if f.get("keep") != keep {
+                f.key(crate::desk::form::TAB, None, Default::default());
+                f.key(crate::desk::form::TAB, None, Default::default());
+                f.key(0x20, Some(' '), Default::default());
+            }
+            assert_eq!((f.get("keep").as_str(), submit(&mut s, &f, 0)), (keep, Ok(Next::Close)));
+            let (w, h) = selected_or_text_box(&s).and_then(|(_, o)| o.frame().map(|(w, h, _)| (w, h))).unwrap();
+            assert!(w > 199.0 && (h > 99.0) == (keep == "true"), "{w} x {h}");
         }
     }
 

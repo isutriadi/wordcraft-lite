@@ -87,8 +87,20 @@ impl View {
     pub fn locate(&self, x: i32, y: i32) -> (usize, f32, f32) {
         let at = y - self.area.y + self.scroll.1;
         let page = self.tops.partition_point(|t| *t - GAP / 2 <= at).saturating_sub(1).min(self.layout.pages.len().saturating_sub(1));
+        let (x, y) = self.on_page(page, x, y);
+        (page, x, y)
+    }
+
+    /// A window point on a page, in points, even off its paper.
+    pub fn on_page(&self, page: usize, x: i32, y: i32) -> (f32, f32) {
         let r = self.page_rect(page);
-        ((page), (x - r.x) as f32 / self.scale(), (y - r.y) as f32 / self.scale())
+        ((x - r.x) as f32 / self.scale(), (y - r.y) as f32 / self.scale())
+    }
+
+    /// A point of a page, in window pixels.
+    pub fn window_point(&self, page: usize, (x, y): (f32, f32)) -> (i32, i32) {
+        let r = self.page_rect(page);
+        (r.x + (x * self.scale()).round() as i32, r.y + (y * self.scale()).round() as i32)
     }
 
     /// A rectangle of page points, in window pixels.
@@ -214,8 +226,20 @@ fn changed(a: &[Placed], b: &[Placed]) -> Option<Span> {
 }
 
 fn whole(item: &Placed) -> Span {
-    let (top, bottom) = item.vertical_span();
-    (0.0, top, bottom)
+    let (rect, spin, room) = match item {
+        Placed::Shape { rect, spin, stroke_width, effects, .. } => {
+            // Arrowheads reach a few line widths past the shape, shadows and glows much further.
+            let far = if effects.shadow.is_some() || effects.glow.is_some() { 200.0 } else { 0.0 };
+            (rect, spin, far + 3.0 * stroke_width)
+        }
+        Placed::Image { rect, spin, .. } | Placed::Graphic { rect, spin, .. } | Placed::Clip { rect, spin, .. } => (rect, spin, 0.0),
+        _ => {
+            let (top, bottom) = item.vertical_span();
+            return (0.0, top, bottom);
+        }
+    };
+    let (middle, half) = (rect.y + rect.h / 2.0, spin.extent(rect.w, rect.h).1 / 2.0 + room);
+    (0.0, middle - half, middle + half)
 }
 
 fn widen(a: Span, b: Span) -> Span {
@@ -318,6 +342,12 @@ mod tests {
             ("text.backspace", json!({})),
             ("para.bullets", json!({})),
             ("edit.undo", json!({})),
+            ("caret.docEnd", json!({})),
+            ("insert.shape", json!({"kind": "ellipse"})),
+            ("arrange.wrap", json!({"wrap": "inFrontOfText"})),
+            ("shape.outline", json!({"width": 6})),
+            ("arrange.bounds", json!({"page": 0, "x": 60, "y": 60, "width": 90, "height": 20})),
+            ("arrange.rotation", json!({"degrees": 80})),
         ];
         for (id, params) in steps {
             s.run(id, &params).unwrap();
