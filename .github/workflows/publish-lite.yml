@@ -123,7 +123,7 @@ jobs:
 
           Prarilis editor klasik untuk Raspberry Pi 1 dan Zero generasi pertama. Pilih **musleabihf** untuk Alpine Linux armhf atau **gnueabihf** untuk Raspberry Pi OS 32-bit. Keduanya memakai X11. Mode bawaan ARMv6 sejak v0.7.0 dapat berjalan tanpa Mesa dan OpenGL. Ekstrak setiap paket ke folder terpisah.
 
-          **Mode X11 langsung** memprioritaskan pengetikan. Ctrl+S menyimpan salinan baru, Ctrl+O membuka berkas. Ketik jalur .txt atau .docx lalu Enter. DOCX hanya memuat teks tanpa format dan objek. Ctrl+Z dan Ctrl+Y untuk urungkan dan ulangi. Clipboard internal.
+          **Mode X11 langsung** memprioritaskan pengetikan. Ctrl+S menyimpan salinan baru, Ctrl+O membuka berkas. Ketik jalur .txt atau .docx lalu Enter. Sejak v0.9.0 mode X11 mendukung tebal (Ctrl+B) dan garis bawah (Ctrl+U) per seleksi atau untuk ketikan berikutnya. DOCX sederhana menyimpan kedua format. TXT hanya menyimpan teks. Gunakan nama baru untuk salinan. Ctrl+Z dan Ctrl+Y untuk urungkan dan ulangi. Clipboard internal.
 
           Mulai v0.8.0, tekan F10 untuk menu dan F6 untuk toolbar X11. Pilih dengan panah dan Enter. Ctrl+G menghitung kata, Ctrl+R menampilkan penggaris kolom, Ctrl+minus atau Ctrl+plus mengubah ukuran tampilan jika font X11 tersedia. Ikon digambar langsung dengan palet RGB565.
 
@@ -154,7 +154,7 @@ jobs:
           ./wordcraft-lite
           ```
 
-          **Batas versi ini.** Editor mendukung format teks dasar, inden, perataan dan spasi paragraf. Gambar, tabel dan tata letak sumber belum dipertahankan. Simpan hasil ke nama baru. Pengujian mesin dokumen memakai QEMU ARM1176 dan pengujian jendela memakai Linux x86_64 serta Alpine armhf di QEMU. GUI pada Raspberry Pi fisik dan target RAM 256 MB belum terverifikasi.
+          **Batas versi ini.** Editor mendukung format teks dasar, inden, perataan dan spasi paragraf. Gambar, tabel dan tata letak sumber belum dipertahankan. Simpan hasil ke nama baru. Pengujian mesin dokumen memakai QEMU ARM1176 dan pengujian jendela memakai Linux x86_64 serta Alpine armhf di QEMU. Performa versi ini pada Raspberry Pi fisik dengan RAM 256 MB masih perlu diukur.
           NOTES
           printf '\n[Hasil pengujian](%s/%s/actions/runs/%s) · [Kode sumber](%s/%s/tree/%s)\n' \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$BUILD_RUN" \
