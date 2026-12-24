@@ -8,6 +8,7 @@ use eframe::egui::{self, Color32, Key, Modifiers, ViewportCommand};
 use wordcraft_doc::StoryRef;
 
 mod classic;
+mod direct;
 mod icons;
 mod picker;
 mod rich;
@@ -277,11 +278,15 @@ impl eframe::App for Editor {
     }
 }
 
-fn main() -> eframe::Result {
+fn main() -> Result<()> {
     if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--check-runtime")) {
         let libc = if cfg!(target_env = "musl") { "musl" } else { "gnu" };
         println!("{TITLE}: {} / {libc} (executable loaded, X11 and OpenGL not tested)", std::env::consts::ARCH);
         return Ok(());
+    }
+    let arg = std::env::args().nth(1);
+    if arg.as_deref() == Some("--direct") || (cfg!(target_arch = "arm") && arg.as_deref() != Some("--classic")) {
+        return direct::run();
     }
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
@@ -299,7 +304,8 @@ fn main() -> eframe::Result {
             }
             Ok(Box::new(editor))
         }),
-    )
+    )?;
+    Ok(())
 }
 
 #[cfg(test)]

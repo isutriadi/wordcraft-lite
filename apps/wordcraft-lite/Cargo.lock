@@ -3154,6 +3154,7 @@ dependencies = [
  "eframe",
  "wordcraft-doc",
  "wordcraft-docx",
+ "x11rb",
 ]
 
 [[package]]

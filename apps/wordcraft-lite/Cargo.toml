@@ -22,6 +22,7 @@ too_many_arguments = "deny"
 type_complexity = "allow"
 
 [dependencies]
+x11rb = "0.13.2"
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "x11", "clipboard"] }
 wordcraft-doc = { path = "../../crates/doc" }
 wordcraft-docx = { path = "../../crates/docx" }
