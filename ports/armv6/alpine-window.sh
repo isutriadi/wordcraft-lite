@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe
+# Alpine 3.23 ships llvmpipe as its software driver. Keep one worker on ARM1176.
+export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe LP_NUM_THREADS=1 LIBGL_DEBUG=verbose
+dir=$(mktemp -d)
+cd "$dir"
 qemu-arm-static -cpu arm1176 -L "$ALPINE_ROOT" "$1" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
@@ -12,18 +15,21 @@ for attempt in {1..90}; do
 done
 test -n "$win"
 xdotool windowfocus --sync "$win"
-sleep 6
+echo "X11 window $win is visible"
+sleep 10
 xdotool type --delay 150 'Alpine ARMv6'
-sleep 4
+sleep 5
 xdotool key ctrl+l
-sleep 3
-dir=$(mktemp -d)
-xdotool type --delay 180 "$dir/check.txt"
-sleep 2
+sleep 4
+xdotool key ctrl+a
+xdotool type --delay 250 'check.txt'
+sleep 4
 xdotool key ctrl+s
 for attempt in {1..40}; do
+  kill -0 "$pid" || { wait "$pid"; exit 1; }
   if [[ -s "$dir/check.txt" ]]; then break; fi
   sleep 1
 done
+ls -l
 printf 'Alpine ARMv6' | cmp - "$dir/check.txt"
 echo "ARM1176 musl X11 edit and save passed"
