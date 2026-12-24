@@ -103,6 +103,8 @@ jobs:
           unzip -p dist/classic-desktop.zip target/debug/wordcraft-lite > "$RUNNER_TEMP/desktop"
           readelf -A dist/wordcraft-lite-armv6-gnueabihf | grep -E 'Tag_CPU_arch: v6(KZ|K)?$'
           file "$RUNNER_TEMP/desktop" | grep 'x86-64'
+          unzip -p dist/classic-desktop.zip direct.png > "$RUNNER_TEMP/direct.png"
+          file "$RUNNER_TEMP/direct.png" | grep 'PNG image'
           file dist/classic.png | grep 'PNG image'
           git archive --format=zip --prefix=wordcraft-lite/ -o dist/wordcraft-lite-docs.zip "$SOURCE_SHA" \
             docs/PORTING-ARMv6.md docs/REVIEW-ARMv6-2026-12-19.md docs/WORD-2002-CHECKLIST.md \
@@ -123,6 +125,8 @@ jobs:
 
           **Mode X11 langsung** memprioritaskan pengetikan. Ctrl+S menyimpan salinan baru, Ctrl+O membuka berkas. Ketik jalur .txt atau .docx lalu Enter. DOCX hanya memuat teks tanpa format dan objek. Ctrl+Z dan Ctrl+Y untuk urungkan dan ulangi. Clipboard internal.
 
+          Mulai v0.8.0, tekan F10 untuk menu dan F6 untuk toolbar X11. Pilih dengan panah dan Enter. Ctrl+G menghitung kata, Ctrl+R menampilkan penggaris kolom, Ctrl+minus atau Ctrl+plus mengubah ukuran tampilan jika font X11 tersedia. Ikon digambar langsung dengan palet RGB565.
+
           **Mode klasik** tersedia melalui `./wordcraft-lite --classic` dengan OpenGL. Berikut fitur khusus mode klasik.
 
           Buka Format → Paragraph dengan Ctrl+Shift+P untuk mengatur inden kiri dan kanan, baris pertama atau gantung, spasi baris dan jarak antarparagraf. Ctrl+Enter menerapkan perubahan dan Esc membatalkan. Pilih DOCX untuk mempertahankan pengaturan ini.
@@ -137,7 +141,7 @@ jobs:
           | `wordcraft-lite-armv6-musleabihf` | Biner Alpine tanpa ZIP |
           | `wordcraft-lite-armv6-gnueabihf.zip` | Raspberry Pi OS 32-bit (glibc), GUI ARMv6 |
           | `wordcraft-lite-armv6-gnueabihf` | Biner GNU tanpa ZIP |
-          | `classic-desktop.zip` | Build debug Linux x86_64 di target/debug dan tangkapan layar |
+          | `classic-desktop.zip` | Build debug Linux x86_64 di target/debug dan tangkapan layar direct.png serta classic.png |
           | `classic.png` | Mode klasik hasil uji desktop |
           | `wordcraft-lite-docs.zip` | Panduan GUI, matriks Word 2002, catatan porting dan enam tahap pengembangan |
           | `SHA256SUMS.txt` | Nilai SHA-256 ketujuh berkas di atas |

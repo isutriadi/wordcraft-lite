@@ -55,6 +55,8 @@ jobs:
           cargo +stable test --locked --manifest-path apps/wordcraft-lite/Cargo.toml
           cargo +stable build --locked --manifest-path apps/wordcraft-lite/Cargo.toml
       - name: Test direct X11 input without GLX
+        env:
+          X11_PREVIEW: ${{ github.workspace }}/direct.png
         run: xvfb-run -a -s '-screen 0 800x600x24 -extension GLX' bash ports/armv6/direct-window.sh "$PWD/target/debug/wordcraft-lite" --direct
       - name: Exercise the X11 editor on software GL
         run: xvfb-run -a -s '-screen 0 1024x768x24' sh ports/armv6/gui-smoke.sh
@@ -67,6 +69,7 @@ jobs:
           path: |
             target/debug/wordcraft-lite
             classic.png
+            direct.png
       - name: Lint the independent Lite workspace
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
