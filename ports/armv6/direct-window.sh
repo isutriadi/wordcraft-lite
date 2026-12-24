@@ -6,7 +6,7 @@ cd "$dir"
 "$@" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -rf "$dir"' EXIT
-win=$(timeout 30 xdotool search --sync --onlyvisible --name 'WordCraft Lite - X11' | head -n1)
+win=$(timeout 30 xdotool search --sync --onlyvisible --name 'Ruztpi WordCraft - X11' | head -n1)
 xdotool windowfocus --sync "$win"
 xdotool type --delay 8 'Surat uji ARMv6'
 xdotool key Return

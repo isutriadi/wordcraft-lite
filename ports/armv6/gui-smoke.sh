@@ -5,7 +5,7 @@ bash ports/armv6/page-window.sh "$PWD/target/debug/wordcraft-lite" --page
 target/debug/wordcraft-lite --classic &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -rf "$tmp"' EXIT
-win=$(timeout 45 xdotool search --sync --onlyvisible --name 'WordCraft Lite' | head -n1)
+win=$(timeout 45 xdotool search --sync --onlyvisible --name 'Ruztpi WordCraft' | head -n1)
 test -n "$win"
 xdotool windowfocus --sync "$win"
 sleep 2

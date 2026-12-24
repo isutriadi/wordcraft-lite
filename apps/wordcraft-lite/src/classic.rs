@@ -179,7 +179,7 @@ impl Editor {
                 }
             });
             ui.menu_button("Help", |ui| {
-                if item(ui, "Using WordCraft Lite") {
+                if item(ui, "Using Ruztpi WordCraft") {
                     self.help = true;
                 }
             });
@@ -345,7 +345,7 @@ impl Editor {
             });
         }
         if self.help {
-            egui::Window::new("WordCraft Lite").open(&mut self.help).show(ctx, |ui| {
+            egui::Window::new("Ruztpi WordCraft").open(&mut self.help).show(ctx, |ui| {
                 ui.label("Ctrl+L     Enter a file path");
                 ui.label("Ctrl+O     Open TXT or basic DOCX");
                 ui.label("Ctrl+S     Save As (new file only)");

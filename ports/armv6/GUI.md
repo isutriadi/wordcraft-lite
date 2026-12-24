@@ -1,6 +1,6 @@
 # WordCraft Lite dengan tampilan klasik
 
-Sejak v0.10.0 aplikasi terbuka dalam **mode halaman**: jendela bergaya pengolah kata akhir 1990-an di atas mesin dokumen WordCraft yang sama dengan versi desktop.
+Sejak v0.10.0 aplikasi terbuka dalam **mode halaman**: jendela bergaya pengolah kata akhir 1990-an di atas mesin dokumen WordCraft yang sama dengan versi desktop. Mulai v0.11.0 nama yang tampil di jendela adalah **Ruztpi WordCraft**.
 
 | Mode | Perintah | Kegunaan |
 |---|---|---|
@@ -34,6 +34,7 @@ Sejak v0.6.1, `--check-runtime` mencetak target ARM dan pustaka C lalu keluar se
 Pasang font bermetrik sama dengan Times New Roman, Arial dan Courier New. Di Alpine: `apk add font-liberation`. Tanpa font itu huruf bawaan dipakai dan panjang baris dapat berbeda. Mode ini memerlukan sesi X11 TrueColor 16-bit atau 24-bit, tanpa Mesa.
 
 - **Berkas.** Membuka dan menyimpan DOCX, DOC, ODT, RTF, TXT, Markdown dan HTML. Ctrl+S menulis ke berkas yang sama, F12 memilih nama baru. Bagian dokumen yang tidak dapat diedit di jendela ini tetap disimpan oleh mesin dokumen. TXT dan Markdown hanya menyimpan teks. File → Export PDF membuat PDF. File → Print memerlukan program `lp` dari `cups-client`.
+- **Dialog berkas.** Mulai v0.11.0 Open, Save As, Insert dan Export PDF memakai dialog bersama aplikasi Ruztpi ([ruztpi-dialog](https://github.com/dev-sutriadi/oldraspi-common)). Teksnya memerlukan font DejaVu Sans (`apk add font-dejavu`).
 - **Keyboard.** F10 atau Alt+huruf membuka menu, F6 memilih bilah alat, Shift+F10 membuka menu konteks. Help → Keyboard Shortcuts memuat pintasan lain. Di dalam dialog gunakan Tab, panah, Spasi, Enter dan Esc.
 - **Halaman.** Kertas bawaan mengikuti lokal, atau A4 jika lokal kosong. File → Page Setup menyediakan A4, F4 215 × 330 mm, Letter, Legal, A5 dan A3. Klik dua kali di atas atau di bawah badan halaman untuk mengedit kop dan kaki.
 - **Penggaris.** Seret segitiga atas untuk baris pertama dan segitiga bawah untuk inden kiri atau kanan. Klik di antara keduanya untuk memasang tab.
@@ -53,7 +54,7 @@ Uji [page-window.sh](page-window.sh) mengetik, memformat, membuat tabel, menyimp
 
 ## Mode draf X11 langsung
 
-Jalankan `./wordcraft-lite --direct` pada desktop atau ARM. Judulnya **WordCraft Lite - X11**. Cukup sesi X11 dengan visual TrueColor dan font server 9x15 atau fixed. Mode ini tidak memerlukan Mesa, OpenGL atau libxkbcommon-x11. Pastikan kursor berada di jendela editor.
+Jalankan `./wordcraft-lite --direct` pada desktop atau ARM. Judulnya **Ruztpi WordCraft - X11**. Cukup sesi X11 dengan visual TrueColor dan font server 9x15 atau fixed. Mode ini tidak memerlukan Mesa, OpenGL atau libxkbcommon-x11. Pastikan kursor berada di jendela editor.
 
 - Langsung ketik. Gunakan panah, Home, End, Page Up/Down, Ctrl+Home/End, Shift+panah, klik atau seret untuk seleksi. Roda tetikus menggulir. Tab menyisipkan empat spasi.
 - Ctrl+A memilih semua. Ctrl+C/X/V memakai papan klip internal editor. Ctrl+Z/Y mengurungkan atau mengulangi perubahan dalam riwayat terbatas. Ctrl+F mencari teks persis.

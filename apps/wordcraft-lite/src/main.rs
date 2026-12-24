@@ -19,7 +19,7 @@ use rich::{Fields, Rich, Styles};
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const LIMIT: usize = 64 * 1024;
 const BASIC_IMPORT: &str = "Basic styles only. Layout and objects are omitted.";
-const TITLE: &str = "WordCraft Lite";
+const TITLE: &str = "Ruztpi WordCraft";
 
 fn is_docx(path: &Path) -> Result<bool> {
     match path.extension().and_then(|s| s.to_str()) {

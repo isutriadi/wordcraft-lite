@@ -160,7 +160,7 @@ pub(super) const MENUS: [Menu; 9] = [
     },
     // Filled with the open documents when shown.
     Menu { title: "&Window", items: &[] },
-    Menu { title: "&Help", items: &[item("&Keyboard Shortcuts...", "F1", "ui:keys"), item("&About WordCraft Lite...", "", "ui:about")] },
+    Menu { title: "&Help", items: &[item("&Keyboard Shortcuts...", "F1", "ui:keys"), item("&About Ruztpi WordCraft...", "", "ui:about")] },
 ];
 
 /// Shown by the right mouse button and Shift+F10.

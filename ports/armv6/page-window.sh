@@ -7,7 +7,7 @@ cd "$dir"
 "$@" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -rf "$dir"' EXIT
-win=$(timeout 90 xdotool search --sync --onlyvisible --name ' - WordCraft Lite$' | head -n1)
+win=$(timeout 90 xdotool search --sync --onlyvisible --name ' - Ruztpi WordCraft$' | head -n1)
 xdotool windowfocus --sync "$win"
 wait_for() {
   for attempt in {1..600}; do

@@ -9,7 +9,7 @@ pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 for attempt in {1..90}; do
   kill -0 "$pid" || { wait "$pid"; exit 1; }
-  win=$(xdotool search --onlyvisible --name 'WordCraft Lite' | head -n1 || true)
+  win=$(xdotool search --onlyvisible --name 'Ruztpi WordCraft' | head -n1 || true)
   if [[ -n "$win" ]]; then break; fi
   sleep 1
 done
