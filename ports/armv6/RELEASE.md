@@ -9,10 +9,12 @@ Untuk setiap penambahan fitur Lite, awali judul commit dengan `feat(lite): ` ata
 1. [Classic GUI](../../.github/workflows/classic-gui.yml) berjalan untuk perubahan terkait Lite di `port/armv6-classic-gui` dan di `main` setelah workflow masuk ke sana. Pull request dan build manual tidak menerbitkan rilis otomatis.
 2. Sesudah uji desktop, GUI X11, lint dan build serta uji ARMv6 berhasil, Classic GUI memanggil [Publish WordCraft Lite](../../.github/workflows/publish-lite.yml). Hanya tahap penerbitan yang memperoleh izin tulis.
 3. [Pemilih tag](feature-tag.sh) mencari fitur sejak tag Lite terakhir yang menjadi leluhur commit. Harus ada perubahan selain Markdown pada `apps/wordcraft-lite`, `crates/doc` atau `crates/docx`. Judul `feat:` atau `feat(scope):` berlaku untuk commit yang menyentuh jalur itu. Penanda eksplisit berlaku juga untuk pesan merge. Satu build merangkum semua fitur yang belum dirilis, termasuk yang sebelumnya gagal diuji.
-4. Nomor minor naik dari tag numerik `v0.X.Y` tertinggi di repositori. Sesudah v0.3.0, urutannya v0.4.0, v0.5.0 dan seterusnya. Tag menunjuk tepat ke SHA build. Pengulangan pada commit yang sudah diberi tag tidak menaikkan nomor. Versi ini terpisah dari `version.workspace` pada Cargo.toml.
+4. Nomor minor naik dari tag numerik `v0.X.Y` tertinggi di repositori. Sesudah v0.3.0, urutannya v0.4.0, v0.5.0 dan seterusnya. Tag menunjuk tepat ke SHA build. Pengulangan pada commit yang sudah diberi tag tidak menaikkan nomor. Versi ini terpisah dari `version.workspace` pada Cargo.toml akar. Mulai v0.10.0, `version` di `apps/wordcraft-lite/Cargo.toml` harus sama dengan tag berikutnya karena Help → About menampilkannya. Naikkan bersama Cargo.lock dalam pull request fitur.
 5. Workflow memeriksa identitas run, SHA-256 ZIP, tipe biner dan tangkapan layar. Mulai v0.6.1, prarilis publik menyimpan masing-masing satu ZIP dan biner ARMv6 untuk GNU serta Alpine musl, ZIP debug desktop Linux x86_64, PNG, ZIP dokumentasi dan `SHA256SUMS.txt`. Batasan GUI di Raspberry Pi fisik dan RAM 256 MB tetap dicantumkan sampai ada pengukuran perangkat.
 
 Mulai v0.8.0 ZIP desktop memuat dua tangkapan layar hasil uji, `direct.png` untuk X11 langsung dan `classic.png` untuk mode klasik. Keduanya hanya dokumentasi. Uji [X11 langsung](direct-window.sh) berjalan dengan GLX dimatikan pada visual 16-bit (Alpine ARM1176) dan 24-bit (desktop), termasuk simpan lewat menu dan ikon.
+
+Mulai v0.10.0 [uji mode halaman](page-window.sh) berjalan di desktop dan Alpine ARM1176 sebelum uji mode lain.
 
 Mulai v0.9.0 uji X11 langsung juga memeriksa penempatan tebal dan garis bawah pada XML di DOCX pertama serta pada salinan yang dibuat setelah membuka ulang. Kedua uji dijalankan di desktop dan emulasi Alpine ARM1176.
 

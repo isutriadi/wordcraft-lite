@@ -1,0 +1,863 @@
+//! What each dialog asks, and the engine commands its answers become.
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+use wordcraft_engine::Session;
+use wordcraft_fonts::FontDb;
+
+use super::form::{Field, Form, number};
+
+/// Longest folder listing shown.
+const MAX_FILES: usize = 1024;
+pub(super) const DOCUMENTS: [&str; 9] = ["docx", "doc", "odt", "rtf", "txt", "md", "html", "htm", "docm"];
+pub(super) const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "gif", "bmp", "svg"];
+pub(super) const SIZES: [&str; 16] = ["8", "9", "10", "11", "12", "14", "16", "18", "20", "22", "24", "26", "28", "36", "48", "72"];
+pub(super) const COLORS: [(&str, &str); 16] = [
+    ("Automatic", "auto"),
+    ("Black", "000000"),
+    ("Blue", "0000FF"),
+    ("Turquoise", "00FFFF"),
+    ("Bright Green", "00FF00"),
+    ("Pink", "FF00FF"),
+    ("Red", "FF0000"),
+    ("Yellow", "FFFF00"),
+    ("White", "FFFFFF"),
+    ("Dark Blue", "000080"),
+    ("Teal", "008080"),
+    ("Green", "008000"),
+    ("Violet", "800080"),
+    ("Dark Red", "800000"),
+    ("Dark Yellow", "808000"),
+    ("Gray", "808080"),
+];
+pub(super) const HIGHLIGHTS: [(&str, &str); 9] = [
+    ("None", "none"),
+    ("Yellow", "yellow"),
+    ("Bright Green", "brightGreen"),
+    ("Turquoise", "turquoise"),
+    ("Pink", "pink"),
+    ("Blue", "blue"),
+    ("Red", "red"),
+    ("Teal", "teal"),
+    ("Gray", "gray25"),
+];
+/// Paper names and portrait sizes in points. F4 is 215 x 330 mm, as sold in Indonesia.
+const PAPERS: [(&str, f64, f64); 6] = [
+    ("A4", 595.3, 841.9),
+    ("F4 (215 x 330 mm)", 609.4, 935.4),
+    ("Letter", 612.0, 792.0),
+    ("Legal", 612.0, 1008.0),
+    ("A5", 419.5, 595.3),
+    ("A3", 841.9, 1190.6),
+];
+const DATES: [&str; 8] = ["d MMMM yyyy", "dddd, d MMMM yyyy", "dd/MM/yyyy", "M/d/yyyy", "yyyy-MM-dd", "d MMM yy", "HH:mm", "h:mm AM/PM"];
+const SYMBOLS: &str = "©®™§¶†‡•…–—‘’“”«»°±×÷≈≠≤≥∞√∑∫∂∆πµΩαβγδθλσφω←↑→↓↔½¼¾¹²³€£¥¢ƒ♠♣♥♦■□▲▼●○";
+const ALIGNS: [(&str, &str); 4] = [("Left", "left"), ("Centered", "center"), ("Right", "right"), ("Justified", "justify")];
+
+pub(super) type Reply<T> = std::result::Result<T, String>;
+
+/// Whether a dialog stays after its button did its work.
+#[derive(Debug, PartialEq)]
+pub(super) enum Next {
+    Close,
+    Stay(String),
+}
+
+pub(super) fn run(s: &mut Session, id: &str, params: &Value) -> Reply<Value> {
+    s.run(id, params).map_err(|e| e.to_string())
+}
+
+fn names<const N: usize>(table: &[(&'static str, &'static str); N]) -> Vec<String> {
+    table.iter().map(|t| t.0.to_owned()).collect()
+}
+
+/// The table's value for a shown name.
+pub(super) fn value_of(table: &[(&'static str, &'static str)], name: &str) -> &'static str {
+    table.iter().find(|t| t.0 == name).map_or("", |t| t.1)
+}
+
+fn name_of(table: &[(&'static str, &'static str)], value: &str) -> &'static str {
+    table.iter().find(|t| t.1.eq_ignore_ascii_case(value)).map_or("", |t| t.0)
+}
+
+fn strings(items: &[&str]) -> Vec<String> {
+    items.iter().map(|s| (*s).to_owned()).collect()
+}
+
+/// Centimetres shown for a length in points.
+fn cm(pt: &Value) -> f64 {
+    pt.as_f64().unwrap_or(0.0) * 2.54 / 72.0
+}
+
+fn pt(cm: f64) -> f64 {
+    cm * 72.0 / 2.54
+}
+
+fn flag(v: &Value) -> bool {
+    v.as_bool().unwrap_or(false)
+}
+
+/// Names of the paragraph styles worth listing.
+pub(super) fn styles(s: &mut Session) -> Vec<String> {
+    let list = s.run("styles.list", &json!({})).unwrap_or_default();
+    let shown = |v: &&Value| v["kind"] == "paragraph" && (v["quick"] == true || v["name"].as_str().is_some_and(|n| n.starts_with("Heading")));
+    list.as_array().into_iter().flatten().filter(shown).filter_map(|v| v["name"].as_str().map(str::to_owned)).collect()
+}
+
+/// Families for new text. The classic names come first: metric-compatible fonts stand in for them.
+pub(super) fn fonts() -> Vec<String> {
+    let mut all = strings(&["Times New Roman", "Arial", "Courier New"]);
+    let mut rest = FontDb::global().families();
+    rest.retain(|f| !all.contains(f) && !f.starts_with('.'));
+    rest.sort_unstable_by_key(|f| f.to_lowercase());
+    all.append(&mut rest);
+    all
+}
+
+fn paragraph(s: &mut Session) -> Value {
+    s.run("document.paragraph", &json!({})).map(|mut v| v["resolved"].take()).unwrap_or_default()
+}
+
+/// The dialog called `name`. Files, messages and unsaved work have their own.
+pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
+    const OK: [&str; 2] = ["OK", "Cancel"];
+    let selected = || s.selected_text().lines().next().unwrap_or_default().chars().take(200).collect::<String>();
+    Some(match name {
+        "font" => font(s),
+        "paragraph" => paragraph_form(s),
+        "pageSetup" => page_setup(s),
+        "find" | "replace" => {
+            let mut fields = vec![Field::text("text", "Find what", selected())];
+            if name == "replace" {
+                fields.push(Field::text("with", "Replace with", ""));
+            }
+            fields.extend([Field::check("case", "Match case", false), Field::check("word", "Whole words", false)]);
+            if name == "find" {
+                Form::new("find", "Find", fields, &["Find Next", "Previous", "Close"])
+            } else {
+                Form::new("replace", "Replace", fields, &["Find Next", "Replace", "Replace All", "Close"])
+            }
+        }
+        "goto" => Form::new("goto", "Go To", vec![Field::text("page", "Page number", "")], &OK),
+        "zoom" => Form::new("zoom", "Zoom", vec![Field::text("percent", "Percent", "100")], &OK),
+        "table" => {
+            let fields = vec![Field::number("cols", "Columns", 5.0), Field::number("rows", "Rows", 2.0)];
+            Form::new("table", "Insert Table", fields, &OK)
+        }
+        "splitCells" => {
+            let fields = vec![Field::number("cols", "Columns", 2.0), Field::number("rows", "Rows", 1.0)];
+            Form::new("splitCells", "Split Cells", fields, &OK)
+        }
+        "tableProperties" => {
+            let v = s.run("table.properties", &json!({})).ok()?;
+            let height = v["row"]["height"].as_f64().map(|h| number(h * 2.54 / 72.0)).unwrap_or_default();
+            let fields = vec![
+                Field::choice("align", "Table position", strings(&["Left", "Center", "Right"]), ""),
+                Field::text("height", "Row height (cm)", height),
+                Field::text("width", "Column width (cm)", number(cm(&v["columnWidth"]))),
+                Field::choice("valign", "Text in cells", strings(&["Top", "Center", "Bottom"]), ""),
+                Field::check("header", "Heading row", flag(&v["row"]["header"])),
+                Field::check("split", "Row may break", !flag(&v["row"]["cantSplit"])),
+            ];
+            Form::new("tableProperties", "Table Properties", fields, &OK)
+        }
+        "borders" => borders(),
+        "columns" => {
+            let v = s.run("layout.pageSetup", &json!({})).unwrap_or_default();
+            let c = &v["columns"];
+            let fields = vec![
+                Field::number("count", "Columns", c["count"].as_f64().unwrap_or(1.0)),
+                Field::number("space", "Spacing (cm)", cm(&c["space"])),
+                Field::check("line", "Line between", flag(&c["separator"])),
+            ];
+            Form::new("columns", "Columns", fields, &OK)
+        }
+        "tabs" => {
+            let fields = vec![
+                Field::text("pos", "Position (cm)", ""),
+                Field::choice("align", "Alignment", strings(&["Left", "Center", "Right", "Decimal"]), "Left"),
+                Field::choice("leader", "Leader", strings(&["None", "Dot", "Hyphen", "Underscore"]), "None"),
+            ];
+            Form::new("tabs", "Tabs", fields, &["Set", "Clear All", "Close"])
+        }
+        "style" => {
+            let (items, now) = (styles(s), s.run("format.state", &json!({})).unwrap_or_default());
+            let sel = items.iter().position(|i| now["styleName"] == i.as_str());
+            Form::new("style", "Style", vec![Field::list("style", items, sel, 10)], &["Apply", "Cancel"])
+        }
+        "pageNumbers" => {
+            let fields = vec![
+                Field::choice("position", "Position", strings(&["Bottom of page", "Top of page"]), "Bottom of page"),
+                Field::choice("align", "Alignment", strings(&["Left", "Center", "Right"]), "Right"),
+                Field::check("total", "Page X of Y", false),
+            ];
+            Form::new("pageNumbers", "Page Numbers", fields, &OK)
+        }
+        "date" => {
+            let fields = vec![Field::choice("format", "Format", strings(&DATES), DATES[0]), Field::check("update", "Update itself", false)];
+            Form::new("date", "Date and Time", fields, &OK)
+        }
+        "symbol" => Form::new("symbol", "Symbol", vec![Field::palette("char", SYMBOLS)], &["Insert", "Close"]),
+        "footnote" => Form::new("footnote", "Footnote", vec![Field::text("text", "Note text", "")], &OK),
+        "endnote" => Form::new("endnote", "Endnote", vec![Field::text("text", "Note text", "")], &OK),
+        "comment" => Form::new("comment", "Comment", vec![Field::text("text", "Comment", "")], &OK),
+        "bookmark" => Form::new("bookmark", "Bookmark", vec![Field::text("name", "Name", "")], &["Add", "Go To", "Delete", "Close"]),
+        "link" => {
+            let fields = vec![Field::text("url", "Address", "https://"), Field::text("text", "Text", selected())];
+            Form::new("link", "Hyperlink", fields, &OK)
+        }
+        "properties" => {
+            let v = s.run("file.info", &json!({})).unwrap_or_default();
+            let p = |key: &str| v["properties"][key].as_str().unwrap_or_default().to_owned();
+            let fields = vec![
+                Field::text("title", "Title", p("title")),
+                Field::text("subject", "Subject", p("subject")),
+                Field::text("author", "Author", p("creator")),
+                Field::text("keywords", "Keywords", p("keywords")),
+                Field::text("comments", "Comments", p("description")),
+            ];
+            Form::new("properties", "Properties", fields, &OK)
+        }
+        "count" => {
+            let v = s.run("review.wordCount", &json!({})).unwrap_or_default();
+            let rows = [
+                ("Pages", "pages"),
+                ("Words", "words"),
+                ("Characters (no spaces)", "characters"),
+                ("Characters (with spaces)", "charactersWithSpaces"),
+                ("Paragraphs", "paragraphs"),
+                ("Lines", "lines"),
+            ];
+            let mut fields: Vec<_> = rows.iter().map(|(label, key)| Field::note(format!("{label}:  {}", v[key].as_u64().unwrap_or(0)))).collect();
+            let text = s.selected_text();
+            if !text.is_empty() {
+                fields.push(Field::note(format!("Words in selection:  {}", text.split_whitespace().count())));
+            }
+            Form::new("message", "Word Count", fields, &["Close"])
+        }
+        "autocorrect" => {
+            let v = s.run("tools.autocorrect", &json!({})).unwrap_or_default();
+            let fields = AUTOCORRECT.iter().map(|(label, key)| Field::check(key, label, flag(&v[key]))).collect();
+            Form::new("autocorrect", "AutoCorrect", fields, &OK)
+        }
+        "print" => {
+            let fields = vec![
+                Field::choice("range", "Pages", strings(&["All", "Current page", "Selection"]), "All"),
+                Field::text("pages", "Or page numbers", ""),
+                Field::number("copies", "Copies", 1.0),
+            ];
+            Form::new("print", "Print", fields, &["Print", "Cancel"])
+        }
+        "keys" => {
+            let rows = [
+                "F10 or Alt+letter: menus.  F6: toolbars.  Tab: next field in a dialog.",
+                "Ctrl+B, I, U: bold, italic, underline.  Ctrl+D: font.",
+                "Ctrl+L, E, R, J: align left, center, right, justify.",
+                "Ctrl+Alt+1, 2, 3: heading styles.  Ctrl+Shift+N: normal style.",
+                "Ctrl+] and Ctrl+[: larger and smaller text.  Ctrl+1, 2, 5: line spacing.",
+                "Ctrl+F: find.  Ctrl+H: replace.  F5: go to page.",
+                "Ctrl+Enter: new page.  Shift+Enter: new line.  Alt+F9: field codes.",
+                "Ctrl+wheel: zoom.  Double-click the page edge: header or footer.",
+            ];
+            Form::new("message", "Keyboard Shortcuts", rows.map(Field::note).into(), &["Close"])
+        }
+        "about" => {
+            let rows = [
+                concat!("WordCraft Lite ", env!("CARGO_PKG_VERSION"), " for Raspberry Pi 1 and Zero"),
+                "Based on the open-source WordCraft document engine.",
+                "MIT or Apache 2.0 license.  Source: github.com/isutriadi/wordcraft-lite",
+            ];
+            Form::new("message", "About WordCraft Lite", rows.map(Field::note).into(), &["OK"])
+        }
+        _ => return None,
+    })
+}
+
+const AUTOCORRECT: [(&str, &str); 8] = [
+    ("Replace as you type", "replaceText"),
+    ("Capital after a period", "capSentences"),
+    ("Fix TWo capitals", "twoInitialCaps"),
+    ("Curly quotes", "smartQuotes"),
+    ("Dashes", "dashes"),
+    ("Bulleted lists", "bullets"),
+    ("Numbered lists", "numbering"),
+    ("Web links", "links"),
+];
+
+/// Character switches: label, state key and command.
+const EFFECTS: [(&str, &str, &str); 9] = [
+    ("Bold", "bold", "format.bold"),
+    ("Italic", "italic", "format.italic"),
+    ("Underline", "underline", "format.underline"),
+    ("Strikethrough", "strike", "format.strikethrough"),
+    ("Superscript", "superscript", "format.superscript"),
+    ("Subscript", "subscript", "format.subscript"),
+    ("Small caps", "smallCaps", "format.smallCaps"),
+    ("All caps", "caps", "format.allCaps"),
+    ("Hidden", "hidden", "format.hidden"),
+];
+
+fn font(s: &mut Session) -> Form {
+    let v = s.run("format.state", &json!({})).unwrap_or_default();
+    let mut fields = vec![
+        Field::choice("font", "Font", fonts(), v["font"].as_str().unwrap_or_default()),
+        Field::text("size", "Size", v["size"].as_f64().map(number).unwrap_or_default()),
+        Field::choice("color", "Color", names(&COLORS), name_of(&COLORS, v["color"].as_str().unwrap_or_default().trim_start_matches('#'))),
+        Field::number("spacing", "Spacing (pt)", v["spacing"].as_f64().unwrap_or(0.0)),
+    ];
+    fields.extend(EFFECTS.iter().map(|(label, key, _)| Field::check(key, label, flag(&v[key]))));
+    Form::new("font", "Font", fields, &["OK", "Cancel"])
+}
+
+fn paragraph_form(s: &mut Session) -> Form {
+    let v = paragraph(s);
+    let first = cm(&v["indentFirst"]);
+    let special = if first > 0.0 {
+        "First line"
+    } else if first < 0.0 {
+        "Hanging"
+    } else {
+        "None"
+    };
+    let line = &v["lineSpacing"];
+    let amount = line["value"].as_f64().unwrap_or(1.0);
+    let rule = match line["rule"].as_str() {
+        Some("atLeast") => "At least (pt)",
+        Some("exactly") => "Exactly (pt)",
+        _ => "Multiple",
+    };
+    let fields = vec![
+        Field::choice("align", "Alignment", names(&ALIGNS), name_of(&ALIGNS, v["align"].as_str().unwrap_or_default())),
+        Field::number("left", "Left (cm)", cm(&v["indentLeft"])).half(),
+        Field::number("right", "Right (cm)", cm(&v["indentRight"])).half(),
+        Field::choice("special", "Special", strings(&["None", "First line", "Hanging"]), special).half(),
+        Field::number("by", "By (cm)", first.abs()).half(),
+        Field::number("before", "Before (pt)", v["spaceBefore"].as_f64().unwrap_or(0.0)).half(),
+        Field::number("after", "After (pt)", v["spaceAfter"].as_f64().unwrap_or(0.0)).half(),
+        Field::choice("rule", "Line spacing", strings(&["Multiple", "At least (pt)", "Exactly (pt)"]), rule).half(),
+        Field::number("at", "At", amount).half(),
+        Field::check("keepNext", "Keep with next", flag(&v["keepNext"])),
+        Field::check("keepLines", "Keep lines together", flag(&v["keepLines"])),
+        Field::check("pageBreakBefore", "Page break before", flag(&v["pageBreakBefore"])),
+        Field::check("widowControl", "Widow control", flag(&v["widowControl"])),
+    ];
+    Form::new("paragraph", "Paragraph", fields, &["OK", "Cancel"])
+}
+
+fn page_setup(s: &mut Session) -> Form {
+    let v = s.run("layout.pageSetup", &json!({})).unwrap_or_default();
+    let landscape = flag(&v["landscape"]);
+    let (w, h) = (v["pageW"].as_f64().unwrap_or(0.0), v["pageH"].as_f64().unwrap_or(0.0));
+    let (w, h) = if landscape { (h, w) } else { (w, h) };
+    let paper = PAPERS.iter().find(|p| (p.1 - w).abs() < 2.0 && (p.2 - h).abs() < 2.0).map_or("", |p| p.0);
+    let odd_even = s.doc.settings.even_odd_headers;
+    let fields = vec![
+        Field::choice("paper", "Paper size", PAPERS.iter().map(|p| p.0.to_owned()).collect(), paper),
+        Field::choice("orientation", "Orientation", strings(&["Portrait", "Landscape"]), if landscape { "Landscape" } else { "Portrait" }),
+        Field::number("top", "Top (cm)", cm(&v["marginTop"])).half(),
+        Field::number("bottom", "Bottom (cm)", cm(&v["marginBottom"])).half(),
+        Field::number("left", "Left (cm)", cm(&v["marginLeft"])).half(),
+        Field::number("right", "Right (cm)", cm(&v["marginRight"])).half(),
+        Field::number("gutter", "Gutter (cm)", cm(&v["gutter"])).half(),
+        Field::check("first", "Different first page", flag(&v["titlePage"])),
+        Field::check("oddEven", "Different odd and even", odd_even),
+    ];
+    Form::new("pageSetup", "Page Setup", fields, &["OK", "Cancel"])
+}
+
+const SIDES: [(&str, &str); 7] =
+    [("None", "none"), ("Box", "outside"), ("All", "all"), ("Top", "top"), ("Bottom", "bottom"), ("Left", "left"), ("Right", "right")];
+
+fn borders() -> Form {
+    let styles = strings(&["Single", "Double", "Dotted", "Dashed", "Thick", "Triple", "Wave"]);
+    let mut shades = vec!["No change".to_owned(), "None".to_owned()];
+    shades.extend(COLORS[1..].iter().map(|c| c.0.to_owned()));
+    let fields = vec![
+        Field::choice("kind", "Border", names(&SIDES), "Box"),
+        Field::choice("style", "Line", styles, "Single"),
+        Field::text("width", "Width (pt)", "0.5"),
+        Field::choice("color", "Color", names(&COLORS), "Automatic"),
+        Field::choice("shade", "Shading", shades, "No change"),
+    ];
+    Form::new("borders", "Borders and Shading", fields, &["OK", "Cancel"])
+}
+
+/// Check spelling and mark mistakes, or stop. Off while typing: it costs time on every key.
+pub(super) fn proof(s: &mut Session, on: bool) {
+    s.prefs.check_spelling = on;
+    s.view.proofing = on;
+}
+
+/// Spelling's current finding, or `None` when nothing is left.
+pub(super) fn spelling(s: &mut Session) -> Option<Form> {
+    proof(s, true);
+    let v = s.run("review.spelling", &json!({})).ok()?;
+    let word = v["text"].as_str()?;
+    let items: Vec<String> = v["suggestions"].as_array()?.iter().filter_map(|i| i.as_str().map(str::to_owned)).collect();
+    let first = items.first().cloned().unwrap_or_else(|| word.to_owned());
+    let fields =
+        vec![Field::note(format!("Not in the dictionary:  {word}")), Field::text("word", "Change to", first), Field::list("list", items, None, 6)];
+    Some(Form::new("spelling", "Spelling", fields, &["Change", "Ignore All", "Add", "Close"]))
+}
+
+/// Carry out a dialog's button as one undo step.
+pub(super) fn submit(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
+    let mark = s.undo_mark();
+    let done = apply(s, f, button);
+    if done.is_ok() {
+        s.merge_undo_since(mark);
+    } else {
+        s.revert_since(mark);
+    }
+    done
+}
+
+fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
+    match f.name {
+        "find" => return find(s, f, button),
+        "replace" => return replace(s, f, button),
+        "tabs" => return tabs(s, f, button),
+        "bookmark" => return bookmark(s, f, button),
+        "spelling" => return respell(s, f, button),
+        "symbol" if button == 0 => {
+            run(s, "insert.symbol", &json!({"char": f.get("char")}))?;
+            return Ok(Next::Stay(String::new()));
+        }
+        _ if button != 0 => return Ok(Next::Close),
+        "font" => apply_font(s, f)?,
+        "paragraph" => apply_paragraph(s, f)?,
+        "pageSetup" => apply_page(s, f)?,
+        "borders" => apply_borders(s, f)?,
+        "tableProperties" => apply_table(s, f)?,
+        "goto" => {
+            run(s, "edit.goto", &json!({"page": whole(f, "page")?}))?;
+        }
+        "table" => {
+            run(s, "insert.table", &json!({"rows": whole(f, "rows")?, "cols": whole(f, "cols")?}))?;
+        }
+        "splitCells" => {
+            run(s, "table.split", &json!({"rows": whole(f, "rows")?, "columns": whole(f, "cols")?, "mergeFirst": true}))?;
+        }
+        "columns" => {
+            let params = json!({"count": whole(f, "count")?, "space": pt(f.num("space")?), "separator": f.on("line")});
+            run(s, "layout.columns", &params)?;
+        }
+        "style" => {
+            run(s, "para.style", &json!({"style": f.get("style")}))?;
+        }
+        "pageNumbers" => {
+            let position = if f.get("position").starts_with("Top") { "top" } else { "bottom" };
+            let mut params = json!({"position": position, "align": f.get("align").to_lowercase()});
+            if f.on("total") {
+                params["format"] = json!("x of y");
+            }
+            run(s, "insert.pageNumber", &params)?;
+        }
+        "date" => {
+            run(s, "insert.dateTime", &json!({"format": f.get("format"), "update": f.on("update")}))?;
+        }
+        "footnote" | "endnote" => {
+            let id = if f.name == "footnote" { "references.footnote" } else { "references.endnote" };
+            run(s, id, &json!({"text": f.get("text")}))?;
+        }
+        "comment" => {
+            run(s, "review.newComment", &json!({"text": f.get("text")}))?;
+        }
+        "link" => {
+            let mut params = json!({"url": f.get("url")});
+            if f.changed("text") {
+                params["text"] = json!(f.get("text"));
+            }
+            run(s, "insert.link", &params)?;
+        }
+        "properties" => {
+            let keys = ["title", "subject", "author", "keywords", "comments"];
+            let set: serde_json::Map<_, _> = keys.iter().filter(|k| f.changed(k)).map(|k| ((*k).to_owned(), json!(f.get(k)))).collect();
+            run(s, "file.properties", &Value::Object(set))?;
+        }
+        "autocorrect" => {
+            let set: serde_json::Map<_, _> = AUTOCORRECT.iter().map(|(_, k)| ((*k).to_owned(), json!(f.on(k)))).collect();
+            run(s, "tools.autocorrect", &Value::Object(set))?;
+        }
+        _ => {}
+    }
+    Ok(Next::Close)
+}
+
+fn whole(f: &Form, id: &str) -> Reply<u64> {
+    let v = f.num(id)?;
+    if (1.0..=1000.0).contains(&v) { Ok(v as u64) } else { Err("Enter a number from 1 to 1000".into()) }
+}
+
+fn apply_font(s: &mut Session, f: &Form) -> Reply<()> {
+    if f.changed("font") {
+        run(s, "format.font", &json!({"name": f.get("font")}))?;
+    }
+    if f.changed("size") {
+        run(s, "format.size", &json!({"size": f.num("size")?}))?;
+    }
+    if f.changed("color") {
+        run(s, "format.color", &json!({"color": value_of(&COLORS, &f.get("color"))}))?;
+    }
+    if f.changed("spacing") {
+        run(s, "format.spacing", &json!({"points": f.num("spacing")?}))?;
+    }
+    for (_, key, command) in EFFECTS {
+        if f.changed(key) {
+            run(s, command, &json!({}))?;
+        }
+    }
+    Ok(())
+}
+
+fn apply_paragraph(s: &mut Session, f: &Form) -> Reply<()> {
+    if f.changed("align") {
+        run(s, "para.align", &json!({"value": value_of(&ALIGNS, &f.get("align"))}))?;
+    }
+    if ["left", "right", "special", "by"].iter().any(|k| f.changed(k)) {
+        let by = pt(f.num("by")?.abs());
+        let first = match f.get("special").as_str() {
+            "First line" => by,
+            "Hanging" => -by,
+            _ => 0.0,
+        };
+        run(s, "para.indents", &json!({"left": pt(f.num("left")?), "right": pt(f.num("right")?), "firstLine": first}))?;
+    }
+    if f.changed("before") || f.changed("after") {
+        run(s, "para.spacing", &json!({"before": f.num("before")?, "after": f.num("after")?}))?;
+    }
+    if f.changed("rule") || f.changed("at") {
+        let at = f.num("at")?;
+        let params = match f.get("rule").as_str() {
+            "At least (pt)" => json!({"atLeast": at}),
+            "Exactly (pt)" => json!({"exactly": at}),
+            _ => json!({"value": at}),
+        };
+        run(s, "para.lineSpacing", &params)?;
+    }
+    let keys = ["keepNext", "keepLines", "pageBreakBefore", "widowControl"];
+    let props: serde_json::Map<_, _> = keys.iter().filter(|k| f.changed(k)).map(|k| ((*k).to_owned(), json!(f.on(k)))).collect();
+    if !props.is_empty() {
+        run(s, "para.set", &json!({"props": props}))?;
+    }
+    Ok(())
+}
+
+fn apply_page(s: &mut Session, f: &Form) -> Reply<()> {
+    if f.changed("orientation") {
+        run(s, "layout.orientation", &json!({"value": f.get("orientation").to_lowercase()}))?;
+    }
+    if f.changed("paper")
+        && let Some((_, w, h)) = PAPERS.iter().find(|p| p.0 == f.get("paper"))
+    {
+        let (w, h) = if f.get("orientation") == "Landscape" { (h, w) } else { (w, h) };
+        run(s, "layout.size", &json!({"width": w, "height": h}))?;
+    }
+    if f.changed("orientation") || ["top", "bottom", "left", "right", "gutter"].iter().any(|k| f.changed(k)) {
+        let mut params = json!({});
+        for key in ["top", "bottom", "left", "right", "gutter"] {
+            params[key] = json!(pt(f.num(key)?));
+        }
+        run(s, "layout.margins", &params)?;
+    }
+    if f.changed("first") {
+        run(s, "layout.differentFirstPage", &json!({}))?;
+    }
+    if f.changed("oddEven") {
+        run(s, "layout.differentOddEven", &json!({}))?;
+    }
+    Ok(())
+}
+
+fn apply_borders(s: &mut Session, f: &Form) -> Reply<()> {
+    let color = value_of(&COLORS, &f.get("color")).replace("auto", "000000");
+    let params = json!({
+        "kind": value_of(&SIDES, &f.get("kind")), "style": f.get("style").to_lowercase(), "width": f.num("width")?, "color": color,
+    });
+    run(s, "para.borders", &params)?;
+    match f.get("shade").as_str() {
+        "No change" => {}
+        "None" => {
+            run(s, "para.shading", &json!({"color": null}))?;
+        }
+        name => {
+            run(s, "para.shading", &json!({"color": value_of(&COLORS, name)}))?;
+        }
+    }
+    Ok(())
+}
+
+fn apply_table(s: &mut Session, f: &Form) -> Reply<()> {
+    let mut params = serde_json::Map::new();
+    if f.changed("align") {
+        params.insert("align".into(), json!(f.get("align").to_lowercase()));
+    }
+    if f.changed("valign") {
+        params.insert("valign".into(), json!(f.get("valign").to_lowercase()));
+    }
+    if f.changed("height") {
+        params.insert("rowHeight".into(), if f.get("height").is_empty() { Value::Null } else { json!(pt(f.num("height")?)) });
+    }
+    if f.changed("width") {
+        params.insert("columnWidth".into(), json!(pt(f.num("width")?)));
+    }
+    if f.changed("header") {
+        params.insert("headerRow".into(), json!(f.on("header")));
+    }
+    if f.changed("split") {
+        params.insert("allowBreak".into(), json!(f.on("split")));
+    }
+    if !params.is_empty() {
+        run(s, "table.properties", &Value::Object(params))?;
+    }
+    Ok(())
+}
+
+fn query(f: &Form) -> Reply<Value> {
+    // Spaces count here, so read the field as typed.
+    let raw = |id: &str| f.fields.iter().find(|x| x.id == id).map(|x| x.text.clone()).unwrap_or_default();
+    if raw("text").is_empty() {
+        return Err("Type the text to find".into());
+    }
+    Ok(json!({"text": raw("text"), "with": raw("with"), "matchCase": f.on("case"), "wholeWord": f.on("word")}))
+}
+
+fn find(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
+    if button == 2 {
+        return Ok(Next::Close);
+    }
+    let q = query(f)?;
+    let found = run(s, "edit.find", &q)?["count"].as_u64().unwrap_or(0);
+    if found == 0 {
+        return Err("The text was not found".into());
+    }
+    run(s, if button == 1 { "edit.findPrevious" } else { "edit.findNext" }, &q)?;
+    Ok(Next::Stay(format!("{found} found")))
+}
+
+fn replace(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
+    match button {
+        0 => find(s, f, 0),
+        1 => {
+            let v = run(s, "edit.replace", &query(f)?)?;
+            let (done, left) = (v["replaced"].as_u64().unwrap_or(0), v["remaining"].as_u64().unwrap_or(0));
+            if done == 0 && left == 0 {
+                return Err("The text was not found".into());
+            }
+            Ok(Next::Stay(format!("{done} replaced, {left} left")))
+        }
+        2 => {
+            let v = run(s, "edit.replaceAll", &query(f)?)?;
+            Ok(Next::Stay(format!("{} replaced", v["replaced"].as_u64().unwrap_or(0))))
+        }
+        _ => Ok(Next::Close),
+    }
+}
+
+fn tabs(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
+    match button {
+        0 => {
+            let stop = json!({"pos": pt(f.num("pos")?), "align": f.get("align").to_lowercase(), "leader": f.get("leader").to_lowercase()});
+            run(s, "para.tabs", &json!({"set": [stop]}))?;
+            Ok(Next::Stay(format!("Tab stop set at {} cm", f.get("pos"))))
+        }
+        1 => {
+            run(s, "para.tabs", &json!({"clearAll": true}))?;
+            Ok(Next::Stay("Tab stops cleared".into()))
+        }
+        _ => Ok(Next::Close),
+    }
+}
+
+fn bookmark(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
+    let name = f.get("name");
+    match button {
+        0 => run(s, "insert.bookmark", &json!({"name": name}))?,
+        1 => run(s, "edit.goto", &json!({"bookmark": name}))?,
+        2 => run(s, "insert.deleteBookmark", &json!({"name": name}))?,
+        _ => return Ok(Next::Close),
+    };
+    Ok(Next::Close)
+}
+
+fn respell(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
+    match button {
+        0 => run(s, "review.applySuggestion", &json!({"text": f.get("word")}))?,
+        1 => run(s, "review.ignoreAll", &json!({}))?,
+        2 => run(s, "review.addToDictionary", &json!({}))?,
+        _ => return Ok(Next::Close),
+    };
+    Ok(Next::Close)
+}
+
+/// Folders, then files with one of `types`, by name.
+fn listing(dir: &Path, types: &[&str]) -> std::io::Result<Vec<String>> {
+    let (mut folders, mut files) = (Vec::new(), Vec::new());
+    for entry in dir.read_dir()?.flatten().take(MAX_FILES * 8) {
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        if name.starts_with('.') {
+            continue;
+        }
+        if entry.path().is_dir() {
+            folders.push(name + "/");
+        } else if has_type(Path::new(&name), types) {
+            files.push(name);
+        }
+    }
+    for list in [&mut folders, &mut files] {
+        list.sort_unstable_by_key(|n| n.to_lowercase());
+        list.truncate(MAX_FILES);
+    }
+    let mut all = Vec::new();
+    if dir.parent().is_some() {
+        all.push("../".to_owned());
+    }
+    all.append(&mut folders);
+    all.append(&mut files);
+    Ok(all)
+}
+
+pub(super) fn has_type(path: &Path, types: &[&str]) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| types.iter().any(|t| t.eq_ignore_ascii_case(e)))
+}
+
+/// The file types a file dialog shows, first the one added to a bare name.
+fn types(name: &str) -> &'static [&'static str] {
+    match name {
+        "pdf" => &["pdf"],
+        "picture" => &PICTURES,
+        _ => &DOCUMENTS,
+    }
+}
+
+pub(super) fn files(name: &'static str, dir: &Path, suggested: &str) -> Form {
+    let (title, ok) = match name {
+        "open" => ("Open", "Open"),
+        "picture" => ("Insert Picture", "Insert"),
+        "insertFile" => ("Insert File", "Insert"),
+        "pdf" => ("Export PDF", "Save"),
+        _ => ("Save As", "Save"),
+    };
+    let (items, problem) = match listing(dir, types(name)) {
+        Ok(items) => (items, String::new()),
+        Err(e) => (vec!["../".to_owned()], e.to_string()),
+    };
+    let fields = vec![Field::note(dir.display().to_string()), Field::list("list", items, None, 10), Field::text("name", "File name", suggested)];
+    let mut form = Form::new(name, title, fields, &[ok, "Cancel"]);
+    form.message = problem;
+    form.focus_on(if ok == "Save" { "name" } else { "list" });
+    form
+}
+
+/// What the name in a file dialog means: a folder to enter or a file.
+pub(super) fn target(name: &str, typed: &str, dir: &Path) -> Reply<PathBuf> {
+    let typed = typed.trim();
+    if typed.is_empty() {
+        return Err("Choose a file or type a name".into());
+    }
+    let mut path = match (typed.strip_prefix("~/"), std::env::var_os("HOME")) {
+        (Some(rest), Some(home)) => PathBuf::from(home).join(rest),
+        _ => dir.join(typed),
+    };
+    if path.is_dir() {
+        return path.canonicalize().map_err(|e| e.to_string());
+    }
+    let saves = matches!(name, "saveAs" | "pdf");
+    if saves && !has_type(&path, types(name)) {
+        // `surat 1.2` keeps its dot and gains a type.
+        let mut full = path.into_os_string();
+        full.push(".");
+        full.push(types(name)[0]);
+        path = full.into();
+    }
+    if !saves && !path.is_file() {
+        return Err("There is no file with that name".into());
+    }
+    Ok(path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Next, Session, build, files, json, listing, submit, target};
+    use crate::desk::form::Form;
+
+    fn session(text: &str) -> Session {
+        let mut s = Session::new(wordcraft_doc::Document::new());
+        s.run("text.insert", &json!({"text": text})).unwrap();
+        s
+    }
+
+    fn set(f: &mut Form, id: &str, value: &str) {
+        f.field(id).unwrap().text = value.to_owned();
+    }
+
+    #[test]
+    fn every_dialog_opens_and_accepts_its_own_values() {
+        for name in [
+            "font",
+            "paragraph",
+            "pageSetup",
+            "zoom",
+            "table",
+            "borders",
+            "columns",
+            "style",
+            "pageNumbers",
+            "date",
+            "symbol",
+            "footnote",
+            "endnote",
+            "comment",
+            "link",
+            "properties",
+            "count",
+            "autocorrect",
+            "print",
+            "keys",
+            "about",
+        ] {
+            let mut s = session("Surat uji");
+            let form = build(&mut s, name).unwrap_or_else(|| panic!("no dialog {name}"));
+            submit(&mut s, &form, 0).unwrap_or_else(|e| panic!("{name}: {e}"));
+        }
+    }
+
+    #[test]
+    fn page_setup_changes_paper_and_margins_in_one_undo_step() {
+        let mut s = session("Surat");
+        let mut f = build(&mut s, "pageSetup").unwrap();
+        set(&mut f, "paper", "F4 (215 x 330 mm)");
+        set(&mut f, "left", "4");
+        let before = s.doc.last_section.clone();
+        assert_eq!(submit(&mut s, &f, 0), Ok(Next::Close));
+        assert!(s.doc.last_section.page_h > 930.0 && s.doc.last_section.margin_left > before.margin_left);
+        s.undo();
+        assert_eq!(s.doc.last_section, before);
+    }
+
+    #[test]
+    fn a_bad_number_changes_nothing() {
+        let mut s = session("Surat");
+        let mut f = build(&mut s, "paragraph").unwrap();
+        set(&mut f, "align", "Centered");
+        set(&mut f, "before", "banyak");
+        let before = s.doc.clone();
+        assert!(submit(&mut s, &f, 0).is_err());
+        assert!(s.doc.same_content(&before));
+    }
+
+    #[test]
+    fn file_names_gain_a_type_and_folders_open() {
+        let dir = std::env::temp_dir().join(format!("wc-desk-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("Surat")).unwrap();
+        std::fs::write(dir.join("b.docx"), "").unwrap();
+        std::fs::write(dir.join("a.bin"), "").unwrap();
+        assert_eq!(listing(&dir, &super::DOCUMENTS).unwrap(), ["../", "Surat/", "b.docx"]);
+        assert_eq!(target("saveAs", "nota 1.2", &dir), Ok(dir.join("nota 1.2.docx")));
+        assert_eq!(target("pdf", "nota", &dir), Ok(dir.join("nota.pdf")));
+        assert!(target("open", "Surat/", &dir).unwrap().ends_with("Surat"));
+        assert!(target("open", "tidak ada", &dir).is_err());
+        assert!(files("open", &dir, "").message.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}

@@ -9,6 +9,9 @@ description = "WordCraft engine: session, selection, undo, the command registry 
 workspace = true
 
 [features]
+default = ["language-packs"]
+# Downloadable proofing languages, with the font store and its TLS stack. WordCraft Lite leaves it out.
+language-packs = ["dep:craft-font-store", "dep:craft-font-catalog"]
 # Front-end producer tests need to simulate a globally exhausted IME revision allocator. It only
 # ever makes receipt classification fail closed. Never enable this for a production build; the
 # UI's dev-dependencies enable it for its tests.
@@ -45,8 +48,8 @@ js-sys = "0.3"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 getrandom = { workspace = true }
 # Language packs (CP4.3): downloaded, verified and unpacked by the suite's font store.
-craft-font-store = { workspace = true }
-craft-font-catalog = { workspace = true }
+craft-font-store = { workspace = true, optional = true }
+craft-font-catalog = { workspace = true, optional = true }
 # The local time zone's offset for Insert ▸ Date & Time and date fields (#1707); the web asks the browser's Date.
 chrono = { workspace = true, features = ["clock"] }
 

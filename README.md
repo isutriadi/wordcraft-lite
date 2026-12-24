@@ -52,7 +52,7 @@
 </p>
 
 > [!IMPORTANT]
-> **Repositori ini adalah WordCraft Lite**, turunan [WordCraft](https://github.com/storytold/wordcraft) untuk Raspberry Pi ARMv6 (Pi 1 dan Zero generasi pertama) dengan RAM sistem 256 MB. Editor klasiknya ada di [`apps/wordcraft-lite`](apps/wordcraft-lite) dan prarilisnya di [halaman Releases](https://github.com/isutriadi/wordcraft-lite/releases). Mulai dari [catatan porting](docs/PORTING-ARMv6.md), [panduan GUI](ports/armv6/GUI.md), [matriks Word 2002](docs/WORD-2002-CHECKLIST.md), [tinjauan 19 Desember 2026](docs/REVIEW-ARMv6-2026-12-19.md) dan [cara penerbitan](ports/armv6/RELEASE.md). Bagian di bawah ini menjelaskan aplikasi WordCraft lengkap dari proyek induk dan tidak berlaku untuk editor Lite. Dukungan pada Pi fisik dan target 256 MB belum terverifikasi.
+> **Repositori ini adalah WordCraft Lite**, turunan [WordCraft](https://github.com/storytold/wordcraft) untuk Raspberry Pi ARMv6 (Pi 1 dan Zero generasi pertama) dengan RAM sistem 256 MB. Editornya (mode halaman bergaya Office 98, mode ringan dan mode klasik) ada di [`apps/wordcraft-lite`](apps/wordcraft-lite) dan prarilisnya di [halaman Releases](https://github.com/isutriadi/wordcraft-lite/releases). Mulai dari [catatan porting](docs/PORTING-ARMv6.md), [panduan GUI](ports/armv6/GUI.md), [matriks Word 2002](docs/WORD-2002-CHECKLIST.md), [tinjauan 19 Desember 2026](docs/REVIEW-ARMv6-2026-12-19.md) dan [cara penerbitan](ports/armv6/RELEASE.md). Bagian di bawah ini menjelaskan aplikasi WordCraft lengkap dari proyek induk dan tidak berlaku untuk editor Lite. Dukungan pada Pi fisik dan target 256 MB belum terverifikasi.
 
 > [!NOTE]
 > **ArtCraft is a community of artists from all walks of life.** Painters, photographers,

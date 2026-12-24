@@ -1,12 +1,14 @@
 # WordCraft Lite dibandingkan dengan Word 2002 (Office XP)
 
+**Pembaruan v0.10.0.** Status di bawah menilai [mode halaman](../ports/armv6/GUI.md#mode-halaman-mulai-v0100), mode bawaan sejak v0.10.0. Mode draf X11 langsung (`--direct`) dan mode klasik (`--classic`) memiliki kemampuan yang lebih sedikit. "Ada" berarti perintahnya tersedia dan memakai mesin dokumen WordCraft, belum berarti sudah diuji di Pi fisik.
+
 **Pembaruan 24 Desember 2026.** Matriks ini tetap menjadi arsip pembanding. Fitur mode X11 langsung dipilih bertahap mengikuti [prioritas dan referensi antarmuka](PORTING-ARMv6.md) dengan [panduan perintah](../ports/armv6/GUI.md). Pada v0.9.0 mode ringan mendukung tebal dan garis bawah pada rentang teks, termasuk salin-tempel internal dan DOCX sederhana. Fitur pemformatan lain pada mode klasik tidak otomatis tersedia pada mode ringan.
 
 Penilaian awal 19 Desember 2026 • [Panduan GUI](../ports/armv6/GUI.md) • [Target Raspberry Pi](PORTING-ARMv6.md)
 
 Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan. Ruang lingkupnya editor Linux `apps/wordcraft-lite`. Fitur aplikasi WordCraft lengkap, CLI, Excel dan PowerPoint tidak masuk hitungan. [Katalog WordCraft utama](target-app-parity.md) membahas produk yang berbeda.
 
-**Kesimpulan untuk pekerjaan kantor.** Versi pengembangan setelah v0.2.0 mengedit gaya per pilihan dan perataan per paragraf serta mempertahankan format dasar DOCX sederhana. Jika struktur dokumen tak didukung, impor dapat beralih ke teks badan saja. Untuk surat berkop, tabel anggaran atau dokumen yang harus dicetak sama persis, simpan sumber asli dan gunakan editor yang mempertahankan tata letak.
+**Kesimpulan awal untuk mode klasik.** Versi pengembangan setelah v0.2.0 mengedit gaya per pilihan dan perataan per paragraf serta mempertahankan format dasar DOCX sederhana. Jika struktur dokumen tak didukung, impor dapat beralih ke teks badan saja. Untuk surat berkop, tabel anggaran atau dokumen yang harus dicetak sama persis, simpan sumber asli dan gunakan editor yang mempertahankan tata letak.
 
 ## Cara membaca
 
@@ -21,35 +23,35 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 
 | Menu | Kelompok | Ada | Terbatas | Belum | P1 |
 |---|---:|---:|---:|---:|---:|
-| File | 14 | 2 | 2 | 10 | 9 |
-| Edit | 9 | 6 | 1 | 2 | 7 |
-| View | 11 | 1 | 6 | 4 | 8 |
-| Insert | 12 | 0 | 1 | 11 | 5 |
-| Format | 13 | 3 | 2 | 8 | 8 |
-| Tools | 8 | 0 | 1 | 7 | 0 |
-| Table | 9 | 0 | 0 | 9 | 7 |
-| Window | 3 | 0 | 0 | 3 | 0 |
-| Help | 2 | 0 | 1 | 1 | 0 |
-| **Total** | 81 | 12 | 14 | 55 | 44 |
+| File | 14 | 10 | 2 | 2 | 9 |
+| Edit | 9 | 8 | 1 | 0 | 7 |
+| View | 11 | 8 | 1 | 2 | 8 |
+| Insert | 12 | 8 | 3 | 1 | 5 |
+| Format | 13 | 12 | 1 | 0 | 8 |
+| Tools | 8 | 2 | 2 | 4 | 0 |
+| Table | 9 | 6 | 2 | 1 | 7 |
+| Window | 3 | 1 | 0 | 2 | 0 |
+| Help | 2 | 1 | 1 | 0 | 0 |
+| **Total** | 81 | 56 | 13 | 12 | 44 |
 
 ## File
 
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
-| FILE-01 | Dokumen kosong | Ada | P1 | Ctrl+N setelah simpan menghasilkan draf kosong. Draf yang diubah dilindungi. |
+| FILE-01 | Dokumen kosong | Ada | P1 | Ctrl+N membuka dokumen kosong di samping dokumen lain. |
 | FILE-02 | Dokumen dari templat DOT | Belum | P3 | Buat surat dari templat tanpa menimpa templat. |
-| FILE-03 | Buka DOC 97–2002 | Belum | P2 | Buka surat biner DOC berisi tabel dan kop. |
-| FILE-04 | Buka teks biasa | Terbatas | P1 | Buka TXT UTF-8. Uji CRLF dan karakter beraksen. Pilihan encoding lain belum ada. |
-| FILE-05 | Buka RTF | Belum | P2 | Periksa gaya, tab dan paragraf dari berkas RTF. |
-| FILE-06 | Simpan ke berkas aktif | Belum | P1 | Uji penyimpanan atomik dan pemulihan jika ruang habis. Saat ini hanya salinan baru. |
-| FILE-07 | Simpan dengan nama lain | Ada | P1 | Ctrl+S membuka Save As. Pilih folder dan format TXT atau DOCX. Batal dengan Esc. Nama lama dilindungi. |
+| FILE-03 | Buka DOC 97–2002 | Ada | P2 | Dibaca dan disimpan oleh mesin WordCraft. Bandingkan surat biner DOC berisi tabel dan kop. |
+| FILE-04 | Buka teks biasa | Ada | P1 | TXT dibuka lewat dialog Open. Uji CRLF dan karakter beraksen. |
+| FILE-05 | Buka RTF | Ada | P2 | Dibaca dan disimpan oleh mesin WordCraft. Periksa gaya, tab dan paragraf. |
+| FILE-06 | Simpan ke berkas aktif | Ada | P1 | Ctrl+S menulis ke berkas aktif. Uji pemulihan jika ruang habis. |
+| FILE-07 | Simpan dengan nama lain | Ada | P1 | F12 membuka Save As. Nama tanpa jenis menjadi DOCX. Penimpaan selalu ditanyakan. |
 | FILE-08 | Daftar dokumen terakhir | Belum | P3 | Pilih berkas yang baru dibuka dan tangani berkas yang sudah dipindah. |
-| FILE-09 | Properti dokumen | Belum | P3 | Ubah judul dan subjek, lalu buka kembali. |
-| FILE-10 | Ukuran dan orientasi kertas | Belum | P1 | Uji A4 dan ukuran kustom F4 sesuai kertas lokal, tegak dan mendatar. |
-| FILE-11 | Margin cetak | Belum | P1 | Ubah keempat margin dan ukur hasil cetak. |
-| FILE-12 | Pratinjau cetak | Belum | P1 | Bandingkan jumlah halaman dan posisi akhir paragraf. |
-| FILE-13 | Cetak | Belum | P1 | Cetak halaman terpilih dan dua salinan melalui CUPS. |
-| FILE-14 | Keluar dengan perlindungan draf | Terbatas | P1 | Ubah teks kemudian tutup. Bisa membatalkan atau membuang. Simpan harus lewat editor. |
+| FILE-09 | Properti dokumen | Ada | P3 | File → Properties. Ubah judul dan subjek, lalu buka kembali. |
+| FILE-10 | Ukuran dan orientasi kertas | Ada | P1 | File → Page Setup: A4, F4 215 × 330 mm, Letter, Legal, A5 dan A3, tegak atau mendatar. |
+| FILE-11 | Margin cetak | Ada | P1 | File → Page Setup mengatur keempat margin dan gutter. Ukur hasil cetak. |
+| FILE-12 | Pratinjau cetak | Terbatas | P1 | Halaman di layar memakai tata letak yang sama dengan PDF. Belum ada tampilan beberapa halaman sekaligus. |
+| FILE-13 | Cetak | Terbatas | P1 | File → Print mengirim PDF ke lp. Memerlukan cups-client. Belum diuji dengan printer. |
+| FILE-14 | Keluar dengan perlindungan draf | Ada | P1 | Save, Don't Save atau Cancel untuk setiap dokumen yang berubah. |
 
 ## Edit
 
@@ -58,74 +60,74 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | EDIT-01 | Mengetik dan menghapus | Ada | P1 | Ketik, tekan Enter, hapus karakter dan gabungkan paragraf. |
 | EDIT-02 | Pilih sebagian teks | Ada | P1 | Seret tetikus dan uji Shift dengan tombol arah. |
 | EDIT-03 | Pilih semua | Ada | P1 | Pilih seluruh isi dengan Ctrl+A. |
-| EDIT-04 | Potong, salin dan tempel | Terbatas | P1 | Uji Ctrl+X, C dan V. Hanya teks, tanpa gambar atau gaya sumber. |
+| EDIT-04 | Potong, salin dan tempel | Ada | P1 | Format dan tabel ikut di dalam WordCraft. Teks polos dari dan ke aplikasi X11 lain. |
 | EDIT-05 | Urungkan dan ulangi | Ada | P1 | Uji Ctrl+Z dan Ctrl+Y pada teks dan format pilihan. Riwayat dibatasi sesuai ukuran draf. |
 | EDIT-06 | Cari | Ada | P1 | Ctrl+F, F3, kembali ke awal dan Match case. Frasa literal dalam satu baris. |
 | EDIT-07 | Ganti dan ganti semua | Ada | P1 | Ctrl+H, Alt+R atau Alt+A. Uji gaya campuran dan batalkan seluruh penggantian dengan Ctrl+Z. |
-| EDIT-08 | Lompat ke halaman | Belum | P2 | Masukkan nomor halaman dan pindahkan kursor. |
-| EDIT-09 | Tempel khusus | Belum | P3 | Pilih teks tanpa gaya dari beberapa format clipboard. |
+| EDIT-08 | Lompat ke halaman | Ada | P2 | F5 lalu nomor halaman. |
+| EDIT-09 | Tempel khusus | Terbatas | P3 | Ctrl+Shift+V menempel teks tanpa gaya. |
 
 ## View
 
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
 | VIEW-01 | Bilah menu klasik | Ada | P1 | Kesembilan menu dapat dibuka dan urutannya mengikuti acuan. |
-| VIEW-02 | Toolbar standar | Terbatas | P1 | Periksa ikon dokumen, clipboard dan undo. Cetak dan pemeriksa ejaan belum tersedia. |
-| VIEW-03 | Toolbar pemformatan | Terbatas | P1 | Periksa jenis huruf, ukuran, B/I/U dan perataan. Periksa perubahan pada rentang pilihan dan paragraf aktif. |
-| VIEW-04 | Penggaris horizontal | Terbatas | P1 | Sembunyikan dan tampilkan skala visual. Belum mengatur inden, tab atau ukuran cetak. |
+| VIEW-02 | Toolbar standar | Ada | P1 | Dua puluh ikon berisi berkas, cetak, ejaan, papan klip, urungkan, sisipan, cari dan zoom. |
+| VIEW-03 | Toolbar pemformatan | Ada | P1 | Gaya, huruf, ukuran, B/I/U, perataan, daftar, inden, sorotan dan warna. Tombol mengikuti posisi kursor. |
+| VIEW-04 | Penggaris horizontal | Ada | P1 | Skala sentimeter kertas. Seret penanda inden atau klik untuk memasang tab. |
 | VIEW-05 | Penggaris vertikal | Belum | P3 | Ubah margin atas menggunakan penanda. |
-| VIEW-06 | Tampilan penyuntingan biasa | Terbatas | P1 | Gulir satu area teks berkelanjutan. Belum ada pergantian mode tata letak. |
-| VIEW-07 | Tampilan cetak per halaman | Belum | P1 | Pastikan batas halaman, kop dan kaki halaman mengikuti hasil cetak. |
-| VIEW-08 | Perbesaran tampilan | Terbatas | P1 | Ubah 75–200%. Ukuran huruf dokumen tetap. Lebar lembar di layar belum diskalakan. |
-| VIEW-09 | Bilah status | Terbatas | P1 | Periksa status perubahan, kata dan karakter. Posisi baris, bagian dan halaman belum ada. |
+| VIEW-06 | Tampilan penyuntingan biasa | Ada | P1 | View → Draft dan View → Page Layout. |
+| VIEW-07 | Tampilan cetak per halaman | Ada | P1 | Halaman, kop, kaki, catatan kaki dan pemisah halaman tampil sesuai tata letak PDF. |
+| VIEW-08 | Perbesaran tampilan | Ada | P1 | 25–400%, Fit Page Width dan Ctrl+roda tetikus. |
+| VIEW-09 | Bilah status | Ada | P1 | Halaman, bagian, posisi, baris, kolom, TRK dan OVR. |
 | VIEW-10 | Panel tugas | Belum | P3 | Buka panel gaya dan tutup kembali tanpa mengubah isi. |
-| VIEW-11 | Peta dokumen dan kerangka | Belum | P2 | Jelajahi judul bertingkat dan pindah bagian. |
+| VIEW-11 | Peta dokumen dan kerangka | Terbatas | P2 | View → Outline. Belum ada peta dokumen. |
 
 ## Insert
 
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
-| INSERT-01 | Simbol | Terbatas | P2 | Sisipkan tanda derajat, butir atau garis panjang pada kursor. Belum ada katalog simbol. |
-| INSERT-02 | Pemisah halaman | Belum | P1 | Teks setelah pemisah mulai pada halaman berikutnya. |
-| INSERT-03 | Pemisah bagian | Belum | P1 | Ubah orientasi di bagian kedua saja. |
-| INSERT-04 | Nomor halaman | Belum | P1 | Mulai ulang nomor halaman sesudah sampul. |
-| INSERT-05 | Header dan footer | Belum | P1 | Uji kop surat, halaman pertama berbeda dan halaman berikutnya. |
-| INSERT-06 | Gambar dari berkas | Belum | P1 | Pasang logo, ubah ukuran dan periksa rasio setelah buka ulang. |
-| INSERT-07 | Kotak teks dan bentuk | Belum | P2 | Geser objek dan periksa pembungkusan teks. |
-| INSERT-08 | Tautan dan penanda | Belum | P2 | Ikuti tautan ke penanda di halaman lain. |
-| INSERT-09 | Tanggal, waktu dan field | Belum | P2 | Bandingkan tanggal tetap dan tanggal dinamis setelah buka ulang. |
-| INSERT-10 | Catatan kaki dan akhir | Belum | P2 | Tambah dua catatan dan periksa penomoran ulang. |
-| INSERT-11 | Daftar isi otomatis | Belum | P2 | Perbarui daftar setelah mengubah judul dan halaman. |
+| INSERT-01 | Simbol | Ada | P2 | Insert → Symbol berisi 60-an simbol. |
+| INSERT-02 | Pemisah halaman | Ada | P1 | Ctrl+Enter. |
+| INSERT-03 | Pemisah bagian | Ada | P1 | Insert → Section Break. Ubah orientasi di bagian kedua saja. |
+| INSERT-04 | Nomor halaman | Terbatas | P1 | Atas atau bawah, tiga perataan, dan Page X of Y. Belum ada pengaturan nomor awal. |
+| INSERT-05 | Header dan footer | Ada | P1 | Klik dua kali di atas atau di bawah badan halaman. Halaman pertama serta ganjil-genap berbeda di Page Setup. |
+| INSERT-06 | Gambar dari berkas | Terbatas | P1 | PNG, JPG, GIF, BMP dan SVG. Belum dapat diubah ukurannya dengan tetikus. |
+| INSERT-07 | Kotak teks dan bentuk | Terbatas | P2 | Kotak teks dapat disisipkan dan diisi. Belum dapat digeser. Bentuk hanya ditampilkan. |
+| INSERT-08 | Tautan dan penanda | Ada | P2 | Insert → Hyperlink dan Bookmark. |
+| INSERT-09 | Tanggal, waktu dan field | Ada | P2 | Insert → Date and Time, tetap atau diperbarui sendiri. |
+| INSERT-10 | Catatan kaki dan akhir | Ada | P2 | Insert → Footnote dan Endnote. |
+| INSERT-11 | Daftar isi otomatis | Ada | P2 | Insert → Table of Contents. F9 memperbarui. |
 | INSERT-12 | Keterangan dan rujukan silang | Belum | P2 | Sisipkan tabel baru dan perbarui rujukan. |
 
 ## Format
 
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
-| FORMAT-01 | Jenis dan ukuran huruf | Terbatas | P1 | Pilih keluarga DejaVu dan ukuran. Uji properti DOCX. Per seleksi dengan tiga keluarga font dan daftar ukuran terbatas. |
+| FORMAT-01 | Jenis dan ukuran huruf | Ada | P1 | Semua huruf yang terpasang. Times New Roman, Arial dan Courier New memakai pengganti berukuran sama. |
 | FORMAT-02 | Tebal, miring, garis bawah | Ada | P1 | Terapkan Ctrl+B, Ctrl+I dan Ctrl+U ke kata berbeda lalu buka kembali DOCX. |
-| FORMAT-03 | Warna teks dan sorotan | Belum | P2 | Warnai dua rentang berbeda dan buka kembali. |
-| FORMAT-04 | Superskrip dan subskrip | Belum | P2 | Simpan contoh pangkat serta rumus kimia sederhana. |
-| FORMAT-05 | Perataan paragraf | Terbatas | P1 | Kiri, tengah dan kanan per paragraf. Belum ada rata kiri-kanan. |
+| FORMAT-03 | Warna teks dan sorotan | Ada | P2 | 16 warna huruf dan 8 warna sorotan. |
+| FORMAT-04 | Superskrip dan subskrip | Ada | P2 | Format → Font. |
+| FORMAT-05 | Perataan paragraf | Ada | P1 | Kiri, tengah, kanan dan rata kiri-kanan. |
 | FORMAT-06 | Inden baris pertama dan gantung | Ada | P1 | Ctrl+Shift+P membuka Paragraph. Uji inden kiri, kanan, baris pertama dan gantung pada paragraf panjang serta setelah buka ulang DOCX. |
 | FORMAT-07 | Spasi baris dan paragraf | Ada | P1 | Spasi tunggal, 1,5 dan ganda serta Before dan After dalam poin. Uji Undo dan penyimpanan ulang DOCX. |
-| FORMAT-08 | Tab dan titik pemandu | Belum | P1 | Ratakan nominal di kanan dengan titik penghubung. |
-| FORMAT-09 | Daftar butir dan penomoran | Belum | P1 | Enter meneruskan nomor, Tab mengubah tingkat. Karakter butir manual tidak dihitung. |
-| FORMAT-10 | Gaya paragraf dan karakter | Belum | P1 | Ubah gaya judul dan perbarui semua judul terkait. |
-| FORMAT-11 | Kolom teks | Belum | P2 | Susun dua kolom pada satu bagian. |
-| FORMAT-12 | Garis tepi dan arsiran | Belum | P2 | Tambahkan batas bawah kop dan arsiran paragraf. |
-| FORMAT-13 | Salin format | Belum | P2 | Terapkan gaya sumber ke seleksi lain tanpa mengganti isinya. |
+| FORMAT-08 | Tab dan titik pemandu | Ada | P1 | Format → Tabs, termasuk titik pemandu dan tab desimal. |
+| FORMAT-09 | Daftar butir dan penomoran | Ada | P1 | Enter meneruskan nomor, Tab mengubah tingkat. |
+| FORMAT-10 | Gaya paragraf dan karakter | Terbatas | P1 | Gaya dapat diterapkan. Definisi gaya belum dapat diubah lewat dialog. |
+| FORMAT-11 | Kolom teks | Ada | P2 | Format → Columns dengan jarak dan garis pemisah. |
+| FORMAT-12 | Garis tepi dan arsiran | Ada | P2 | Format → Borders and Shading untuk paragraf. |
+| FORMAT-13 | Salin format | Ada | P2 | Ikon kuas atau Ctrl+Shift+C. |
 
 ## Tools
 
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
-| TOOLS-01 | Hitung kata | Terbatas | P2 | Hitung kata dengan pemisah spasi putih, karakter dan paragraf. Belum menghitung seleksi. |
-| TOOLS-02 | Pemeriksaan ejaan | Belum | P2 | Tandai kesalahan dan beri pilihan koreksi secara luring. |
-| TOOLS-03 | Koreksi otomatis | Belum | P2 | Ubah singkatan yang ditetapkan dan uji pembatalan. |
+| TOOLS-01 | Hitung kata | Ada | P2 | Tools → Word Count, termasuk seleksi. |
+| TOOLS-02 | Pemeriksaan ejaan | Terbatas | P2 | Kamus bahasa Inggris saja. Berjalan saat diminta, bukan sambil mengetik. |
+| TOOLS-03 | Koreksi otomatis | Ada | P2 | Tools → AutoCorrect. Daftar ejaan bahasa Inggris mati di luar lokal Inggris. |
 | TOOLS-04 | Surat massal | Belum | P2 | Gabungkan satu templat dengan tiga data penerima. |
 | TOOLS-05 | Amplop dan label | Belum | P3 | Periksa posisi alamat dan tata letak label. |
-| TOOLS-06 | Komentar dan pelacakan perubahan | Belum | P2 | Sisipkan komentar lalu terima atau tolak dua revisi. |
+| TOOLS-06 | Komentar dan pelacakan perubahan | Terbatas | P2 | Lacak, terima dan tolak perubahan. Komentar dapat dibuat, isinya belum dapat dibaca di jendela. |
 | TOOLS-07 | Bandingkan dokumen | Belum | P3 | Buka dua versi, periksa beda dan pertahankan sumber. |
 | TOOLS-08 | Makro | Belum | P3 | Evaluasi kebutuhan otomasi secara terpisah. Jangan mengeksekusi makro dari dokumen uji. |
 
@@ -133,21 +135,21 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
-| TABLE-01 | Buat tabel dengan sel | Belum | P1 | Buat kisi 3 × 4 dengan sel yang dapat diedit. Teks bertab di Lite bukan tabel. |
-| TABLE-02 | Tambah dan hapus baris atau kolom | Belum | P1 | Sisipkan baris di tengah tanpa menggeser isi antar kolom. |
-| TABLE-03 | Gabung dan pecah sel | Belum | P1 | Gabung judul dua kolom lalu pecah kembali. |
-| TABLE-04 | Lebar kolom dan tinggi baris | Belum | P1 | Atur ukuran manual lalu uji penyesuaian isi otomatis. |
-| TABLE-05 | Garis dan warna sel | Belum | P1 | Pertahankan garis luar dan arsiran judul. |
-| TABLE-06 | Kepala tabel berulang | Belum | P1 | Periksa kepala tabel pada halaman kedua dan ketiga. |
-| TABLE-07 | Baris lintas halaman | Belum | P1 | Bandingkan opsi izinkan dan larang baris terbelah. |
-| TABLE-08 | Urutkan dan hitung | Belum | P2 | Urutkan nominal lalu hitung total kolom. |
+| TABLE-01 | Buat tabel dengan sel | Ada | P1 | Table → Insert Table. Tab pindah sel. |
+| TABLE-02 | Tambah dan hapus baris atau kolom | Ada | P1 | Menu Table. |
+| TABLE-03 | Gabung dan pecah sel | Ada | P1 | Merge Cells dan Split Cells. |
+| TABLE-04 | Lebar kolom dan tinggi baris | Ada | P1 | Table Properties. Belum dapat diseret dengan tetikus. |
+| TABLE-05 | Garis dan warna sel | Terbatas | P1 | Lewat Borders and Shading pada sel yang dipilih. |
+| TABLE-06 | Kepala tabel berulang | Ada | P1 | Heading Row Repeats. |
+| TABLE-07 | Baris lintas halaman | Ada | P1 | Table Properties → Row may break. |
+| TABLE-08 | Urutkan dan hitung | Terbatas | P2 | Sort Ascending. Belum ada penjumlahan. |
 | TABLE-09 | Konversi teks dan tabel | Belum | P2 | Ubah teks bertab menjadi sel nyata lalu kembalikan ke teks. |
 
 ## Window
 
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
-| WINDOW-01 | Beberapa dokumen | Belum | P2 | Buka dua dokumen bersamaan dan pindah tanpa kehilangan posisi. |
+| WINDOW-01 | Beberapa dokumen | Ada | P2 | Menu Window berisi dokumen yang terbuka. |
 | WINDOW-02 | Jendela kedua untuk dokumen yang sama | Belum | P3 | Pastikan kedua tampilan mengikuti perubahan yang sama. |
 | WINDOW-03 | Bagi tampilan | Belum | P3 | Tampilkan awal dan akhir dokumen secara bersamaan. |
 
@@ -156,7 +158,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
 | HELP-01 | Bantuan penggunaan | Terbatas | P2 | Buka petunjuk singkat pintasan dan batas impor. Belum dapat mencari topik. |
-| HELP-02 | Informasi versi | Belum | P3 | Tampilkan versi dan arsitektur build tanpa akses jaringan. |
+| HELP-02 | Informasi versi | Ada | P3 | Help → About. |
 
 ## Acuan tampilan
 

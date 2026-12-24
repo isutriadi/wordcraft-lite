@@ -1,0 +1,1184 @@
+//! Page mode: the desktop editor's document engine under a classic menu and toolbar window.
+//!
+//! Everything is painted by the CPU into one window-sized canvas. A key repaints only the
+//! rectangles it changed, and nothing runs between events.
+mod canvas;
+mod chrome;
+mod dialogs;
+mod form;
+mod menu;
+mod page;
+mod xwin;
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use canvas::{Canvas, R};
+use chrome::{Face, Marker, Popup, Ruler, Status};
+use form::{Form, List, Reply};
+use page::View;
+use serde_json::{Value, json};
+use wordcraft_doc::props::LineSpacing;
+use wordcraft_doc::{Document, StoryRef};
+use wordcraft_engine::Session;
+use wordcraft_geom::Region;
+use x11rb::connection::Connection;
+use x11rb::protocol::Event;
+use x11rb::protocol::xproto::{ButtonPressEvent, KeyButMask, KeyPressEvent};
+use xwin::Window;
+
+use crate::{Result, TITLE};
+
+const DOUBLE_CLICK_MS: u32 = 450;
+/// Most events handled before the window is painted again.
+const BATCH: usize = 64;
+const SHIFT: u8 = 1;
+const CTRL: u8 = 2;
+const ALT: u8 = 4;
+
+/// Keys with a window action. The engine's own shortcuts cover the rest.
+const KEYS: [(&str, &str); 24] = [
+    ("Mod+N", "ui:new"),
+    ("Mod+O", "ui:open"),
+    ("Mod+S", "ui:save"),
+    ("Mod+Shift+S", "ui:saveAs"),
+    ("F12", "ui:saveAs"),
+    ("Mod+P", "ui:print"),
+    ("Mod+W", "ui:close"),
+    ("Mod+F4", "ui:close"),
+    ("Alt+F4", "ui:exit"),
+    ("Mod+F", "ui:find"),
+    ("Mod+H", "ui:replace"),
+    ("Mod+G", "ui:goto"),
+    ("F5", "ui:goto"),
+    ("Mod+K", "ui:link"),
+    ("Mod+D", "ui:font"),
+    ("Mod+V", "ui:paste"),
+    ("Shift+Insert", "ui:paste"),
+    ("Mod+Shift+V", "ui:pasteText"),
+    ("Insert", "text.overtype"),
+    ("F1", "ui:keys"),
+    ("F7", "ui:spelling"),
+    ("F6", "ui:tools"),
+    ("F10", "ui:menu"),
+    ("Shift+F10", "ui:context"),
+];
+
+/// What to do once a document is saved or its changes are given up.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Then {
+    #[default]
+    Stay,
+    Close,
+    Exit,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Drag {
+    Select,
+    /// Offset of the pointer inside the scroll thumb.
+    Down(i32),
+    Across(i32),
+    Indent(Marker, i32),
+}
+
+struct App {
+    s: Session,
+    win: Window,
+    c: Canvas,
+    view: View,
+    region: Region,
+    keys: HashMap<(u8, String), String>,
+    popup: Option<Popup>,
+    form: Option<Form>,
+    /// The file an overwrite question is about: its dialog and path.
+    target: Option<(&'static str, PathBuf)>,
+    then: Then,
+    dir: PathBuf,
+    fit: bool,
+    drag: Option<Drag>,
+    /// Time, place and count of the last click.
+    click: (u32, i32, i32, u8),
+    tool: Option<(usize, usize)>,
+    /// The toolbar has the keyboard.
+    on_bar: bool,
+    notice: String,
+    /// The session, view or window changed since the last sync.
+    touched: bool,
+    follow: bool,
+    faces: Vec<Vec<Face>>,
+    ruler: Ruler,
+    status: Status,
+    selected: Vec<R>,
+    caret: R,
+    damage: Vec<R>,
+    plain_paste: bool,
+    quit: bool,
+}
+
+/// The character a key types.
+fn printable(key: u32) -> Option<char> {
+    match key {
+        0x20..=0x7e | 0xa0..=0xff => char::from_u32(key),
+        0x0100_0100..=0x0110_ffff => char::from_u32(key & 0xff_ffff),
+        0x20ac => Some('€'),
+        0xffb0..=0xffb9 => char::from_u32(key - 0xffb0 + 48),
+        0xffaa..=0xffaf => char::from_u32(key - 0xff80),
+        _ => None,
+    }
+}
+
+/// A key's name in the engine's shortcut spelling.
+fn key_name(base: u32) -> Option<String> {
+    let name = match base {
+        form::BACKSPACE => "Backspace",
+        form::TAB | form::BACKTAB => "Tab",
+        form::ENTER | form::PAD_ENTER => "Enter",
+        form::ESCAPE => "Escape",
+        form::HOME | 0xff95 => "Home",
+        form::LEFT | 0xff96 => "Left",
+        form::UP | 0xff97 => "Up",
+        form::RIGHT | 0xff98 => "Right",
+        form::DOWN | 0xff99 => "Down",
+        form::PAGE_UP | 0xff9a => "PageUp",
+        form::PAGE_DOWN | 0xff9b => "PageDown",
+        form::END | 0xff9c => "End",
+        form::DELETE | 0xff9f => "Delete",
+        0xff63 | 0xff9e => "Insert",
+        0x20 => "Space",
+        0xffbe..=0xffc9 => return Some(format!("F{}", base - 0xffbd)),
+        _ => return printable(base).map(|c| c.to_uppercase().collect()),
+    };
+    Some(name.to_owned())
+}
+
+/// `Mod+Shift+K` as modifiers and a key.
+fn shortcut(text: &str) -> (u8, String) {
+    let mut mods = 0;
+    let mut rest = text;
+    while let Some((head, tail)) = rest.split_once('+').filter(|(h, t)| !h.is_empty() && !t.is_empty()) {
+        mods |= match head {
+            "Mod" | "Ctrl" => CTRL,
+            "Shift" => SHIFT,
+            "Alt" => ALT,
+            _ => break,
+        };
+        rest = tail;
+    }
+    (mods, rest.to_owned())
+}
+
+fn shortcuts(s: &Session) -> HashMap<(u8, String), String> {
+    let mut keys = HashMap::new();
+    for spec in s.registry.all() {
+        for key in spec.shortcut.split(" / ").filter(|k| !k.is_empty()) {
+            keys.entry(shortcut(key)).or_insert_with(|| spec.id.to_owned());
+        }
+    }
+    keys.extend(KEYS.iter().map(|(key, act)| (shortcut(key), (*act).to_owned())));
+    keys
+}
+
+/// A blank page in the locale's paper size, set in the classic default font.
+fn blank(region: &Region) -> Document {
+    let mut doc = Document::new();
+    let (_, w, h) = region.paper();
+    (doc.last_section.page_w, doc.last_section.page_h) = (w, h);
+    let styles = Arc::make_mut(&mut doc.styles);
+    styles.default_chr.font = Some("Times New Roman".into());
+    styles.default_chr.size = Some(12.0);
+    styles.default_para.space_after = Some(0.0);
+    styles.default_para.line_spacing = Some(LineSpacing::Multiple(1.0));
+    doc
+}
+
+pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
+    let win = Window::new(800, 560)?;
+    let var = |name: &str| std::env::var(name).ok();
+    let region = Region::from_locale_vars(var, || None);
+    // Without a locale, take the paper most of the world uses.
+    let region = if region == Region::default() { Region::from_tag("id-ID") } else { region };
+    let mut s = Session::new(blank(&region));
+    s.system_region = region.clone();
+    dialogs::proof(&mut s, false);
+    // The replacement list is English: it would turn the Indonesian word "teh" into "The".
+    s.prefs.autocorrect.replace_text = ["LC_ALL", "LC_CTYPE", "LANG"].into_iter().find_map(var).is_some_and(|l| l.starts_with("en"));
+    let keys = shortcuts(&s);
+    let dir = std::env::current_dir().ok().filter(|d| d.parent().is_some()).or_else(|| std::env::var_os("HOME").map(PathBuf::from));
+    let mut app = App {
+        s,
+        c: Canvas::new(1, 1),
+        view: View::new(),
+        win,
+        region,
+        keys,
+        popup: None,
+        form: None,
+        target: None,
+        then: Then::Stay,
+        dir: dir.unwrap_or_else(|| "/".into()),
+        fit: true,
+        drag: None,
+        click: (0, 0, 0, 0),
+        tool: None,
+        on_bar: false,
+        notice: String::new(),
+        touched: true,
+        follow: true,
+        faces: Vec::new(),
+        ruler: Ruler::default(),
+        status: Status::default(),
+        selected: Vec::new(),
+        caret: R::default(),
+        damage: Vec::new(),
+        plain_paste: false,
+        quit: false,
+    };
+    for file in files {
+        app.open(&std::path::absolute(&file).unwrap_or(file));
+    }
+    app.resize(800, 560);
+    app.win.show()?;
+    app.events()
+}
+
+impl App {
+    fn events(&mut self) -> Result<()> {
+        while !self.quit {
+            let mut batch = vec![self.win.conn.wait_for_event()?];
+            while batch.len() < BATCH
+                && let Some(event) = self.win.conn.poll_for_event()?
+            {
+                batch.push(event);
+            }
+            for i in 0..batch.len() {
+                // Only the newest of several pointer positions matters.
+                let stale = matches!((&batch[i], batch.get(i + 1)), (Event::MotionNotify(_), Some(Event::MotionNotify(_))));
+                if !stale && !self.event(&batch[i])? {
+                    return Ok(());
+                }
+            }
+            self.sync()?;
+            self.paint()?;
+        }
+        Ok(())
+    }
+
+    /// Handle one event. False once the window is gone.
+    fn event(&mut self, event: &Event) -> Result<bool> {
+        match event {
+            Event::KeyPress(k) => self.key(k)?,
+            Event::ButtonPress(b) => self.press(b)?,
+            Event::ButtonRelease(b) if b.detail == 1 => self.release(b.event_x.into(), b.event_y.into())?,
+            Event::MotionNotify(m) => self.motion(m.event_x.into(), m.event_y.into()),
+            Event::ConfigureNotify(e) => self.resize(e.width.into(), e.height.into()),
+            Event::Expose(e) => self.mark(R::new(e.x.into(), e.y.into(), e.width.into(), e.height.into())),
+            Event::MappingNotify(_) => self.win.remap()?,
+            Event::SelectionRequest(e) => self.win.answer(e)?,
+            Event::SelectionClear(_) => self.win.lost_clipboard(),
+            Event::SelectionNotify(e) => match self.win.pasted(e) {
+                Ok(Some(text)) => self.paste(&text),
+                Ok(None) => self.say("The clipboard has no text"),
+                Err(e) => self.say(&e.to_string()),
+            },
+            Event::ClientMessage(e) if self.win.closes(e) => self.act("ui:exit")?,
+            Event::DestroyNotify(_) => return Ok(false),
+            Event::Error(e) => return Err(format!("X11: {e:?}").into()),
+            _ => {}
+        }
+        Ok(true)
+    }
+
+    fn mark(&mut self, r: R) {
+        let r = r.cut(self.c.bounds());
+        if r.empty() {
+            return;
+        }
+        match self.damage.iter_mut().find(|d| !d.cut(r).empty()) {
+            Some(d) => *d = d.join(r),
+            None => self.damage.push(r),
+        }
+    }
+
+    fn say(&mut self, text: &str) {
+        if let Some(form) = &mut self.form {
+            text.clone_into(&mut form.message);
+            let r = form.r;
+            self.mark(r);
+        } else {
+            text.clone_into(&mut self.notice);
+            self.touched = true;
+        }
+    }
+
+    fn resize(&mut self, w: i32, h: i32) {
+        if (w, h) == (self.c.w, self.c.h) || w < 1 || h < 1 {
+            return;
+        }
+        self.c.resize(w, h);
+        if let Some(form) = &mut self.form {
+            form.place(R::new(0, 0, w, h));
+        }
+        self.popup = None;
+        self.arrange();
+    }
+
+    /// Fit the page area between the bars and draw everything again.
+    fn arrange(&mut self) {
+        let area = self.page_area();
+        if self.fit {
+            let page = self.s.layout().pages.first().map_or(612.0, |p| p.w);
+            let room = (area.w - 30) as f32 / (page * 96.0 / 72.0);
+            self.view.zoom = ((room * 100.0).floor() / 100.0).clamp(0.25, 1.0);
+        }
+        self.s.view.zoom = self.view.zoom;
+        self.view.resize(area);
+        self.view.raster(&self.s.doc, area);
+        self.touched = true;
+        self.mark(self.c.bounds());
+    }
+
+    fn zoom(&mut self, zoom: Option<f32>) {
+        self.fit = zoom.is_none();
+        let before = self.view.zoom;
+        self.view.zoom = zoom.unwrap_or(before).clamp(0.25, 4.0);
+        self.view.scroll.1 = (self.view.scroll.1 as f32 * self.view.zoom / before) as i32;
+        self.arrange();
+        self.follow = true;
+    }
+
+    fn scroll(&mut self, x: i32, y: i32) {
+        let before = self.view.scroll;
+        if self.view.scroll_to(x, y) {
+            let strip = self.view.shift(before);
+            self.view.raster(&self.s.doc, strip);
+            self.touched = true;
+            self.mark(self.view.area);
+        }
+    }
+
+    /// Bring the window's picture up to date with the session after a batch of events.
+    fn sync(&mut self) -> Result<()> {
+        if !std::mem::take(&mut self.touched) {
+            return Ok(());
+        }
+        let marks = self.s.view.marks;
+        let edge = self.s.in_header_footer();
+        let shown = &mut self.view.display;
+        let restyle = (shown.marks, shown.dim_body, shown.dim_header) != (marks, edge, !edge);
+        (shown.marks, shown.dim_body, shown.dim_header) = (marks, edge, !edge);
+        let next = self.s.layout();
+        if !Arc::ptr_eq(&next, &self.view.layout) || restyle {
+            let mut damage = self.view.replace(next);
+            if restyle {
+                damage = self.view.area;
+            }
+            self.view.raster(&self.s.doc, damage);
+            self.mark(damage);
+        }
+        if std::mem::take(&mut self.follow)
+            && let Some(c) = self.caret_rect()
+        {
+            self.reveal(c);
+        }
+        self.sync_selection();
+        self.sync_bars()
+    }
+
+    /// The caret in window pixels, even out of view or at the end of a selection.
+    fn caret_rect(&self) -> Option<R> {
+        let c = self.view.layout.caret_on(&self.s.sel_ends().focus, self.s.page_hint)?;
+        let r = self.view.place(c.page, wordcraft_geom::Rect::new(c.x, c.top, 0.0, c.height));
+        Some(R::new(r.x, r.y, 2, r.h))
+    }
+
+    /// Move a screenful up or down, keeping the caret at its height in the window.
+    fn page_step(&mut self, down: bool, extend: bool) {
+        let area = self.view.area;
+        let Some(caret) = self.caret_rect() else { return };
+        let step = (area.h - 40).max(20) * if down { 1 } else { -1 };
+        let before = self.view.scroll.1;
+        self.scroll(self.view.scroll.0, before + step);
+        let left = step - (self.view.scroll.1 - before);
+        self.point(caret.x, (caret.y + caret.h / 2 + left).clamp(area.y, area.bottom() - 1), extend);
+        self.follow = true;
+    }
+
+    /// Scroll until the caret shows.
+    fn reveal(&mut self, caret: R) {
+        let (area, (x, y)) = (self.view.area, self.view.scroll);
+        let step = |low: i32, high: i32, from: i32, to: i32, room: i32| {
+            if low < from {
+                low - from - room
+            } else if high > to {
+                high - to + room
+            } else {
+                0
+            }
+        };
+        let dy = step(caret.y, caret.bottom(), area.y + 4, area.bottom() - 4, 24);
+        let dx = step(caret.x, caret.right(), area.x + 4, area.right() - 4, 60);
+        if (dx, dy) != (0, 0) {
+            self.scroll(x + dx, y + dy);
+        }
+    }
+
+    fn sync_selection(&mut self) {
+        let layout = self.view.layout.clone();
+        let hint = self.s.page_hint;
+        let mut rects: Vec<R> = Vec::new();
+        let sel = &self.s.sel;
+        if !sel.is_collapsed() {
+            let whole = [sel.ordered()];
+            let parts = self.s.column_segments().unwrap_or(&whole);
+            for (page, r) in parts.iter().flat_map(|(a, b)| layout.selection_rects(&self.s.doc, a, b, hint)) {
+                let mut r = self.view.place(page, r).cut(self.view.area);
+                // Rounding makes neighbouring lines share a pixel row, which would invert twice.
+                for d in &rects {
+                    let both = r.cut(*d);
+                    if !both.empty() && r.y >= d.y && d.bottom() - r.y <= 2 {
+                        r = R::new(r.x, d.bottom(), r.w, r.bottom() - d.bottom());
+                    }
+                }
+                if !r.empty() {
+                    rects.push(r);
+                }
+            }
+        }
+        let old = std::mem::take(&mut self.selected);
+        for r in old.iter().filter(|r| !rects.contains(r)).chain(rects.iter().filter(|r| !old.contains(r))) {
+            self.mark(*r);
+        }
+        self.selected = rects;
+        let caret = self.caret_rect().filter(|_| self.selected.is_empty()).unwrap_or_default().cut(self.view.area);
+        if caret != self.caret {
+            self.mark(self.caret);
+            self.mark(caret);
+            self.caret = caret;
+        }
+    }
+
+    // ---- Commands ----
+
+    /// Run a menu, toolbar or key action.
+    fn act(&mut self, act: &str) -> Result<()> {
+        self.close_popup();
+        self.touched = true;
+        self.notice.clear();
+        if let Some(name) = act.strip_prefix("ui:") {
+            return self.window_action(name);
+        }
+        if act.is_empty() {
+            return Ok(());
+        }
+        let (id, params) = menu::parse(act);
+        self.command(id, &params)
+    }
+
+    fn command(&mut self, id: &str, params: &Value) -> Result<()> {
+        self.touched = true;
+        self.follow = id != "select.all";
+        let title = self.s.document_id();
+        if let Err(e) = self.s.run(id, params) {
+            self.say(&e.to_string());
+        } else if matches!(id, "edit.copy" | "edit.cut") {
+            self.win.offer(self.s.clipboard_text.clone())?;
+        }
+        if title != self.s.document_id() {
+            self.arrange();
+        }
+        // The engine asks for a dialog when a command needs more than it was given.
+        for request in std::mem::take(&mut self.s.ui_requests) {
+            let name = match request["open"].as_str() {
+                Some("openFile") => "open",
+                Some("insertPicture") => "picture",
+                Some("exportPdf") => "pdf",
+                Some(n @ ("font" | "goto" | "find" | "replace" | "link" | "print" | "saveAs" | "pageSetup" | "paragraph" | "zoom")) => n,
+                _ => {
+                    self.say("This version has no window for that command");
+                    continue;
+                }
+            };
+            self.window_action(name)?;
+        }
+        Ok(())
+    }
+
+    fn window_action(&mut self, name: &str) -> Result<()> {
+        match name {
+            "new" => {
+                let doc = blank(&self.region);
+                self.s.add_document(doc);
+                self.arrange();
+            }
+            "save" => self.save(),
+            "close" | "exit" => {
+                self.then = if name == "close" { Then::Close } else { Then::Exit };
+                self.leave();
+            }
+            "open" => self.file_dialog("open"),
+            "saveAs" => self.file_dialog("saveAs"),
+            "pdf" => self.file_dialog("pdf"),
+            "picture" => self.file_dialog("picture"),
+            "insertFile" => self.file_dialog("insertFile"),
+            "paste" | "pasteText" => {
+                self.plain_paste = name == "pasteText";
+                if self.win.owns_clipboard() {
+                    let params = if self.plain_paste { json!({"text": self.s.clipboard_text}) } else { json!({}) };
+                    self.command("edit.paste", &params)?;
+                } else {
+                    self.win.ask_clipboard()?;
+                }
+            }
+            "ruler" => {
+                self.s.view.ruler = !self.s.view.ruler;
+                self.arrange();
+            }
+            "fitWidth" => self.zoom(None),
+            "menu" => self.open_menu(0),
+            "context" => self.context(self.caret.x, self.caret.bottom()),
+            "tools" => {
+                self.on_bar = true;
+                self.point_at(Some((0, 0)));
+            }
+            "zoomList" | "styleList" | "fontList" | "sizeList" | "highlightList" | "colorList" => self.drop(name),
+            "spelling" => self.spelling(),
+            "tableProperties" if self.s.why_disabled("table.properties").is_some() => self.say("Put the cursor in a table first"),
+            _ => {
+                if let Some(form) = dialogs::build(&mut self.s, name) {
+                    self.show(form);
+                }
+                if name == "zoom"
+                    && let Some(f) = self.form.as_mut().and_then(|f| f.field("percent"))
+                {
+                    f.set(form::number(f64::from(self.view.zoom * 100.0)));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn drop(&mut self, name: &str) {
+        let Some((at, tool)) = self.find_tool(name) else { return };
+        let state = self.s.run("format.state", &json!({})).unwrap_or_default();
+        let text = |s: &str| s.to_owned();
+        let (act, items, now) = match name {
+            "zoomList" => {
+                ("zoom", ["200%", "150%", "125%", "100%", "75%", "50%", "Page Width"].map(text).to_vec(), format!("{:.0}%", self.view.zoom * 100.0))
+            }
+            "styleList" => ("style", dialogs::styles(&mut self.s), text(state["styleName"].as_str().unwrap_or_default())),
+            "fontList" => ("font", dialogs::fonts(), text(state["font"].as_str().unwrap_or_default())),
+            "sizeList" => ("size", dialogs::SIZES.map(text).to_vec(), state["size"].as_f64().map(form::number).unwrap_or_default()),
+            "highlightList" => ("highlight", dialogs::HIGHLIGHTS.map(|c| text(c.0)).to_vec(), String::new()),
+            _ => ("color", dialogs::COLORS.map(|c| text(c.0)).to_vec(), String::new()),
+        };
+        let sel = items.iter().position(|i| *i == now);
+        let below = R { w: tool.w.max(130), ..tool };
+        let below = R { x: below.x.min(self.c.w - below.w).max(0), ..below };
+        let list = List::drop(items, sel, below, self.c.bounds());
+        self.mark(list.r);
+        self.tool = Some(at);
+        self.popup = Some(Popup::List { act, list });
+    }
+
+    /// Apply the item chosen in a toolbar list.
+    fn choose(&mut self, act: &str, value: &str) -> Result<()> {
+        self.close_popup();
+        self.on_bar = false;
+        match act {
+            "zoom" => {
+                self.zoom(value.trim_end_matches('%').parse().ok().map(|v: f32| v / 100.0));
+                Ok(())
+            }
+            "style" => self.command("para.style", &json!({"style": value})),
+            "font" => self.command("format.font", &json!({"name": value})),
+            "size" => self.command("format.size", &json!({"size": value.parse::<f64>().unwrap_or(12.0)})),
+            "highlight" => self.command("format.highlight", &json!({"color": dialogs::value_of(&dialogs::HIGHLIGHTS, value)})),
+            _ => self.command("format.color", &json!({"color": dialogs::value_of(&dialogs::COLORS, value)})),
+        }
+    }
+
+    fn paste(&mut self, text: &str) {
+        if self.form.is_some() {
+            for c in text.lines().next().unwrap_or_default().chars().filter(|c| !c.is_control()) {
+                let window = self.c.bounds();
+                if let Some(form) = &mut self.form {
+                    form.key(0, Some(c), window);
+                }
+            }
+            let r = self.form.as_ref().map(Form::extent).unwrap_or_default();
+            self.mark(r);
+        } else if let Err(e) = self.s.run("edit.paste", &json!({"text": text})) {
+            self.say(&e.to_string());
+        }
+        self.touched = true;
+        self.follow = true;
+    }
+
+    // ---- Files ----
+
+    fn show(&mut self, mut form: Form) {
+        self.hide();
+        form.place(self.c.bounds());
+        self.mark(form.r);
+        self.form = Some(form);
+    }
+
+    fn hide(&mut self) {
+        if let Some(form) = self.form.take() {
+            self.mark(form.extent());
+        }
+    }
+
+    fn ask(&mut self, name: &'static str, title: &str, lines: &[String], buttons: &[&'static str]) {
+        let fields = lines.iter().map(form::Field::note).collect();
+        self.show(Form::new(name, title, fields, buttons));
+    }
+
+    fn file_dialog(&mut self, name: &'static str) {
+        let stem = self.s.path.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
+        let suggested = match name {
+            "saveAs" => self.s.path.as_deref().and_then(Path::file_name).map_or_else(|| "Document.docx".into(), |n| n.to_string_lossy().into_owned()),
+            "pdf" => stem.unwrap_or_else(|| "Document".into()) + ".pdf",
+            _ => String::new(),
+        };
+        let form = dialogs::files(name, &self.dir, &suggested);
+        self.show(form);
+    }
+
+    fn open(&mut self, path: &Path) {
+        let opened = path.to_str().ok_or("That file name is not valid text".to_owned());
+        match opened.and_then(|p| dialogs::run(&mut self.s, "file.open", &json!({"path": p}))) {
+            Ok(_) => {
+                self.hide();
+                self.follow = true;
+                self.arrange();
+            }
+            Err(e) => self.say(&e),
+        }
+    }
+
+    fn save(&mut self) {
+        match self.s.path.clone() {
+            Some(path) => self.write("saveAs", &path),
+            None => self.file_dialog("saveAs"),
+        }
+    }
+
+    /// Save, export or print to `path`, then go on closing if that is why it was saved.
+    fn write(&mut self, name: &str, path: &Path) {
+        let Some(text) = path.to_str() else { return self.say("That file name is not valid text") };
+        let id = if name == "pdf" { "file.exportPdf" } else { "file.saveAs" };
+        if let Err(e) = dialogs::run(&mut self.s, id, &json!({"path": text})) {
+            return self.say(&e);
+        }
+        self.hide();
+        let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let plain = dialogs::has_type(path, &["txt", "md"]);
+        self.say(&if plain { format!("{file} saved. This file type keeps the text, not the formatting.") } else { format!("{file} saved") });
+        if name != "pdf" {
+            self.finish();
+        }
+    }
+
+    /// Ask about unsaved changes, or close.
+    fn leave(&mut self) {
+        if self.then == Then::Exit
+            && !self.s.dirty
+            && let Some(d) = self.s.documents().into_iter().find(|d| d.dirty)
+            && self.s.switch_document(d.id).is_ok()
+        {
+            self.arrange();
+        }
+        if self.s.dirty {
+            let lines = [format!("Save the changes to {}?", self.name())];
+            self.ask("unsaved", TITLE, &lines, &["Save", "Don't Save", "Cancel"]);
+        } else {
+            self.finish();
+        }
+    }
+
+    /// The document is safe: do what was waiting for that.
+    fn finish(&mut self) {
+        match std::mem::take(&mut self.then) {
+            Then::Stay => {}
+            Then::Close => self.drop_document(),
+            Then::Exit if self.s.documents().iter().any(|d| d.dirty) => {
+                self.then = Then::Exit;
+                self.leave();
+            }
+            Then::Exit => self.quit = true,
+        }
+    }
+
+    fn drop_document(&mut self) {
+        let last = self.s.documents().len() == 1;
+        if let Err(e) = self.s.close_document(self.s.document_id()) {
+            self.say(&e.to_string());
+        }
+        if last {
+            let doc = blank(&self.region);
+            self.s.set_document(doc);
+        }
+        self.follow = true;
+        self.arrange();
+    }
+
+    fn name(&self) -> String {
+        self.s.documents().into_iter().find(|d| d.active).map_or_else(|| "Document".into(), |d| d.title)
+    }
+
+    fn print(&mut self, form: &Form) -> dialogs::Reply<()> {
+        let found = std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join("lp").is_file()));
+        if !found {
+            return Err("No lp program. Install cups-client, or use Export PDF".into());
+        }
+        let copies = form.num("copies")?;
+        if !(1.0..=99.0).contains(&copies) {
+            return Err("Copies: enter 1 to 99".into());
+        }
+        let range = match form.get("range").as_str() {
+            "Current page" => "current",
+            "Selection" => "selection",
+            _ => "all",
+        };
+        // A new private folder, so nobody can plant a link at the file's name.
+        let dir = std::env::temp_dir().join(format!("wordcraft-lite-{}-{}", std::process::id(), self.s.rev()));
+        std::fs::create_dir(&dir).map_err(|e| e.to_string())?;
+        let file = dir.join("print.pdf");
+        let mut params = json!({"path": file, "range": range});
+        if !form.get("pages").is_empty() {
+            params["range"] = json!("custom");
+            params["pages"] = json!(form.get("pages"));
+        }
+        let sent = dialogs::run(&mut self.s, "file.printPdf", &params).and_then(|_| {
+            let run = std::process::Command::new("lp").arg("-n").arg(form::number(copies.floor())).arg("--").arg(&file).output();
+            let out = run.map_err(|e| e.to_string())?;
+            let problem = String::from_utf8_lossy(&out.stderr).lines().next().unwrap_or("Printing failed").to_owned();
+            if out.status.success() { Ok(()) } else { Err(problem) }
+        });
+        let _ = std::fs::remove_dir_all(&dir);
+        sent
+    }
+
+    fn spelling(&mut self) {
+        match dialogs::spelling(&mut self.s) {
+            Some(form) => self.show(form),
+            None => {
+                self.hide();
+                dialogs::proof(&mut self.s, false);
+                self.say("Spelling check complete");
+            }
+        }
+        self.follow = true;
+        self.touched = true;
+    }
+
+    // ---- Dialogs ----
+
+    fn reply(&mut self, reply: Reply) -> Result<()> {
+        let Some(form) = self.form.take() else { return Ok(()) };
+        self.mark(form.extent());
+        let name = form.name;
+        let files = matches!(name, "open" | "saveAs" | "pdf" | "picture" | "insertFile");
+        let button = match reply {
+            Reply::Stay => None,
+            Reply::Press(b) => Some(b),
+            Reply::Cancel => {
+                self.then = Then::Stay;
+                if name == "spelling" {
+                    dialogs::proof(&mut self.s, false);
+                }
+                self.touched = true;
+                return Ok(());
+            }
+            Reply::Pick(id) => {
+                let mut form = form;
+                let picked = form.get(id);
+                let to = if files && !picked.ends_with('/') { "name" } else { "word" };
+                if id == "list"
+                    && let Some(f) = form.field(to)
+                {
+                    f.set(picked);
+                }
+                self.form = Some(form);
+                return Ok(());
+            }
+            Reply::Open(_) => Some(0),
+        };
+        let folder = files && matches!(reply, Reply::Open(_)) || files && form.get("name").is_empty() && button == Some(0);
+        let picked = form.get(if folder { "list" } else { "name" });
+        self.form = Some(form);
+        let Some(button) = button else { return Ok(()) };
+        self.touched = true;
+        match name {
+            _ if files && button == 0 => self.file(name, &picked),
+            _ if files => {
+                self.then = Then::Stay;
+                self.hide();
+            }
+            "message" => self.hide(),
+            "unsaved" => {
+                self.hide();
+                match button {
+                    0 => self.save(),
+                    1 => {
+                        self.s.dirty = false;
+                        // Give up this document, then look at the others.
+                        self.finish();
+                    }
+                    _ => self.then = Then::Stay,
+                }
+            }
+            "overwrite" => {
+                self.hide();
+                match (button, self.target.take()) {
+                    (0, Some((name, path))) => self.write(name, &path),
+                    (_, Some((name, _))) => self.file_dialog(name),
+                    _ => {}
+                }
+            }
+            "print" if button == 0 => {
+                let Some(form) = self.form.take() else { return Ok(()) };
+                let sent = self.print(&form);
+                self.form = Some(form);
+                match sent {
+                    Ok(()) => {
+                        self.hide();
+                        self.say("Sent to the printer");
+                    }
+                    Err(e) => self.say(&e),
+                }
+            }
+            "zoom" if button == 0 => match self.form.as_ref().map(|f| f.num("percent")) {
+                Some(Ok(v)) if (25.0..=400.0).contains(&v) => {
+                    self.hide();
+                    self.zoom(Some(v as f32 / 100.0));
+                }
+                _ => self.say("Enter 25 to 400"),
+            },
+            _ => self.submit(button),
+        }
+        Ok(())
+    }
+
+    fn submit(&mut self, button: usize) {
+        let Some(form) = self.form.take() else { return };
+        let done = dialogs::submit(&mut self.s, &form, button);
+        let (name, area) = (form.name, form.extent());
+        self.follow = true;
+        self.form = Some(form);
+        match done {
+            Ok(dialogs::Next::Close) if name == "spelling" && button < 3 => self.spelling(),
+            Ok(dialogs::Next::Close) => {
+                if name == "spelling" {
+                    dialogs::proof(&mut self.s, false);
+                }
+                self.hide();
+            }
+            Ok(dialogs::Next::Stay(text)) => {
+                self.say(&text);
+                self.mark(area);
+            }
+            Err(e) => self.say(&e),
+        }
+    }
+
+    /// A name was accepted in a file dialog.
+    fn file(&mut self, name: &'static str, typed: &str) {
+        let path = match dialogs::target(name, typed, &self.dir) {
+            Ok(path) => path,
+            Err(e) => return self.say(&e),
+        };
+        if path.is_dir() {
+            let kept = self.form.as_ref().map(|f| f.get("name")).filter(|n| n != typed).unwrap_or_default();
+            self.dir = path;
+            let mut form = dialogs::files(name, &self.dir, &kept);
+            form.focus_on("list");
+            return self.show(form);
+        }
+        if let Some(dir) = path.parent() {
+            self.dir = dir.to_path_buf();
+        }
+        match name {
+            "open" => self.open(&path),
+            "saveAs" | "pdf" if path.exists() && self.s.path.as_ref() != Some(&path) => {
+                let lines = [format!("{} already exists.", path.file_name().unwrap_or_default().to_string_lossy()), "Replace it?".into()];
+                self.target = Some((name, path));
+                self.ask("overwrite", TITLE, &lines, &["Replace", "Cancel"]);
+            }
+            "saveAs" | "pdf" => self.write(name, &path),
+            _ => {
+                let id = if name == "picture" { "insert.picture" } else { "insert.textFromFile" };
+                match dialogs::run(&mut self.s, id, &json!({"path": path})) {
+                    Ok(_) => self.hide(),
+                    Err(e) => self.say(&e),
+                }
+                self.follow = true;
+            }
+        }
+    }
+
+    // ---- Keyboard ----
+
+    fn key(&mut self, event: &KeyPressEvent) -> Result<()> {
+        let (sym, base) = self.win.keysym(event);
+        let held = |m: KeyButMask| event.state.contains(m);
+        let (ctrl, alt, shift) = (held(KeyButMask::CONTROL), held(KeyButMask::MOD1), held(KeyButMask::SHIFT));
+        let typed = printable(sym).filter(|_| !ctrl && !alt);
+        let mods = if shift { SHIFT } else { 0 } | if ctrl { CTRL } else { 0 } | if alt { ALT } else { 0 };
+        if self.popup.is_some() {
+            return self.popup_key(sym, typed.or_else(|| printable(base)));
+        }
+        if self.form.is_some() {
+            if ctrl && matches!(printable(base), Some('v')) {
+                return if self.win.owns_clipboard() {
+                    let text = self.s.clipboard_text.clone();
+                    self.paste(&text);
+                    Ok(())
+                } else {
+                    self.win.ask_clipboard()
+                };
+            }
+            if ctrl || alt {
+                return Ok(());
+            }
+            let key = if base == form::TAB && shift { form::BACKTAB } else { sym };
+            let window = self.c.bounds();
+            let before = self.form.as_ref().map(Form::extent).unwrap_or_default();
+            self.mark(before);
+            let reply = self.form.as_mut().map_or(Reply::Stay, |f| f.key(key, typed, window));
+            return self.reply(reply);
+        }
+        if self.on_bar && !ctrl && !alt {
+            return self.bar_key(base);
+        }
+        if alt
+            && !ctrl
+            && let Some(i) = printable(base).and_then(|c| menu::access(menu::MENUS.iter().map(|m| m.title), c))
+        {
+            self.open_menu(i);
+            return Ok(());
+        }
+        if let Some(c) = typed {
+            self.notice.clear();
+            return self.command("text.insert", &json!({"text": c.to_string()}));
+        }
+        let Some(name) = key_name(base) else { return Ok(()) };
+        self.notice.clear();
+        if matches!(name.as_str(), "PageUp" | "PageDown") && !ctrl && !alt {
+            self.page_step(name == "PageDown", shift);
+            return Ok(());
+        }
+        if let Some(act) = self.keys.get(&(mods, name.clone())).cloned() {
+            return self.act(&act);
+        }
+        // Shift with a caret key extends the selection.
+        if let Some(act) = self.keys.get(&(mods & !SHIFT, name)).filter(|a| shift && a.starts_with("caret.")).cloned() {
+            return self.command(&act, &json!({"extend": true}));
+        }
+        Ok(())
+    }
+
+    // ---- Pointer ----
+
+    fn press(&mut self, b: &ButtonPressEvent) -> Result<()> {
+        let (x, y) = (i32::from(b.event_x), i32::from(b.event_y));
+        let ctrl = b.state.contains(KeyButMask::CONTROL);
+        if matches!(b.detail, 4 | 5) {
+            self.wheel(x, y, if b.detail == 4 { -1 } else { 1 }, ctrl);
+            return Ok(());
+        }
+        if !matches!(b.detail, 1 | 3) {
+            return Ok(());
+        }
+        let (time, px, py, n) = self.click;
+        let again = b.detail == 1 && b.time.wrapping_sub(time) < DOUBLE_CLICK_MS && (x - px).abs() < 4 && (y - py).abs() < 4;
+        let count = if again { n % 3 + 1 } else { 1 };
+        self.click = (b.time, x, y, count);
+        if self.popup.is_some() {
+            return self.popup_press(x, y);
+        }
+        if self.form.is_some() {
+            let window = self.c.bounds();
+            let before = self.form.as_ref().map(Form::extent).unwrap_or_default();
+            self.mark(before);
+            let reply = self.form.as_mut().map_or(Reply::Stay, |f| f.press(x, y, count == 2, window));
+            return self.reply(reply);
+        }
+        self.on_bar = false;
+        self.notice.clear();
+        self.touched = true;
+        if b.detail == 3 {
+            if self.view.area.has(x, y) {
+                if self.s.sel.is_collapsed() {
+                    self.point(x, y, false);
+                }
+                self.context(x, y);
+            }
+            return Ok(());
+        }
+        if self.view.area.has(x, y) { self.click_page(x, y, count, b.state.contains(KeyButMask::SHIFT)) } else { self.click_chrome(x, y) }
+    }
+
+    fn wheel(&mut self, x: i32, y: i32, by: i32, ctrl: bool) {
+        match (&mut self.popup, &mut self.form) {
+            (Some(Popup::List { list, .. }), _) => {
+                list.scroll(by as isize * 3);
+                let r = list.r;
+                self.mark(r);
+            }
+            (Some(_), _) => {}
+            (None, Some(form)) => {
+                form.wheel(x, y, by as isize * 3);
+                let r = form.extent();
+                self.mark(r);
+            }
+            _ if ctrl => self.zoom(Some(((self.view.zoom * 10.0).round() - by as f32) / 10.0)),
+            _ => self.scroll(self.view.scroll.0, self.view.scroll.1 + by * 60),
+        }
+    }
+
+    /// Put the caret under the pointer.
+    fn point(&mut self, x: i32, y: i32, extend: bool) {
+        let (page, px, py) = self.view.locate(x, y);
+        // A press moves between the text, notes and text boxes. A drag, or a header or footer
+        // being edited, stays where it is.
+        let stay = extend || self.s.in_header_footer();
+        let under = if stay { None } else { Some(self.view.layout.story_at(page, px, py).unwrap_or(StoryRef::Body)) };
+        let story = under.unwrap_or(self.s.sel.focus.story);
+        if let Err(e) = self.s.run("caret.set", &json!({"page": page, "x": px, "y": py, "extend": extend, "story": story})) {
+            self.say(&e.to_string());
+        }
+        self.touched = true;
+    }
+
+    fn click_page(&mut self, x: i32, y: i32, count: u8, extend: bool) -> Result<()> {
+        let (page, _, py) = self.view.locate(x, y);
+        if count == 2 {
+            let zone = self.view.layout.header_footer_zone(page, py);
+            let inside = self.s.in_header_footer();
+            match zone {
+                Some((_, header)) if !inside => {
+                    let id = if header { "insert.editHeader" } else { "insert.editFooter" };
+                    return self.command(id, &json!({"page": page}));
+                }
+                None if inside => {
+                    self.command("insert.closeHeader", &json!({}))?;
+                    self.point(x, y, false);
+                    return Ok(());
+                }
+                _ => {}
+            }
+        }
+        match count {
+            1 => {
+                self.point(x, y, extend);
+                self.drag = Some(Drag::Select);
+                Ok(())
+            }
+            2 => self.command("select.word", &json!({})),
+            _ => self.command("select.paragraph", &json!({})),
+        }
+    }
+
+    fn motion(&mut self, x: i32, y: i32) {
+        match self.drag {
+            Some(Drag::Select) => {
+                // Past an edge, the page scrolls along with the pointer.
+                let area = self.view.area;
+                let over = (y - area.bottom()).max(0) + (y - area.y).min(0);
+                if over != 0 {
+                    self.scroll(self.view.scroll.0, self.view.scroll.1 + over.clamp(-60, 60));
+                }
+                self.point(x, y.clamp(area.y, area.bottom() - 1), true);
+            }
+            Some(Drag::Down(grab)) => {
+                let (track, thumb) = self.thumb(true);
+                let room = (track.h - thumb.h).max(1);
+                let to = i64::from(y - grab - track.y) * i64::from(self.view.content().1 - self.view.area.h) / i64::from(room);
+                self.scroll(self.view.scroll.0, to as i32);
+            }
+            Some(Drag::Across(grab)) => {
+                let (track, thumb) = self.thumb(false);
+                let room = (track.w - thumb.w).max(1);
+                self.scroll((x - grab - track.x) * (self.view.content().0 - self.view.area.w) / room, self.view.scroll.1);
+            }
+            Some(Drag::Indent(marker, _)) => {
+                self.drag = Some(Drag::Indent(marker, x));
+                self.touched = true;
+            }
+            None if self.popup.is_some() => self.popup_motion(x, y),
+            None if self.form.is_none() && !self.on_bar => {
+                let over = self.tool_at(x, y);
+                self.point_at(over);
+            }
+            None => {}
+        }
+    }
+
+    fn release(&mut self, x: i32, y: i32) -> Result<()> {
+        match self.drag.take() {
+            Some(Drag::Indent(marker, at)) => self.set_indent(marker, at)?,
+            Some(Drag::Select) if self.s.painter.is_some() => {
+                self.command("edit.pasteFormat", &json!({}))?;
+                self.s.painter = None;
+            }
+            _ => {}
+        }
+        if self.form.is_some() {
+            let reply = self.form.as_mut().map_or(Reply::Stay, |f| f.release(x, y));
+            return self.reply(reply);
+        }
+        Ok(())
+    }
+
+    /// Story line and column of the caret, from 1.
+    fn line_and_column(&self) -> (usize, usize) {
+        let pos = &self.s.sel_ends().focus;
+        let layout = &self.view.layout;
+        let Some(caret) = layout.caret_on(pos, self.s.page_hint) else { return (1, 1) };
+        let Some(page) = layout.pages.get(caret.page) else { return (1, 1) };
+        let lines = wordcraft_layout::hit::page_lines(page, pos.story);
+        // Cells side by side share a line.
+        let mut tops: Vec<i32> = lines.iter().map(|l| l.top as i32).collect();
+        tops.sort_unstable();
+        tops.dedup();
+        let own = lines.iter().find(|l| *l.path == pos.path && l.li == l.para.line_of(pos.off));
+        let line = own.map_or(1, |l| tops.partition_point(|t| *t <= l.top as i32));
+        let start = layout.line_span(pos, self.s.page_hint).map_or(0, |(a, _, _)| a.off);
+        let text = self.s.doc.para_at(pos).and_then(|p| p.text.get(start..pos.off)).unwrap_or_default();
+        (line, text.chars().count() + 1)
+    }
+
+    fn in_table(&self) -> bool {
+        self.s.sel.focus.story == StoryRef::Body && self.s.sel.focus.path.0.len() > 1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ALT, CTRL, Session, blank, shortcut, shortcuts};
+    use wordcraft_geom::Region;
+
+    #[test]
+    fn shortcuts_split_around_the_plus_key() {
+        assert_eq!(shortcut("Mod+Alt+="), (CTRL | ALT, "=".into()));
+        assert_eq!(shortcut("Mod++"), (CTRL, "+".into()));
+    }
+
+    #[test]
+    fn every_key_leads_to_something_that_exists() {
+        let s = Session::new(blank(&Region::from_tag("id-ID")));
+        for act in shortcuts(&s).values().filter(|a| !a.starts_with("ui:")) {
+            assert!(s.registry.get(act).is_some(), "{act}");
+        }
+    }
+
+    #[test]
+    fn a_new_page_uses_the_local_paper() {
+        let (id, us) = (blank(&Region::from_tag("id-ID")), blank(&Region::from_tag("en-US")));
+        assert!(id.last_section.page_h > us.last_section.page_h);
+    }
+}
