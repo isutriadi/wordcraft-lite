@@ -1,0 +1,407 @@
+# Bahasa Indonesia untuk mode halaman. Format: teks Inggris di kode = terjemahan
+# "@kunci" mengambil istilah dari daftar bersama Ruztpi (ruztpi-text). Huruf sesudahnya menjadi
+# huruf pintas, dan "..." ditambahkan bila teks Inggrisnya memakainya.
+
+# Judul menu
+&File = @menu.file
+&Edit = @menu.edit
+&View = @menu.view
+&Insert = S&isipkan
+F&ormat = &Format
+&Tools = @menu.tools
+T&able = Tab&el
+&Window = &Jendela
+&Help = @menu.help
+
+# Berkas
+&New = @file.new B
+&Open... = @file.open U
+&Close = @file.close T
+&Save = @file.save S
+Save &As... = @file.save_as A
+&Export PDF... = &Ekspor PDF...
+Page Set&up... = Pengaturan &halaman...
+&Print... = @file.print C
+Propert&ies... = @file.properties P
+E&xit = @file.quit K
+
+# Sunting
+&Undo = @edit.undo U
+&Redo = @edit.redo L
+Cu&t = @edit.cut P
+&Copy = @edit.copy S
+&Paste = @edit.paste T
+Paste as Te&xt = Tempel sebagai te&ks
+Cle&ar = @edit.delete H
+Select A&ll = @edit.select_all I
+&Find... = @edit.find C
+R&eplace... = @edit.replace G
+&Go To... = @go.to R
+
+# Tampilan
+&Draft = &Draf
+&Page Layout = &Tata letak halaman
+&Outline = &Kerangka
+&Ruler = &Penggaris
+&Header = &Header
+&Footer = &Footer
+&Close Header and Footer = T&utup header dan footer
+Formatting &Marks = Tanda for&mat
+Fi&eld Codes = Kode &bidang
+Fit Page &Width = Pas &lebar halaman
+&Zoom... = &Zoom...
+
+# Sisipkan
+Page &Break = Pemisah &halaman
+&Section Break = Pemisah &bagian
+&Column Break = Pemisah &kolom
+Page N&umbers... = &Nomor halaman...
+Date and &Time... = &Tanggal dan waktu...
+S&ymbol... = &Simbol...
+Foot&note... = &Catatan kaki...
+&Endnote... = Catatan &akhir...
+Co&mment... = K&omentar...
+Table &of Contents = &Daftar isi
+&Picture... = &Gambar...
+Te&xt Box = Kotak t&eks
+Fi&le... = Be&rkas...
+Boo&kmark... = &Penanda...
+Hyperl&ink... = Ta&utan...
+
+# Format
+&Font... = &Font...
+&Paragraph... = &Paragraf...
+Pa&ragraph... = Pa&ragraf...
+&Bullets = &Butir
+&Numbering = Pe&nomoran
+Borders and S&hading... = Bingkai dan &arsiran...
+&Columns... = &Kolom...
+&Tabs... = &Tabulasi...
+&Drop Cap = &Huruf awal besar
+Change Cas&e = &Ubah besar kecil huruf
+&Style... = &Gaya...
+C&opy Formatting = &Salin format
+Paste Fo&rmatting = Tempe&l format
+Cle&ar Formatting = Hapus f&ormat
+
+# Alat
+&Word Count... = &Hitung kata...
+Check &Spelling = Periksa &ejaan
+&AutoCorrect... = &Koreksi otomatis...
+&Track Changes = &Lacak perubahan
+&Next Change = Perubahan &berikutnya
+A&ccept Change = &Terima perubahan
+&Reject Change = T&olak perubahan
+&Update Fields = &Perbarui bidang
+
+# Tabel
+&Insert Table... = &Sisipkan tabel...
+Insert Row &Above = Sisipkan baris di &atas
+Insert Row &Below = Sisipkan baris di ba&wah
+Insert Column &Left = Sisipkan kolom di k&iri
+Insert Column Ri&ght = Sisipkan kolom di ka&nan
+&Delete Row = Hapus &baris
+Delete &Column = Hapus &kolom
+Delete Tabl&e = &Hapus tabel
+Select Ro&w = &Pilih baris
+Select Col&umn = Pi&lih kolom
+Selec&t Table = Pilih &tabel
+&Merge Cells = &Gabungkan sel
+S&plit Cells... = Pisahkan s&el...
+&Sort Ascending = &Urutkan naik
+&Heading Row Repeats = Ulangi baris &judul
+Table P&roperties... = P&roperti tabel...
+
+# Bantuan
+&Keyboard Shortcuts... = @help.shortcuts P
+&About Ruztpi WordCraft... = &Tentang Ruztpi WordCraft...
+
+# Keterangan tombol bilah alat
+New (Ctrl+N) = Baru (Ctrl+N)
+Open (Ctrl+O) = Buka (Ctrl+O)
+Save (Ctrl+S) = Simpan (Ctrl+S)
+Print (Ctrl+P) = Cetak (Ctrl+P)
+Check spelling = Periksa ejaan
+Cut (Ctrl+X) = Potong (Ctrl+X)
+Copy (Ctrl+C) = Salin (Ctrl+C)
+Paste (Ctrl+V) = Tempel (Ctrl+V)
+Copy formatting, then paste it (Ctrl+Shift+C) = Salin format, lalu tempelkan (Ctrl+Shift+C)
+Undo (Ctrl+Z) = Urungkan (Ctrl+Z)
+Redo (Ctrl+Y) = Ulangi (Ctrl+Y)
+Hyperlink (Ctrl+K) = Tautan (Ctrl+K)
+Insert table = Sisipkan tabel
+Columns = Kolom
+Insert picture = Sisipkan gambar
+Find (Ctrl+F) = Cari (Ctrl+F)
+Show or hide formatting marks (Ctrl+Shift+8) = Tampilkan atau sembunyikan tanda format (Ctrl+Shift+8)
+Zoom = Zoom
+Style = Gaya
+Font = Font
+Font size = Ukuran font
+Bold (Ctrl+B) = Tebal (Ctrl+B)
+Italic (Ctrl+I) = Miring (Ctrl+I)
+Underline (Ctrl+U) = Garis bawah (Ctrl+U)
+Align left (Ctrl+L) = Rata kiri (Ctrl+L)
+Center (Ctrl+E) = Rata tengah (Ctrl+E)
+Align right (Ctrl+R) = Rata kanan (Ctrl+R)
+Justify (Ctrl+J) = Rata kiri-kanan (Ctrl+J)
+Numbering = Penomoran
+Bullets = Butir
+Decrease indent = Kurangi inden
+Increase indent (Ctrl+M) = Tambah inden (Ctrl+M)
+Highlight = Sorotan
+Font color = Warna font
+
+# Tombol
+OK = @button.ok
+Cancel = @button.cancel
+Close = @button.close
+Save = @button.save
+Don't Save = Jangan simpan
+Replace = @button.replace
+Replace All = Ganti semua
+Find Next = Berikutnya
+Previous = Sebelumnya
+Set = Pasang
+Clear All = Hapus semua
+Apply = Terapkan
+Insert = Sisipkan
+Add = Tambah
+Go To = @go.to
+Delete = @edit.delete
+Print = @file.print
+Change = Ubah
+Ignore All = Abaikan
+
+# Cari, ganti, pergi ke, zoom
+Find = @edit.find
+Find what = Cari teks
+Replace with = Ganti dengan
+Match case = Cocokkan huruf besar
+Whole words = Kata utuh saja
+Page number = Nomor halaman
+Percent = Persen
+
+# Tabel, kolom, tabulasi
+Insert Table = Sisipkan tabel
+Split Cells = Pisahkan sel
+Rows = Baris
+Table Properties = Properti tabel
+Table position = Posisi tabel
+Row height (cm) = Tinggi baris (cm)
+Column width (cm) = Lebar kolom (cm)
+Text in cells = Teks dalam sel
+Heading row = Baris judul
+Row may break = Baris boleh terpisah
+Spacing (cm) = Jarak (cm)
+Line between = Garis pemisah
+Tabs = Tabulasi
+Position (cm) = Posisi (cm)
+Alignment = Perataan
+Leader = Garis pengisi
+Left = Kiri
+Center = Tengah
+Centered = Tengah
+Right = Kanan
+Justified = Kiri-kanan
+Decimal = Desimal
+Dot = Titik
+Hyphen = Tanda hubung
+Underscore = Garis bawah
+None = Tidak ada
+Top = Atas
+Bottom = Bawah
+
+# Nomor halaman, tanggal, simbol, catatan, tautan
+Page Numbers = Nomor halaman
+Position = Posisi
+Bottom of page = Bawah halaman
+Top of page = Atas halaman
+Page X of Y = Halaman X dari Y
+Date and Time = Tanggal dan waktu
+Format = Format
+Update itself = Perbarui sendiri
+Symbol = Simbol
+Footnote = Catatan kaki
+Endnote = Catatan akhir
+Note text = Isi catatan
+Comment = Komentar
+Bookmark = Penanda
+Name = @label.name
+Hyperlink = Tautan
+Address = @label.address
+Text = Teks
+
+# Properti dan hitung kata
+Properties = @file.properties
+Title = Judul
+Subject = Subjek
+Author = Penulis
+Keywords = Kata kunci
+Comments = Komentar
+Word Count = Hitung kata
+Pages = Halaman
+Words = Kata
+Characters (no spaces) = Karakter (tanpa spasi)
+Characters (with spaces) = Karakter (dengan spasi)
+Paragraphs = Paragraf
+Lines = Baris
+Words in selection = Kata dalam seleksi
+
+# Koreksi otomatis
+AutoCorrect = Koreksi otomatis
+Replace as you type = Ganti saat mengetik
+Capital after a period = Kapital setelah titik
+Fix TWo capitals = Betulkan DUa kapital
+Curly quotes = Tanda kutip lengkung
+Dashes = Tanda pisah
+Bulleted lists = Daftar butir
+Numbered lists = Daftar bernomor
+Web links = Tautan web
+
+# Cetak
+All = Semua
+Current page = Halaman ini
+Selection = Seleksi
+Or page numbers = Atau nomor
+Copies = Salinan
+
+# Pintasan keyboard
+Keyboard Shortcuts = @help.shortcuts
+F10 or Alt+letter: menus.  F6: toolbars.  Tab: next field in a dialog. = F10 atau Alt+huruf: menu.  F6: bilah alat.  Tab: isian berikutnya.
+Ctrl+B, I, U: bold, italic, underline.  Ctrl+D: font. = Ctrl+B, I, U: tebal, miring, garis bawah.  Ctrl+D: font.
+Ctrl+L, E, R, J: align left, center, right, justify. = Ctrl+L, E, R, J: rata kiri, tengah, kanan, kiri-kanan.
+Ctrl+Alt+1, 2, 3: heading styles.  Ctrl+Shift+N: normal style. = Ctrl+Alt+1, 2, 3: gaya judul.  Ctrl+Shift+N: gaya normal.
+Ctrl+] and Ctrl+[: larger and smaller text.  Ctrl+1, 2, 5: line spacing. = Ctrl+] dan Ctrl+[: besarkan, kecilkan teks.  Ctrl+1, 2, 5: spasi baris.
+Ctrl+F: find.  Ctrl+H: replace.  F5: go to page. = Ctrl+F: cari.  Ctrl+H: ganti.  F5: pergi ke halaman.
+Ctrl+Enter: new page.  Shift+Enter: new line.  Alt+F9: field codes. = Ctrl+Enter: halaman baru.  Shift+Enter: baris baru.  Alt+F9: kode bidang.
+Ctrl+wheel: zoom.  Double-click the page edge: header or footer. = Ctrl+roda: zoom.  Klik ganda tepi halaman: header atau footer.
+
+# Tentang
+About Ruztpi WordCraft = Tentang Ruztpi WordCraft
+Version {0} for Raspberry Pi 1 and Zero = Versi {0} untuk Raspberry Pi 1 dan Zero
+Based on the open-source WordCraft document engine. = Memakai mesin dokumen sumber terbuka WordCraft.
+MIT or Apache 2.0 license.  Source: github.com/isutriadi/wordcraft-lite = Lisensi MIT atau Apache 2.0.  Sumber: github.com/isutriadi/wordcraft-lite
+
+# Font
+Size = @label.size
+Color = Warna
+Spacing (pt) = Jarak (pt)
+Bold = Tebal
+Italic = Miring
+Underline = Garis bawah
+Strikethrough = Coret
+Superscript = Superskrip
+Subscript = Subskrip
+Small caps = Kapital kecil
+All caps = Kapital semua
+Hidden = Tersembunyi
+Automatic = Otomatis
+Black = Hitam
+Blue = Biru
+Turquoise = Biru toska
+Bright Green = Hijau terang
+Pink = Merah muda
+Red = Merah
+Yellow = Kuning
+White = Putih
+Dark Blue = Biru tua
+Teal = Hijau toska
+Green = Hijau
+Violet = Ungu
+Dark Red = Merah tua
+Dark Yellow = Kuning tua
+Gray = Abu-abu
+
+# Paragraf
+Paragraph = Paragraf
+Left (cm) = Kiri (cm)
+Right (cm) = Kanan (cm)
+Special = Khusus
+First line = Baris pertama
+Hanging = Gantung
+By (cm) = Sebesar (cm)
+Before (pt) = Sebelum (pt)
+After (pt) = Sesudah (pt)
+Line spacing = Spasi baris
+Multiple = Kelipatan
+At least (pt) = Minimal (pt)
+Exactly (pt) = Tepat (pt)
+At = Nilai
+Keep with next = Satukan dengan berikutnya
+Keep lines together = Satukan baris
+Page break before = Mulai di halaman baru
+Widow control = Cegah baris tunggal
+
+# Pengaturan halaman
+Page Setup = Pengaturan halaman
+Paper size = Ukuran kertas
+Orientation = Orientasi
+Portrait = Tegak
+Landscape = Mendatar
+Top (cm) = Atas (cm)
+Bottom (cm) = Bawah (cm)
+Gutter (cm) = Jilid (cm)
+Different first page = Halaman pertama beda
+Different odd and even = Ganjil dan genap beda
+
+# Bingkai dan arsiran
+Borders and Shading = Bingkai dan arsiran
+Border = Bingkai
+Line = Garis
+Width (pt) = Tebal (pt)
+Shading = Arsiran
+No change = Tetap
+Box = Kotak
+Single = Tunggal
+Double = Ganda
+Dotted = Titik-titik
+Dashed = Putus-putus
+Thick = Tebal
+Triple = Tiga garis
+Wave = Gelombang
+
+# Ejaan
+Spelling = Ejaan
+Not in the dictionary = Tidak ada di kamus
+Change to = Ubah menjadi
+Spelling check complete = Pemeriksaan ejaan selesai
+
+# Dialog berkas
+Export PDF = Ekspor PDF
+Insert Picture = Sisipkan gambar
+Insert File = Sisipkan berkas
+Document = Dokumen
+
+# Daftar zoom
+Page Width = Lebar halaman
+
+# Bilah status
+Page {0}   Sec {1} = Hal {0}   Bag {1}
+At {0} cm = Di {0} cm
+Ln {0}   Col {1} = Brs {0}   Kol {1}
+TRK = LCK
+OVR = TMP
+
+# Pesan
+{0} saved = {0} disimpan
+{0} saved. This file type keeps the text, not the formatting. = {0} disimpan. Jenis berkas ini menyimpan teks saja, tanpa format.
+Save the changes to {0}? = @dialog.save_changes
+{0}: enter a number = {0}: isi dengan angka
+Enter a number from 1 to 1000 = Isi angka 1 sampai 1000
+Enter 25 to 400 = Isi 25 sampai 400
+Copies: enter 1 to 99 = Salinan: isi 1 sampai 99
+Type the text to find = Ketik teks yang dicari
+The text was not found = Teks tidak ditemukan
+{0} found = {0} ditemukan
+{0} replaced = {0} diganti
+{0} replaced, {1} left = {0} diganti, {1} tersisa
+Tab stop set at {0} cm = Tabulasi dipasang di {0} cm
+Tab stops cleared = Semua tabulasi dihapus
+The clipboard has no text = Papan klip tidak berisi teks
+This version has no window for that command = Versi ini belum punya jendela untuk perintah itu
+Put the cursor in a table first = Letakkan kursor di dalam tabel dulu
+That file name is not valid text = Nama berkas itu tidak terbaca sebagai teks
+No lp program. Install cups-client, or use Export PDF = Program lp tidak ada. Pasang cups-client, atau pakai Ekspor PDF
+Printing failed = Pencetakan gagal
+Sent to the printer = Dikirim ke printer

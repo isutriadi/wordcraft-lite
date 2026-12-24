@@ -5,6 +5,8 @@ use serde_json::{Value, json};
 use wordcraft_engine::Session;
 use wordcraft_fonts::FontDb;
 
+use crate::lang::{fill, tr};
+
 use super::form::{Field, Form, number};
 
 pub(super) const DOCUMENTS: [&str; 9] = ["docx", "doc", "odt", "rtf", "txt", "md", "html", "htm", "docm"];
@@ -226,10 +228,11 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
                 ("Paragraphs", "paragraphs"),
                 ("Lines", "lines"),
             ];
-            let mut fields: Vec<_> = rows.iter().map(|(label, key)| Field::note(format!("{label}:  {}", v[key].as_u64().unwrap_or(0)))).collect();
+            let mut fields: Vec<_> =
+                rows.iter().map(|(label, key)| Field::note(format!("{}:  {}", tr(label), v[key].as_u64().unwrap_or(0)))).collect();
             let text = s.selected_text();
             if !text.is_empty() {
-                fields.push(Field::note(format!("Words in selection:  {}", text.split_whitespace().count())));
+                fields.push(Field::note(format!("{}:  {}", tr("Words in selection"), text.split_whitespace().count())));
             }
             Form::new("message", "Word Count", fields, &["Close"])
         }
@@ -257,15 +260,15 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
                 "Ctrl+Enter: new page.  Shift+Enter: new line.  Alt+F9: field codes.",
                 "Ctrl+wheel: zoom.  Double-click the page edge: header or footer.",
             ];
-            Form::new("message", "Keyboard Shortcuts", rows.map(Field::note).into(), &["Close"])
+            Form::new("message", "Keyboard Shortcuts", rows.map(|r| Field::note(tr(r))).into(), &["Close"])
         }
         "about" => {
             let rows = [
-                concat!("Ruztpi WordCraft ", env!("CARGO_PKG_VERSION"), " for Raspberry Pi 1 and Zero"),
+                &fill(tr("Version {0} for Raspberry Pi 1 and Zero"), &[env!("CARGO_PKG_VERSION")]),
                 "Based on the open-source WordCraft document engine.",
                 "MIT or Apache 2.0 license.  Source: github.com/isutriadi/wordcraft-lite",
             ];
-            Form::new("message", "About Ruztpi WordCraft", rows.map(Field::note).into(), &["OK"])
+            Form::new("message", "About Ruztpi WordCraft", rows.map(|r| Field::note(tr(r))).into(), &["OK"])
         }
         _ => return None,
     })
@@ -393,8 +396,11 @@ pub(super) fn spelling(s: &mut Session) -> Option<Form> {
     let word = v["text"].as_str()?;
     let items: Vec<String> = v["suggestions"].as_array()?.iter().filter_map(|i| i.as_str().map(str::to_owned)).collect();
     let first = items.first().cloned().unwrap_or_else(|| word.to_owned());
-    let fields =
-        vec![Field::note(format!("Not in the dictionary:  {word}")), Field::text("word", "Change to", first), Field::list("list", items, None, 6)];
+    let fields = vec![
+        Field::note(format!("{}:  {word}", tr("Not in the dictionary"))),
+        Field::text("word", "Change to", first),
+        Field::list("list", items, None, 6),
+    ];
     Some(Form::new("spelling", "Spelling", fields, &["Change", "Ignore All", "Add", "Close"]))
 }
 
@@ -630,7 +636,7 @@ fn find(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
         return Err("The text was not found".into());
     }
     run(s, if button == 1 { "edit.findPrevious" } else { "edit.findNext" }, &q)?;
-    Ok(Next::Stay(format!("{found} found")))
+    Ok(Next::Stay(fill(tr("{0} found"), &[&found.to_string()])))
 }
 
 fn replace(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
@@ -642,11 +648,11 @@ fn replace(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
             if done == 0 && left == 0 {
                 return Err("The text was not found".into());
             }
-            Ok(Next::Stay(format!("{done} replaced, {left} left")))
+            Ok(Next::Stay(fill(tr("{0} replaced, {1} left"), &[&done.to_string(), &left.to_string()])))
         }
         2 => {
             let v = run(s, "edit.replaceAll", &query(f)?)?;
-            Ok(Next::Stay(format!("{} replaced", v["replaced"].as_u64().unwrap_or(0))))
+            Ok(Next::Stay(fill(tr("{0} replaced"), &[&v["replaced"].as_u64().unwrap_or(0).to_string()])))
         }
         _ => Ok(Next::Close),
     }
@@ -657,7 +663,7 @@ fn tabs(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
         0 => {
             let stop = json!({"pos": pt(f.num("pos")?), "align": f.get("align").to_lowercase(), "leader": f.get("leader").to_lowercase()});
             run(s, "para.tabs", &json!({"set": [stop]}))?;
-            Ok(Next::Stay(format!("Tab stop set at {} cm", f.get("pos"))))
+            Ok(Next::Stay(fill(tr("Tab stop set at {0} cm"), &[&f.get("pos")])))
         }
         1 => {
             run(s, "para.tabs", &json!({"clearAll": true}))?;
@@ -697,6 +703,30 @@ mod tests {
     use super::{Next, Session, build, json, submit};
     use crate::desk::form::Form;
 
+    const DIALOGS: [&str; 21] = [
+        "font",
+        "paragraph",
+        "pageSetup",
+        "zoom",
+        "table",
+        "borders",
+        "columns",
+        "style",
+        "pageNumbers",
+        "date",
+        "symbol",
+        "footnote",
+        "endnote",
+        "comment",
+        "link",
+        "properties",
+        "count",
+        "autocorrect",
+        "print",
+        "keys",
+        "about",
+    ];
+
     fn session(text: &str) -> Session {
         let mut s = Session::new(wordcraft_doc::Document::new());
         s.run("text.insert", &json!({"text": text})).unwrap();
@@ -709,32 +739,28 @@ mod tests {
 
     #[test]
     fn every_dialog_opens_and_accepts_its_own_values() {
-        for name in [
-            "font",
-            "paragraph",
-            "pageSetup",
-            "zoom",
-            "table",
-            "borders",
-            "columns",
-            "style",
-            "pageNumbers",
-            "date",
-            "symbol",
-            "footnote",
-            "endnote",
-            "comment",
-            "link",
-            "properties",
-            "count",
-            "autocorrect",
-            "print",
-            "keys",
-            "about",
-        ] {
+        for name in DIALOGS {
             let mut s = session("Surat uji");
             let form = build(&mut s, name).unwrap_or_else(|| panic!("no dialog {name}"));
             submit(&mut s, &form, 0).unwrap_or_else(|e| panic!("{name}: {e}"));
+        }
+    }
+
+    #[test]
+    fn indonesian_dialogs_are_whole_and_fit() {
+        let words = crate::lang::tests::indonesian();
+        let mut canvas = crate::desk::canvas::Canvas::new(1, 1);
+        let mut s = session("Surat uji");
+        let mut forms: Vec<Form> =
+            DIALOGS.iter().chain(&["find", "replace", "goto", "tabs", "splitCells", "bookmark"]).map(|n| build(&mut s, n).unwrap()).collect();
+        s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();
+        forms.push(build(&mut s, "tableProperties").unwrap());
+        for form in &forms {
+            for (text, room) in form.words() {
+                let shown = words.get(text).unwrap_or_else(|| panic!("{}: not translated: {text}", form.name));
+                let w = canvas.width(shown, false);
+                assert!(w <= room, "{}: {shown} is {w} wide, room {room}", form.name);
+            }
         }
     }
 

@@ -266,7 +266,29 @@ pub(super) fn access<'a>(mut labels: impl Iterator<Item = &'a str>, key: char) -
 
 #[cfg(test)]
 mod tests {
-    use super::{BARS, MENUS, Tool, access, parse};
+    use super::{BARS, CONTEXT, MENUS, Tool, access, parse};
+    use crate::lang::tests::indonesian;
+
+    #[test]
+    fn indonesian_menus_are_whole_and_their_access_keys_unique() {
+        let words = indonesian();
+        let word = |text: &str| words.get(text).unwrap_or_else(|| panic!("not translated: {text}")).as_str();
+        let unique = |labels: Vec<&str>| {
+            for (i, label) in labels.iter().enumerate() {
+                let key = label.split_once('&').and_then(|(_, r)| r.chars().next()).unwrap_or_else(|| panic!("no key: {label}"));
+                assert_eq!(access(labels.iter().copied(), key), Some(i), "{label}");
+            }
+        };
+        let labels = |items: &[super::Item]| unique(items.iter().filter(|i| !i.label.is_empty()).map(|i| word(i.label)).collect());
+        unique(MENUS.iter().map(|m| word(m.title)).collect());
+        MENUS.iter().for_each(|m| labels(m.items));
+        labels(CONTEXT);
+        for tool in BARS.iter().copied().flatten() {
+            if let Tool::Button { tip, .. } | Tool::Combo { tip, .. } = tool {
+                word(tip);
+            }
+        }
+    }
 
     #[test]
     fn every_action_exists_and_access_keys_are_unique() {

@@ -30,6 +30,7 @@ use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{ButtonPressEvent, KeyButMask, KeyPressEvent};
 use xwin::Window;
 
+use crate::lang::{fill, tr};
 use crate::{Result, TITLE};
 
 const DOUBLE_CLICK_MS: u32 = 450;
@@ -303,6 +304,7 @@ impl App {
     }
 
     fn say(&mut self, text: &str) {
+        let text = tr(text);
         if let Some(form) = &mut self.form {
             text.clone_into(&mut form.message);
             let r = form.r;
@@ -580,7 +582,8 @@ impl App {
         let sel = items.iter().position(|i| *i == now);
         let below = R { w: tool.w.max(130), ..tool };
         let below = R { x: below.x.min(self.c.w - below.w).max(0), ..below };
-        let list = List::drop(items, sel, below, self.c.bounds());
+        let words = matches!(name, "zoomList" | "highlightList" | "colorList");
+        let list = List::drop(items, words, sel, below, self.c.bounds());
         self.mark(list.r);
         self.tool = Some(at);
         self.popup = Some(Popup::List { act, list });
@@ -647,7 +650,7 @@ impl App {
     /// Say in a box of its own that something did not work.
     fn fail(&mut self, text: &str) {
         self.then = Then::Stay;
-        self.ask("message", TITLE, &[text.to_owned()], &["OK"]);
+        self.ask("message", TITLE, &[tr(text).to_owned()], &["OK"]);
     }
 
     fn ask(&mut self, name: &'static str, title: &str, lines: &[String], buttons: &[&'static str]) {
@@ -658,8 +661,13 @@ impl App {
     fn file_dialog(&mut self, name: &'static str) {
         let stem = self.s.path.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
         let suggested = match name {
-            "saveAs" => self.s.path.as_deref().and_then(Path::file_name).map_or_else(|| "Document.docx".into(), |n| n.to_string_lossy().into_owned()),
-            "pdf" => stem.unwrap_or_else(|| "Document".into()) + ".pdf",
+            "saveAs" => self
+                .s
+                .path
+                .as_deref()
+                .and_then(Path::file_name)
+                .map_or_else(|| format!("{}.docx", tr("Document")), |n| n.to_string_lossy().into_owned()),
+            "pdf" => stem.unwrap_or_else(|| tr("Document").into()) + ".pdf",
             _ => String::new(),
         };
         self.hide();
@@ -698,7 +706,8 @@ impl App {
         self.hide();
         let file = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let plain = dialogs::has_type(path, &["txt", "md"]);
-        self.say(&if plain { format!("{file} saved. This file type keeps the text, not the formatting.") } else { format!("{file} saved") });
+        let told = if plain { "{0} saved. This file type keeps the text, not the formatting." } else { "{0} saved" };
+        self.say(&fill(tr(told), &[&file]));
         if name != "pdf" {
             self.finish();
         }
@@ -714,7 +723,7 @@ impl App {
             self.arrange();
         }
         if self.s.dirty {
-            let lines = [format!("Save the changes to {}?", self.name())];
+            let lines = [fill(tr("Save the changes to {0}?"), &[&self.name()])];
             self.ask("unsaved", TITLE, &lines, &["Save", "Don't Save", "Cancel"]);
         } else {
             self.finish();
@@ -748,7 +757,7 @@ impl App {
     }
 
     fn name(&self) -> String {
-        self.s.documents().into_iter().find(|d| d.active).map_or_else(|| "Document".into(), |d| d.title)
+        self.s.documents().into_iter().find(|d| d.active).map_or_else(|| tr("Document").into(), |d| d.title)
     }
 
     fn print(&mut self, form: &Form) -> dialogs::Reply<()> {
@@ -960,7 +969,7 @@ impl App {
         }
         if alt
             && !ctrl
-            && let Some(i) = printable(base).and_then(|c| menu::access(menu::MENUS.iter().map(|m| m.title), c))
+            && let Some(i) = printable(base).and_then(|c| menu::access(menu::MENUS.iter().map(|m| tr(m.title)), c))
         {
             self.open_menu(i);
             return Ok(());

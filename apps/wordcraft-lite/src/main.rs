@@ -11,6 +11,7 @@ mod classic;
 mod desk;
 mod direct;
 mod icons;
+mod lang;
 mod picker;
 mod rich;
 use classic::Format;

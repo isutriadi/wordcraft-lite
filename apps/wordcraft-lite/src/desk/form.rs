@@ -1,4 +1,6 @@
 //! One dialog box: labelled fields in rows, a drop-down list and buttons, all usable from the keyboard.
+use crate::lang::{fill, tr};
+
 use super::canvas::{Canvas, FACE, INK, LIGHT, R, SELECT, SHADE};
 
 pub(super) const LINE_H: i32 = 18;
@@ -32,17 +34,23 @@ pub(super) struct List {
     pub sel: Option<usize>,
     pub top: usize,
     pub r: R,
+    /// The items are words of the program, shown translated, and not names or suggestions.
+    pub words: bool,
 }
 
 impl List {
-    pub fn drop(items: Vec<String>, sel: Option<usize>, below: R, window: R) -> Self {
+    pub fn drop(items: Vec<String>, words: bool, sel: Option<usize>, below: R, window: R) -> Self {
         let want = items.len().min(14) as i32 * LINE_H + 4;
         let (under, over) = (window.bottom() - below.bottom(), below.y - window.y);
         let h = want.min(under.max(over));
         let y = if h <= under { below.bottom() } else { below.y - h };
-        let mut list = Self { items, sel, top: 0, r: R::new(below.x, y, below.w, h) };
+        let mut list = Self { items, sel, top: 0, r: R::new(below.x, y, below.w, h), words };
         list.reveal();
         list
+    }
+
+    fn shown<'a>(&self, text: &'a str) -> &'a str {
+        if self.words { tr(text) } else { text }
     }
 
     pub fn lines(&self) -> usize {
@@ -80,7 +88,7 @@ impl List {
     pub fn jump(&mut self, c: char) {
         let n = self.items.len();
         let from = self.sel.map_or(0, |s| s + 1);
-        let starts = |i: &usize| self.items[*i].chars().next().is_some_and(|x| x.to_lowercase().eq(c.to_lowercase()));
+        let starts = |i: &usize| self.shown(&self.items[*i]).chars().next().is_some_and(|x| x.to_lowercase().eq(c.to_lowercase()));
         if let Some(i) = (0..n).map(|k| (from + k) % n).find(starts) {
             self.sel = Some(i);
             self.reveal();
@@ -112,7 +120,7 @@ impl List {
             if chosen {
                 c.fill(row, SELECT);
             }
-            c.text_in(R::new(row.x + 4, row.y, row.w - 4, row.h), text, if chosen { LIGHT } else { INK });
+            c.text_in(R::new(row.x + 4, row.y, row.w - 4, row.h), self.shown(text), if chosen { LIGHT } else { INK });
         }
         if many {
             let t = self.track();
@@ -172,6 +180,7 @@ impl Field {
         let mut f = Self::new(id, label, Kind::Choice);
         f.list.sel = items.iter().position(|i| i == value);
         f.list.items = items;
+        f.list.words = id != "font";
         value.clone_into(&mut f.text);
         f
     }
@@ -318,7 +327,28 @@ impl Form {
     pub fn num(&self, id: &str) -> Result<f64, String> {
         let text = self.get(id).replace(',', ".");
         let label = self.fields.iter().find(|f| f.id == id).map_or(id, |f| f.label);
-        text.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| format!("{label}: enter a number"))
+        text.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| fill(tr("{0}: enter a number"), &[tr(label)]))
+    }
+
+    /// Each word of the program in this dialog and the width it has. Notes are translated before.
+    #[cfg(test)]
+    pub fn words(&self) -> Vec<(&str, i32)> {
+        let mut all = vec![(self.title.as_str(), 400)];
+        all.extend(self.buttons.iter().map(|b| (*b, BUTTON.0 - 8)));
+        for f in &self.fields {
+            let room = match (&f.kind, f.half) {
+                (Kind::Check(_), _) => 430 / 2 - PAD - 4 - 19,
+                (_, true) => 96 - 4,
+                _ => LABEL - 4,
+            };
+            all.push((f.label, room));
+            // Papers and dates are names that stay as they are.
+            if f.list.words && !matches!(f.id, "paper" | "format") {
+                all.extend(f.list.items.iter().map(|i| (i.as_str(), if f.half { 80 } else { 260 })));
+            }
+        }
+        all.retain(|(text, _)| !text.is_empty());
+        all
     }
 
     pub fn field(&mut self, id: &str) -> Option<&mut Field> {
@@ -379,7 +409,7 @@ impl Form {
         if let Some(f) = self.fields.get(self.focus)
             && matches!(f.kind, Kind::Choice)
         {
-            self.open = Some(List::drop(f.list.items.clone(), f.list.sel, f.list.r, window));
+            self.open = Some(List::drop(f.list.items.clone(), f.list.words, f.list.sel, f.list.r, window));
         }
     }
 
@@ -542,14 +572,14 @@ impl Form {
     pub fn draw(&self, c: &mut Canvas) {
         c.raised(self.r);
         c.fill(R::new(self.r.x + 3, self.r.y + 3, self.r.w - 6, TITLE - 4), SELECT);
-        c.styled(self.r.x + 9, self.r.y + 3, &self.title, LIGHT, true);
+        c.styled(self.r.x + 9, self.r.y + 3, tr(&self.title), LIGHT, true);
         for (i, f) in self.fields.iter().enumerate() {
             f.draw(c, i == self.focus);
         }
         let status = R::new(self.r.x + PAD, self.r.bottom() - BUTTON.1 - 30, self.r.w - 2 * PAD, LINE_H);
         c.text_in(status, &self.message, SELECT);
         for (i, label) in self.buttons.iter().enumerate() {
-            c.button(self.button(i), label, self.focus == self.fields.len() + i, self.down == Some(i));
+            c.button(self.button(i), tr(label), self.focus == self.fields.len() + i, self.down == Some(i));
         }
         if let Some(open) = &self.open {
             open.draw(c);
@@ -563,7 +593,7 @@ impl Field {
         let mid = r.y + (r.h - LINE_H) / 2;
         let label = if self.half { 96 } else { LABEL };
         if matches!(self.kind, Kind::Text | Kind::Choice) {
-            c.text_in(R::new(r.x - label, r.y, label - 4, r.h), self.label, INK);
+            c.text_in(R::new(r.x - label, r.y, label - 4, r.h), tr(self.label), INK);
         }
         match &self.kind {
             Kind::Note => c.text_in(r, &self.text, INK),
@@ -575,9 +605,9 @@ impl Field {
                         c.fill(R::new(b.x + 3 + i, b.y + if i < 3 { 5 + i } else { 9 - i }, 1, 3), INK);
                     }
                 }
-                c.text(r.x + 19, mid, self.label, INK);
+                c.text(r.x + 19, mid, tr(self.label), INK);
                 if focus {
-                    let w = c.width(self.label, false);
+                    let w = c.width(tr(self.label), false);
                     c.dotted(R::new(r.x + 17, mid, w + 4, LINE_H));
                 }
             }
@@ -595,7 +625,7 @@ impl Field {
                     c.fill(R::new(inner.x, inner.y, if choice { inner.w } else { w }, inner.h), SELECT);
                 }
                 let old = c.clip(c.clipped(inner));
-                c.text(inner.x + 1 - slide, mid, &self.text, if lit { LIGHT } else { INK });
+                c.text(inner.x + 1 - slide, mid, if choice { self.list.shown(&self.text) } else { &self.text }, if lit { LIGHT } else { INK });
                 if focus && !choice {
                     c.fill(R::new(inner.x + 1 + pen - slide, inner.y + 1, 1, inner.h - 2), if lit { SHADE } else { INK });
                 }

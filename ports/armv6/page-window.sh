@@ -4,7 +4,8 @@
 set -euo pipefail
 dir=$(mktemp -d)
 cd "$dir"
-"$@" &
+# In Indonesian, as on most of the devices this is for.
+LC_ALL=id_ID.UTF-8 "$@" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -rf "$dir"' EXIT
 win=$(timeout 90 xdotool search --sync --onlyvisible --name ' - Ruztpi WordCraft$' | head -n1)
@@ -24,8 +25,8 @@ xdotool type --delay 8 'Baris kedux'
 xdotool key BackSpace
 xdotool type 'a'
 xdotool key Return
-# Table > Insert Table, three columns.
-xdotool key alt+a Return
+# Tabel > Sisipkan tabel, three columns.
+xdotool key alt+e Return
 xdotool type '3'
 xdotool key Return
 xdotool type 'Nama'
@@ -43,8 +44,8 @@ xdotool key F12
 xdotool type 'salinan.docx'
 xdotool key Return
 wait_for salinan.docx
-# File > Export PDF.
-xdotool key alt+f e Return
+# Berkas > Ekspor PDF.
+xdotool key alt+b e Return
 wait_for salinan.pdf
 python3 - <<'PY'
 from xml.etree import ElementTree as ET
