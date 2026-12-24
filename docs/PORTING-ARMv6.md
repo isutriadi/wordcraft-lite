@@ -4,6 +4,33 @@ Catatan awal • 18 Desember 2026 • [Versi sebelum porting](https://github.com
 
 **[Tinjauan 19 Desember 2026](REVIEW-ARMv6-2026-12-19.md)** memuat tangkapan layar, hasil pengujian GUI klasik dan enam tahap pengembangan berikutnya. Bagian awal di bawah mencatat kondisi pada 18 Desember.
 
+## 24 Desember 2026 • Mode halaman v0.10.0
+
+Arah berubah: tampilan mengikuti kesederhanaan Office 98, sedangkan kemampuan mengikuti WordCraft desktop yang diturunkan untuk Raspberry Pi 1 Model B. Mode halaman memakai mesin dokumen, tata letak dan perender WordCraft yang sama, tetapi menggambar dengan CPU dan mengirim hasilnya langsung ke X11. OpenGL, egui dan winit tidak dipakai. Mode ini menjadi bawaan. Mode ringan v0.7.0 sampai v0.9.0 tetap tersedia dengan `--direct`.
+
+Pilihan rancangan untuk satu inti ARM1176:
+
+- Program tidur sampai ada peristiwa X11. Tidak ada pewaktu, kursor berkedip atau penyimpanan berkala.
+- Setelah huruf diketik, hanya bagian baris sejak huruf yang berubah yang digambar ulang dan dikirim. Bilah status mengirim kotak yang isinya berubah saja.
+- Pada mesin satu inti, perender tidak membuat utas pekerja. Sebelumnya utas utama berputar menunggu utas itu.
+- Pemeriksaan ejaan mati saat program dibuka dan dapat dinyalakan dari menu Tools.
+- Pengunduh paket bahasa dan font tidak ikut dibangun.
+
+Pengukuran di mesin pengembang dengan build ARMv6 musl statis (`opt-level=s`), dijalankan dengan QEMU ARM1176 pada satu inti dan layar Xvfb 16-bit:
+
+| Pengamatan | Hasil |
+| --- | --- |
+| Ukuran biner tanpa simbol | 49,5 MB, termasuk sekitar 5,5 MB font |
+| RSS dengan surat pendek | 53 MB |
+| RSS setelah tabel, simpan, buka ulang dan ekspor PDF | 80 MB (50 MB memori anonim) |
+| CPU per huruf | sekitar 17 sampai 21 ms |
+| CPU per huruf, build x86 pada satu inti | dari sekitar 5 ms menjadi 1 ms |
+| CPU selama 2 detik diam | paling banyak 20 ms |
+
+Angka QEMU bukan angka Pi. RSS QEMU memuat emulatornya, dan kecepatannya mengikuti mesin pengembang. **Mode ini belum pernah dijalankan pada Pi fisik.** RAM 256 MB juga belum diuji.
+
+Yang perlu dicatat di Pi 1 Model B: waktu sampai jendela muncul, jeda saat mengetik satu paragraf, CPU selama 30 detik diam, RSS dan `MemAvailable` sesudah membuka DOCX beberapa halaman, serta waktu ekspor PDF. Bandingkan dengan `--direct` pada dokumen yang sama. Jika pengetikan tertinggal, ulangi pada jendela 800 × 600 dan perbesaran 100%, lalu coba build dengan `opt-level=3`.
+
 ## Prioritas 24 Desember 2026 • Draf X11 langsung
 
 Prioritas sekarang adalah kecepatan mengetik pada kelas perangkat akhir 1990-an. Office 98 menjadi acuan kesederhanaan. Matriks Word 2002 tetap tersedia sebagai catatan pembanding. Anggaran perangkat masih 256 MB untuk seluruh sistem. Pengaturan halaman ditunda sampai respons editor terukur di perangkat.

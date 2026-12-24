@@ -1,6 +1,12 @@
 # WordCraft Lite dengan tampilan klasik
 
-Sejak v0.7.0, ARMv6 memakai X11 langsung secara bawaan. Mode ini berfokus pada pengetikan cepat dan mulai v0.9.0 mendukung tebal dan garis bawah dalam DOCX sederhana. Mode klasik memakai eframe dan Glow untuk pemformatan. Keduanya menggunakan mesin dokumen WordCraft yang sama.
+Sejak v0.10.0 aplikasi terbuka dalam **mode halaman**: jendela bergaya pengolah kata akhir 1990-an di atas mesin dokumen WordCraft yang sama dengan versi desktop.
+
+| Mode | Perintah | Kegunaan |
+|---|---|---|
+| Halaman | `./wordcraft-lite [berkas...]` | Bawaan. Halaman sesuai cetakan, tabel, kop, daftar, PDF. X11 langsung, tanpa OpenGL. |
+| Draf | `./wordcraft-lite --direct` | Paling ringan. Teks dengan tebal dan garis bawah. |
+| Klasik | `./wordcraft-lite --classic` | Antarmuka eframe lama. Memerlukan OpenGL. |
 
 [Tinjauan v0.2.0](../../docs/REVIEW-ARMv6-2026-12-19.md) · [Pembaruan pemformatan](../../docs/REVIEW-ARMv6-2026-12-19-selection.md)
 
@@ -22,6 +28,28 @@ chmod +x wordcraft-lite
 ```
 
 Sejak v0.6.1, `--check-runtime` mencetak target ARM dan pustaka C lalu keluar sebelum membuka jendela. Di Alpine, cari `arm / musl`. Jika shell melaporkan `not found` walau berkas ada dan memiliki izin eksekusi, periksa kembali pemuat dan ZIP. Jangan mengganti pemuat dengan symlink. Paket GNU v0.6.0 tidak ditujukan untuk Alpine musl.
+
+## Mode halaman mulai v0.10.0
+
+Pasang font bermetrik sama dengan Times New Roman, Arial dan Courier New. Di Alpine: `apk add font-liberation`. Tanpa font itu huruf bawaan dipakai dan panjang baris dapat berbeda. Mode ini memerlukan sesi X11 TrueColor 16-bit atau 24-bit, tanpa Mesa.
+
+- **Berkas.** Membuka dan menyimpan DOCX, DOC, ODT, RTF, TXT, Markdown dan HTML. Ctrl+S menulis ke berkas yang sama, F12 memilih nama baru. Bagian dokumen yang tidak dapat diedit di jendela ini tetap disimpan oleh mesin dokumen. TXT dan Markdown hanya menyimpan teks. File → Export PDF membuat PDF. File → Print memerlukan program `lp` dari `cups-client`.
+- **Keyboard.** F10 atau Alt+huruf membuka menu, F6 memilih bilah alat, Shift+F10 membuka menu konteks. Help → Keyboard Shortcuts memuat pintasan lain. Di dalam dialog gunakan Tab, panah, Spasi, Enter dan Esc.
+- **Halaman.** Kertas bawaan mengikuti lokal, atau A4 jika lokal kosong. File → Page Setup menyediakan A4, F4 215 × 330 mm, Letter, Legal, A5 dan A3. Klik dua kali di atas atau di bawah badan halaman untuk mengedit kop dan kaki.
+- **Penggaris.** Seret segitiga atas untuk baris pertama dan segitiga bawah untuk inden kiri atau kanan. Klik di antara keduanya untuk memasang tab.
+- **Zoom.** Lebar halaman menyesuaikan jendela sampai 100%. Ctrl+roda atau kotak zoom memilih 25–400%.
+- **Papan klip.** Salin-tempel di dalam WordCraft membawa format dan tabel. Aplikasi X11 lain menerima dan memberi teks polos, paling banyak 1 MiB sekali tempel.
+
+Batas saat ini:
+
+- Pemeriksaan ejaan hanya memuat kamus bahasa Inggris dan berjalan saat diminta.
+- Komentar dapat ditambahkan, tetapi isinya belum dapat dibaca di jendela.
+- Gambar, bentuk dan kotak teks tampil di halaman, tetapi belum dapat digeser atau diubah ukurannya dengan tetikus.
+- Dialog gaya hanya menerapkan gaya yang ada.
+- Belum ada simpan otomatis, dukungan pembaca layar, IME atau komposisi tombol mati.
+- Pengaturan seperti zoom dan AutoCorrect kembali ke bawaan setiap kali aplikasi dibuka.
+
+Uji [page-window.sh](page-window.sh) mengetik, memformat, membuat tabel, menyimpan, membuka ulang dan mengekspor PDF tanpa GLX, lalu memastikan proses tidak memakai CPU saat diam.
 
 ## Mode draf X11 langsung
 
@@ -52,7 +80,7 @@ Mode ini menggambar tebal lewat satu sapuan tambahan bergeser satu piksel dan ga
 
 ## Mode klasik dengan pemformatan
 
-Jalankan `./wordcraft-lite --classic` untuk memakai bilah format dan dialog di bawah. Ini juga mode bawaan desktop x86_64.
+Jalankan `./wordcraft-lite --classic` untuk memakai bilah format dan dialog di bawah.
 
 Paket yang dipakai dalam uji Alpine meliputi `libgcc libx11 libxcursor libxi libxrandr libxkbcommon-x11 mesa-gl mesa-egl mesa-dri-gallium font-dejavu`. Jika ada yang belum terpasang, periksa ketersediaan dan ruang kosong sebelum menambahkannya melalui apk. Mode klasik memerlukan X11 dan OpenGL. Paket musl CLI versi lama tidak menyertakan editor grafis.
 

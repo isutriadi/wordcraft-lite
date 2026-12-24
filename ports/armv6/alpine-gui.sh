@@ -58,7 +58,8 @@ grep -q 'Tag_ABI_VFP_args: VFP registers' <<< "$attrs"
 if grep -Eq 'Advanced_SIMD|VFPv[3-9]|Thumb-2' <<< "$attrs"; then exit 1; fi
 qemu-arm-static -cpu arm1176 -L "$ALPINE_ROOT" "$bin" --check-runtime | grep -F 'arm / musl'
 cargo test --locked --release --target "$target" --manifest-path "$manifest"
-# Exercise the ARM default with GLX disabled, before loading Mesa in classic mode.
-xvfb-run -a -s '-screen 0 800x600x16 -extension GLX' bash ports/armv6/direct-window.sh qemu-arm-static -cpu arm1176 -L "$ALPINE_ROOT" "$bin"
+# Exercise both modes that need no GL with GLX disabled, before loading Mesa in classic mode.
+xvfb-run -a -s '-screen 0 800x600x16 -extension GLX' bash ports/armv6/page-window.sh qemu-arm-static -cpu arm1176 -L "$ALPINE_ROOT" "$bin"
+xvfb-run -a -s '-screen 0 800x600x16 -extension GLX' bash ports/armv6/direct-window.sh qemu-arm-static -cpu arm1176 -L "$ALPINE_ROOT" "$bin" --direct
 # Exercise the same executable against Xvfb with Alpine's software GL stack.
 xvfb-run -a -s '-screen 0 1024x768x24' bash ports/armv6/alpine-window.sh "$bin"

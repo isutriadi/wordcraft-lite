@@ -8,6 +8,7 @@ use eframe::egui::{self, Color32, Key, Modifiers, ViewportCommand};
 use wordcraft_doc::StoryRef;
 
 mod classic;
+mod desk;
 mod direct;
 mod icons;
 mod picker;
@@ -285,9 +286,12 @@ fn main() -> Result<()> {
         println!("{TITLE}: {} / {libc} (executable loaded, X11 and OpenGL not tested)", std::env::consts::ARCH);
         return Ok(());
     }
-    let arg = std::env::args().nth(1);
-    if arg.as_deref() == Some("--direct") || (cfg!(target_arch = "arm") && arg.as_deref() != Some("--classic")) {
-        return direct::run();
+    let mut args = std::env::args_os().skip(1).peekable();
+    match args.peek().and_then(|a| a.to_str()) {
+        Some("--direct") => return direct::run(),
+        Some("--classic") => {}
+        Some("--page") => return desk::run(args.skip(1).map(Into::into).collect()),
+        _ => return desk::run(args.map(Into::into).collect()),
     }
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,

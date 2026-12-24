@@ -35,8 +35,9 @@ pub fn default_threads() -> u16 {
     #[cfg(not(target_arch = "wasm32"))]
     {
         // Read once: asking the OS on every render costs a few cgroup file reads.
+        // None on a single core, where a worker would only make the caller spin for its result.
         static N: std::sync::OnceLock<u16> = std::sync::OnceLock::new();
-        *N.get_or_init(|| std::thread::available_parallelism().map(|n| (n.get().saturating_sub(1)).clamp(1, 8) as u16).unwrap_or(2))
+        *N.get_or_init(|| std::thread::available_parallelism().map(|n| n.get().saturating_sub(1).min(8) as u16).unwrap_or(2))
     }
 }
 
