@@ -19,9 +19,17 @@ Pada 24 Desember 2026 pengguna mengonfirmasi pengetikan v0.7.0 lancar. Dalam sat
 Pertahankan X11 langsung sebagai jalur utama. Untuk antarmuka gunakan susunan menu, bilah alat, penggaris dan status pada [panduan Word 98, bagian Viewing the Word Window](https://vintageapple.org/macbooks/pdf/Microsoft_Office_98_at_a_Glance_Macintosh_Edition_1998.pdf#page=71) sebagai referensi fungsi. Semua ikon digambar sendiri. Gunakan palet RGB565 dan uji visual 16-bit serta 24-bit. Jangan tambahkan PNG atau JPG sebagai ikon.
 
 1. Tahap v0.8.0 mencakup bilah perintah, hitung kata, penggaris kolom dan ukuran huruf layar. Ulangi uji ketik, diam, buka dan simpan seperti pada versi pembanding.
-2. Berikutnya uji format karakter per seleksi (tebal dan garis bawah dahulu), termasuk undo, perubahan posisi seleksi setelah menyunting, dan buka ulang DOCX.
+2. Tahap v0.9.0 menambah tebal dan garis bawah per seleksi. Lihat [panduan pengujian](../ports/armv6/GUI.md).
 3. Lanjutkan dengan pilihan font dokumen, ukuran dalam poin, miring dan perataan paragraf. Periksa dukungan font pada X11 minimal sebelum menampilkan kontrol.
 4. Pertimbangkan margin dan ukuran kertas sesudah pengukuran pada kedua kapasitas RAM. Penggaris kolom sekarang belum menyatakan ukuran cetak.
+
+### Pengamatan v0.8.0 dan pengujian v0.9.0
+
+Pada 24 Desember 2026, foto perangkat memperlihatkan v0.8.0 menampilkan 25 karakter, empat kata, dan lebar sel 10 piksel. Proses wc8 menunjukkan RSS 3.000 KiB (sekitar 2,93 MiB) serta CPU 0% pada satu sampel. Angka ini bukan hasil pengukuran puncak memori atau pengetikan terus-menerus.
+
+Mode X11 v0.9.0 menyimpan dua penanda dalam satu bita per karakter (64 KiB untuk 65.536 karakter sebelum kapasitas cadangan, riwayat dan clipboard). Perubahan format dalam riwayat hanya memuat penanda pada rentang terkait. Format dokumen WordCraft dibuat kembali ketika menyimpan. Ikon B dan U dibuat langsung dengan pola orisinal 16 × 16 dan palet yang sama dengan ikon terdahulu.
+
+Bandingkan dengan v0.8.0 pada perangkat yang sama. Uji pengetikan sambil mengaktifkan dan menonaktifkan format, seleksi mundur, undo dan redo, penyalinan teks campuran, buka ulang DOCX dan ekspor TXT. Catat CPU saat diam, respons saat mengetik, RSS dan puncak saat menyimpan. Lanjutkan dukungan huruf miring setelah pengujian.
 
 ## Keputusan awal
 

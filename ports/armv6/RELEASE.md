@@ -14,6 +14,8 @@ Untuk setiap penambahan fitur Lite, awali judul commit dengan `feat(lite): ` ata
 
 Mulai v0.8.0 ZIP desktop memuat dua tangkapan layar hasil uji, `direct.png` untuk X11 langsung dan `classic.png` untuk mode klasik. Keduanya hanya dokumentasi. Uji [X11 langsung](direct-window.sh) berjalan dengan GLX dimatikan pada visual 16-bit (Alpine ARM1176) dan 24-bit (desktop), termasuk simpan lewat menu dan ikon.
 
+Mulai v0.9.0 uji X11 langsung juga memeriksa penempatan tebal dan garis bawah pada XML di DOCX pertama serta pada salinan yang dibuat setelah membuka ulang. Kedua uji dijalankan di desktop dan emulasi Alpine ARM1176.
+
 ## Pembersihan artefak mulai v0.4.0
 
 Setelah publikasi, [skrip pembersihan](cleanup-released.sh) memeriksa target tag, kedelapan digest dan mengunduh ulang aset untuk memverifikasi SHA-256. Bila unduhan gagal atau isinya berbeda, pembersihan berhenti. Workflow hanya menghapus artefak Actions bernama `classic-desktop`, `wordcraft-lite-armv6-gnueabihf` dan `wordcraft-lite-armv6-musleabihf` milik Classic GUI pada commit yang sudah masuk ke riwayat rilis. ZIP dari run rilis harus identik dengan aset publik. Hasil percobaan terdahulu yang telah digantikan ikut dibersihkan, tanpa mengarsipkan setiap versi percobaan. Build lain yang masih berjalan, perubahan yang belum masuk, cache dan aset Releases tetap disimpan.

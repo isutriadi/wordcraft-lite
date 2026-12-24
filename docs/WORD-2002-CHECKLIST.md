@@ -1,6 +1,6 @@
 # WordCraft Lite dibandingkan dengan Word 2002 (Office XP)
 
-**Pembaruan 24 Desember 2026.** Matriks ini tetap menjadi arsip pembanding. Fitur mode X11 langsung dipilih bertahap mengikuti [prioritas dan referensi antarmuka](PORTING-ARMv6.md) dengan [panduan perintah](../ports/armv6/GUI.md). Fitur pemformatan mode klasik tidak otomatis tersedia pada mode ringan.
+**Pembaruan 24 Desember 2026.** Matriks ini tetap menjadi arsip pembanding. Fitur mode X11 langsung dipilih bertahap mengikuti [prioritas dan referensi antarmuka](PORTING-ARMv6.md) dengan [panduan perintah](../ports/armv6/GUI.md). Pada v0.9.0 mode ringan mendukung tebal dan garis bawah pada rentang teks, termasuk salin-tempel internal dan DOCX sederhana. Fitur pemformatan lain pada mode klasik tidak otomatis tersedia pada mode ringan.
 
 Penilaian awal 19 Desember 2026 • [Panduan GUI](../ports/armv6/GUI.md) • [Target Raspberry Pi](PORTING-ARMv6.md)
 

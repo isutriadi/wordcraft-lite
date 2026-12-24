@@ -119,11 +119,8 @@ impl State {
             Mode::Open => {
                 let (text, styles, message) = read_draft(path)?;
                 self.draft = Draft::import(&text, &styles);
-                self.notice = if message == crate::BASIC_IMPORT {
-                    "Bold and underline only. Other formatting omitted.".into()
-                } else {
-                    message.into()
-                };
+                self.notice =
+                    if message == crate::BASIC_IMPORT { "Bold and underline only. Other formatting omitted.".into() } else { message.into() };
             }
             Mode::Save => {
                 let text: String = self.draft.text.iter().collect();

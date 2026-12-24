@@ -291,7 +291,9 @@ impl Screen {
             }
         }
         self.status(state)?;
-        if (repaint || changed) && let Some(Focus::Menu(menu, item)) = state.focus {
+        if (repaint || changed)
+            && let Some(Focus::Menu(menu, item)) = state.focus
+        {
             self.dropdown(menu, item, state.hide_ruler)?;
         }
         self.conn.flush()?;

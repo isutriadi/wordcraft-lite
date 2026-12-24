@@ -1,6 +1,6 @@
 # WordCraft Lite dengan tampilan klasik
 
-Sejak v0.7.0, ARMv6 memakai X11 langsung secara bawaan. Mode ini berfokus pada pengetikan cepat dan hanya menyimpan teks. Mode klasik memakai eframe dan Glow untuk pemformatan. Keduanya menggunakan mesin dokumen WordCraft yang sama.
+Sejak v0.7.0, ARMv6 memakai X11 langsung secara bawaan. Mode ini berfokus pada pengetikan cepat dan mulai v0.9.0 mendukung tebal dan garis bawah dalam DOCX sederhana. Mode klasik memakai eframe dan Glow untuk pemformatan. Keduanya menggunakan mesin dokumen WordCraft yang sama.
 
 [Tinjauan v0.2.0](../../docs/REVIEW-ARMv6-2026-12-19.md) · [Pembaruan pemformatan](../../docs/REVIEW-ARMv6-2026-12-19-selection.md)
 
@@ -30,13 +30,22 @@ Jalankan `./wordcraft-lite --direct` pada desktop atau ARM. Judulnya **WordCraft
 - Langsung ketik. Gunakan panah, Home, End, Page Up/Down, Ctrl+Home/End, Shift+panah, klik atau seret untuk seleksi. Roda tetikus menggulir. Tab menyisipkan empat spasi.
 - Ctrl+A memilih semua. Ctrl+C/X/V memakai papan klip internal editor. Ctrl+Z/Y mengurungkan atau mengulangi perubahan dalam riwayat terbatas. Ctrl+F mencari teks persis.
 - Ctrl+S menyimpan salinan baru. Ketik nama seperti `uji.txt` atau `surat.docx` di bawah lalu Enter. Ctrl+O membuka berkas dengan cara serupa. Jalur relatif mengikuti folder kerja. Esc membatalkan. Ctrl+N memulai draf baru. Ctrl+Q keluar. Jika ada perubahan, Y membuang draf dan Esc kembali.
-- Batas draf 65.536 karakter. **DOCX hanya teks**, tanpa gaya, gambar atau tabel. Simpan dengan nama baru. Untuk format gunakan `--classic` sejak membuka sumber.
+- Batas draf 65.536 karakter. **DOCX sederhana mempertahankan tebal dan garis bawah** yang diterapkan langsung pada teks. Format lain, gambar, tabel dan tata letak tidak dipertahankan. Impor struktur kompleks dapat turun menjadi teks polos. Gunakan nama baru dan simpan sumber. Untuk format lebih lengkap, buka sumber dengan `--classic`.
 - Pemetaan keyboard memakai grup X11 pertama tanpa IME atau komposisi. Tampilan font inti terbatas pada Latin-1. Karakter di luar jangkauan tampil sebagai tanda tanya, teks aslinya tetap disimpan. Belum ada dukungan pembaca layar pada mode ini.
+
+### Tebal dan garis bawah mulai v0.9.0
+
+1. Ketik **Ini adalah WordCraft Lite**. Pilih kata pertama dengan tetikus atau Shift+panah. Tekan **Ctrl+B** atau pilih **Format → Bold**. Tombol B tampak ditekan.
+2. Pilih kata terakhir dan tekan **Ctrl+U** atau pilih **Format → Underline**. Format bisa digabung. Jika hanya sebagian seleksi sudah diberi format, perintah meratakan format itu ke seluruh seleksi. Ulangi untuk melepasnya.
+3. Tanpa seleksi, B dan U mengatur ketikan berikutnya. Saat kursor berpindah, format mengikuti posisi baru. Ctrl+C/X/V di dalam editor membawa kedua format. Ctrl+Z/Y juga memulihkan perubahan format dan seleksi.
+4. Tekan Ctrl+S, masukkan nama baru seperti `latihan.docx`, lalu Enter. Buka ulang dengan Ctrl+O dan periksa kedua kata. **TXT hanya memuat teks polos**. Bila membutuhkan format, simpan juga salinan DOCX sebelum menutup editor.
+
+Mode ini menggambar tebal lewat satu sapuan tambahan bergeser satu piksel dan garis bawah lewat sebuah garis per rentang. Huruf tetap memakai lebar sel X11. Tebal dan garis bawah dalam DOCX disimpan sebagai properti teks.
 
 ### Menu dan ikon X11 mulai v0.8.0
 
-- Klik **File**, **Edit**, **View** atau **Tools**. F10 membuka menu. Gunakan panah kiri/kanan untuk berpindah menu, atas/bawah untuk memilih, Enter untuk menjalankan dan Esc untuk kembali mengetik.
-- F6 memilih bilah alat. Gunakan panah untuk melihat nama perintah dan pintasan di bilah status. Urutan ikon dari kiri adalah New, Open, Save As, Cut, Copy, Paste, Undo, Redo, Find dan Word Count.
+- Klik **File**, **Edit**, **View**, **Format** atau **Tools**. F10 membuka menu. Gunakan panah kiri/kanan untuk berpindah menu, atas/bawah untuk memilih, Enter untuk menjalankan dan Esc untuk kembali mengetik.
+- F6 memilih bilah alat. Gunakan panah untuk melihat nama perintah dan pintasan di bilah status. Urutan ikon dari kiri adalah New, Open, Save As, Cut, Copy, Paste, Undo, Redo, Bold, Underline, Find dan Word Count.
 - **Tools → Word Count** atau Ctrl+G menghitung kata dan karakter seleksi. Jika tidak ada seleksi, perhitungan mencakup seluruh teks. Kata dipisahkan oleh spasi putih.
 - **View → Ruler** atau Ctrl+R mengubah visibilitas penggaris kolom. **Smaller Text** dan **Larger Text** (Ctrl+minus dan Ctrl+plus atau Ctrl+=) memilih lebar sel font layar. Pilihan mengikuti font X11 yang tersedia (6x13, 8x13, 9x15, 10x20 atau fixed). Jika hanya satu tersedia, bilah status menjelaskannya. Tindakan ini tidak mengubah isi atau ukuran huruf dalam dokumen.
 - X11 menggambar ikon asli 16 × 16 dari indeks palet 4 bit (128 bita per desain). Kode menggabungkan piksel sewarna per baris dan mengirim kelompok persegi panjang per warna. Redo memakai pencerminan Undo. Tidak ada berkas gambar untuk ikon. Palet RGB565 dipetakan ke visual TrueColor X11, tanpa mengubah konfigurasi kedalaman warna desktop.
