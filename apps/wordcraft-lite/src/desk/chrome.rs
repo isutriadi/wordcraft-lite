@@ -3,6 +3,8 @@ use serde_json::json;
 use wordcraft_doc::StoryRef;
 
 use super::canvas::{Canvas, DARK, FACE, INK, LIGHT, R, SELECT, SHADE};
+use crate::lang::{fill, tr};
+
 use super::form::{self, List};
 use super::menu::{self, BARS, Item, MENUS, Tool};
 use super::{App, Drag};
@@ -193,7 +195,7 @@ impl App {
         items
             .iter()
             .map(|i| Entry {
-                label: i.label.to_owned(),
+                label: tr(i.label).to_owned(),
                 keys: i.keys,
                 act: i.act.to_owned(),
                 gray: match i.act {
@@ -208,7 +210,7 @@ impl App {
     fn title_rect(&mut self, index: usize) -> R {
         let mut x = 4;
         for (i, m) in MENUS.iter().enumerate() {
-            let w = self.c.width(&m.title.replace('&', ""), false) + 14;
+            let w = self.c.width(&tr(m.title).replace('&', ""), false) + 14;
             if i == index {
                 return R::new(x, 1, w, MENU_H - 2);
             }
@@ -560,16 +562,16 @@ impl App {
         let (line, column) = self.line_and_column();
         let section = layout.pages.get(page).map_or(1, |p| p.section + 1);
         let tip = self.tool.and_then(|(b, i)| match &BARS[b][i] {
-            Tool::Button { tip, .. } | Tool::Combo { tip, .. } => Some((*tip).to_owned()),
+            Tool::Button { tip, .. } | Tool::Combo { tip, .. } => Some(tr(tip).to_owned()),
             Tool::Gap => None,
         });
         let next = Status {
             message: tip.unwrap_or_else(|| self.notice.clone()),
             cells: [
-                format!("Page {}   Sec {section}", page + 1),
+                fill(tr("Page {0}   Sec {1}"), &[&(page + 1).to_string(), &section.to_string()]),
                 format!("{}/{}", page + 1, layout.pages.len()),
-                format!("At {:.1} cm", caret.map_or(0.0, |c| c.top / CM)),
-                format!("Ln {line}   Col {column}"),
+                fill(tr("At {0} cm"), &[&format!("{:.1}", caret.map_or(0.0, |c| c.top / CM))]),
+                fill(tr("Ln {0}   Col {1}"), &[&line.to_string(), &column.to_string()]),
             ],
             lit: [self.s.doc.settings.track_changes, self.s.prefs.overtype],
             thumbs: [self.thumb(true).1, self.thumb(false).1],
@@ -672,7 +674,7 @@ impl App {
             } else {
                 INK
             };
-            self.c.access(r.x + 7, r.y + 1, m.title, ink);
+            self.c.access(r.x + 7, r.y + 1, tr(m.title), ink);
         }
         for b in 0..BARS.len() as i32 {
             self.c.fill(R::new(0, MENU_H + b * BAR_H - 1, w, 1), SHADE);
@@ -747,8 +749,8 @@ impl App {
             (of, INK),
             (at, INK),
             (line, INK),
-            ("TRK", gray(self.status.lit[0])),
-            ("OVR", gray(self.status.lit[1])),
+            (tr("TRK"), gray(self.status.lit[0])),
+            (tr("OVR"), gray(self.status.lit[1])),
             (&self.status.message, INK),
         ];
         for (i, (text, ink)) in texts.into_iter().enumerate() {

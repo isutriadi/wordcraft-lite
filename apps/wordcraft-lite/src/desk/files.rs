@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 
 use ruztpi_dialog::{FileDialog, FileIcon, HEIGHT, Outcome, WIDTH};
 
+use crate::lang::tr;
+
 use super::canvas::{Canvas, R};
 use super::dialogs::{DOCUMENTS, PICTURES};
 
@@ -13,7 +15,7 @@ const SELECT: u32 = 0x0a246a;
 
 pub(super) struct Files {
     pub name: &'static str,
-    title: &'static str,
+    title: String,
     dialog: FileDialog,
     pub r: R,
 }
@@ -47,7 +49,7 @@ impl Files {
             _ => ("", FileDialog::open(dir).extensions(&DOCUMENTS)),
         };
         // The dialog names itself in the language of its labels.
-        let title = if title.is_empty() { dialog.title() } else { title };
+        let title = if title.is_empty() { dialog.title() } else { tr(title) }.to_owned();
         Self { name, title, dialog, r: R::new(0, 0, WIDTH + 2 * EDGE, HEIGHT + BAR + 2 * EDGE) }
     }
 
@@ -95,7 +97,7 @@ impl Files {
     pub fn draw(&mut self, c: &mut Canvas) {
         c.raised(self.r);
         c.fill(R::new(self.r.x + EDGE, self.r.y + EDGE, self.r.w - 2 * EDGE, BAR - 2), SELECT);
-        c.styled(self.r.x + 9, self.r.y + EDGE, self.title, 0xffffff, true);
+        c.styled(self.r.x + 9, self.r.y + EDGE, &self.title, 0xffffff, true);
         let (left, top) = (self.r.x + EDGE, self.r.y + EDGE + BAR);
         let seen = c.clipped(R::new(left, top, WIDTH, HEIGHT));
         if seen.empty() {
