@@ -65,6 +65,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Outline", "", "view.outline"),
             LINE,
             item("&Ruler", "", "ui:ruler"),
+            item("Dra&wing Toolbar", "", "ui:drawing"),
             item("&Header", "", "insert.editHeader"),
             item("&Footer", "", "insert.editFooter"),
             item("&Close Header and Footer", "", "insert.closeHeader"),
@@ -72,7 +73,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("Formatting &Marks", "Ctrl+Shift+8", "view.marks"),
             item("Fi&eld Codes", "Alt+F9", "view.fieldCodes"),
             LINE,
-            item("Fit Page &Width", "", "ui:fitWidth"),
+            item("Fi&t Page Width", "", "ui:fitWidth"),
             item("&Zoom...", "", "ui:zoom"),
         ],
     },
@@ -92,7 +93,8 @@ pub(super) const MENUS: [Menu; 9] = [
             item("Table &of Contents", "", "references.toc"),
             LINE,
             item("&Picture...", "", "ui:picture"),
-            item("Te&xt Box", "", r#"insert.textBox {"text":"Text"}"#),
+            item("S&hape...", "", "ui:shapeList"),
+            item("Te&xt Box", "", "ui:draw:textBox"),
             item("Fi&le...", "", "ui:insertFile"),
             LINE,
             item("Boo&kmark...", "", "ui:bookmark"),
@@ -113,6 +115,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Drop Cap", "", "insert.dropCap"),
             item("Change Cas&e", "Shift+F3", "format.changeCase"),
             LINE,
+            item("Ob&ject...", "", "ui:object"),
             item("&Style...", "", "ui:style"),
             item("C&opy Formatting", "Ctrl+Shift+C", "edit.copyFormat"),
             item("Paste Fo&rmatting", "", "edit.pasteFormat"),
@@ -175,6 +178,17 @@ pub(super) const CONTEXT: &[Item] = &[
     item("&Numbering", "", "para.numbering"),
 ];
 
+/// The same for a picture, shape or text box.
+pub(super) const OBJECT_CONTEXT: &[Item] = &[
+    item("Cu&t", "Ctrl+X", "edit.cut"),
+    item("&Copy", "Ctrl+C", "edit.copy"),
+    item("&Paste", "Ctrl+V", "ui:paste"),
+    item("Cle&ar", "Del", "text.delete"),
+    LINE,
+    item("&Rotate", "", "arrange.rotate"),
+    item("Ob&ject...", "", "ui:object"),
+];
+
 pub(super) enum Tool {
     Button {
         icon: &'static Icon,
@@ -203,7 +217,7 @@ const fn combo(tip: &'static str, act: &'static str, w: i32) -> Tool {
     Tool::Combo { tip, act, w }
 }
 
-pub(super) const BARS: [&[Tool]; 2] = [
+pub(super) const BARS: [&[Tool]; 3] = [
     &[
         tool(&icons::NEW, "New (Ctrl+N)", "ui:new"),
         tool(&icons::OPEN, "Open (Ctrl+O)", "ui:open"),
@@ -224,6 +238,7 @@ pub(super) const BARS: [&[Tool]; 2] = [
         tool(&icons::TABLE, "Insert table", "ui:table"),
         tool(&icons::COLUMNS, "Columns", "ui:columns"),
         tool(&icons::PICTURE, "Insert picture", "ui:picture"),
+        tool(&icons::DRAWING, "Show or hide the Drawing toolbar", "ui:drawing"),
         Tool::Gap,
         tool(&icons::FIND, "Find (Ctrl+F)", "ui:find"),
         tool(&icons::MARKS, "Show or hide formatting marks (Ctrl+Shift+8)", "view.marks"),
@@ -251,6 +266,22 @@ pub(super) const BARS: [&[Tool]; 2] = [
         tool(&icons::HIGHLIGHT, "Highlight", "ui:highlightList"),
         tool(&icons::COLOR, "Font color", "ui:colorList"),
     ],
+    &[
+        combo("More shapes", "ui:shapeList", 130),
+        Tool::Gap,
+        tool(&icons::LINE, "Line", "ui:draw:line"),
+        tool(&icons::ARROW, "Arrow", "ui:draw:lineArrow"),
+        tool(&icons::RECTANGLE, "Rectangle", "ui:draw:rectangle"),
+        tool(&icons::OVAL, "Oval", "ui:draw:ellipse"),
+        tool(&icons::TEXT_BOX, "Text Box", "ui:draw:textBox"),
+        Tool::Gap,
+        tool(&icons::BUCKET, "Fill color", "ui:fillList"),
+        tool(&icons::PEN, "Line color", "ui:lineList"),
+        tool(&icons::WEIGHTS, "Line width", "ui:weightList"),
+        Tool::Gap,
+        tool(&icons::ROTATE, "Rotate right", "arrange.rotate"),
+        tool(&icons::SIZE, "Size and position", "ui:object"),
+    ],
 ];
 
 /// Command and parameters of an engine action.
@@ -266,7 +297,7 @@ pub(super) fn access<'a>(mut labels: impl Iterator<Item = &'a str>, key: char) -
 
 #[cfg(test)]
 mod tests {
-    use super::{BARS, CONTEXT, MENUS, Tool, access, parse};
+    use super::{BARS, CONTEXT, MENUS, OBJECT_CONTEXT, Tool, access, parse};
     use crate::lang::tests::indonesian;
 
     #[test]
@@ -283,6 +314,7 @@ mod tests {
         unique(MENUS.iter().map(|m| word(m.title)).collect());
         MENUS.iter().for_each(|m| labels(m.items));
         labels(CONTEXT);
+        labels(OBJECT_CONTEXT);
         for tool in BARS.iter().copied().flatten() {
             if let Tool::Button { tip, .. } | Tool::Combo { tip, .. } = tool {
                 word(tip);

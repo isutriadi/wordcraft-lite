@@ -314,6 +314,10 @@ impl Form {
         self.fields.iter().find(|f| f.id == id).map(Field::value).unwrap_or_default()
     }
 
+    pub fn has_button(&self, index: usize, label: &str) -> bool {
+        self.buttons.get(index) == Some(&label)
+    }
+
     pub fn on(&self, id: &str) -> bool {
         self.get(id) == "true"
     }

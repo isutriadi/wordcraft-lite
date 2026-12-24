@@ -19,6 +19,8 @@ const ITEM_H: i32 = 20;
 const LINE_ITEM_H: i32 = 8;
 /// Widths of the status bar's boxes: page, count, height, line, tracking, overtype, message.
 const CELLS: [i32; 7] = [112, 54, 78, 112, 38, 38, 0];
+/// The toolbar that can be hidden.
+const DRAWING: usize = 2;
 /// Points in a centimetre at 100%.
 const CM: f32 = 72.0 / 2.54;
 /// Indents snap to quarter centimetres.
@@ -99,7 +101,13 @@ fn step(entries: &[Entry], from: Option<usize>, back: bool) -> Option<usize> {
 
 impl App {
     fn top(&self) -> i32 {
-        MENU_H + BAR_H * BARS.len() as i32
+        MENU_H + BAR_H * DRAWING as i32
+    }
+
+    /// The Drawing toolbar, under the page as in the classic window.
+    fn foot(&self) -> R {
+        let h = if self.drawing { BAR_H } else { 0 };
+        R::new(0, self.c.h - STATUS_H - h, self.c.w, h)
     }
 
     fn ruler_rect(&self) -> R {
@@ -123,25 +131,27 @@ impl App {
         let w = self.c.w - SCROLL;
         let page = self.s.layout().pages.iter().map(|p| p.w).fold(0.0, f32::max);
         let wide = !self.fit && page * self.view.scale() + 24.0 > w as f32;
-        R::new(0, y, w, self.c.h - STATUS_H - y - if wide { SCROLL } else { 0 })
+        R::new(0, y, w, self.foot().y - y - if wide { SCROLL } else { 0 })
     }
 
     fn tool_rect(&self, bar: usize, index: usize) -> R {
         let x = 4 + BARS[bar][..index].iter().map(tool_width).sum::<i32>();
-        R::new(x, MENU_H + bar as i32 * BAR_H + 1, tool_width(&BARS[bar][index]), BAR_H - 2)
+        let y = if bar == DRAWING { self.foot().y } else { MENU_H + bar as i32 * BAR_H };
+        R::new(x, y + 1, tool_width(&BARS[bar][index]), BAR_H - 2)
     }
 
-    fn tools() -> impl Iterator<Item = (usize, usize, &'static Tool)> {
-        BARS.iter().enumerate().flat_map(|(b, bar)| bar.iter().enumerate().map(move |(i, t)| (b, i, t)))
+    fn tools(&self) -> impl Iterator<Item = (usize, usize, &'static Tool)> + use<> {
+        let shown = if self.drawing { BARS.len() } else { DRAWING };
+        BARS.iter().enumerate().take(shown).flat_map(|(b, bar)| bar.iter().enumerate().map(move |(i, t)| (b, i, t)))
     }
 
     pub(super) fn tool_at(&self, x: i32, y: i32) -> Option<(usize, usize)> {
-        Self::tools().find(|(b, i, t)| !matches!(t, Tool::Gap) && self.tool_rect(*b, *i).has(x, y)).map(|(b, i, _)| (b, i))
+        self.tools().find(|(b, i, t)| !matches!(t, Tool::Gap) && self.tool_rect(*b, *i).has(x, y)).map(|(b, i, _)| (b, i))
     }
 
     pub(super) fn find_tool(&self, name: &str) -> Option<((usize, usize), R)> {
         let wanted = |t: &Tool| matches!(t, Tool::Button { act, .. } | Tool::Combo { act, .. } if act.strip_prefix("ui:") == Some(name));
-        Self::tools().find(|(_, _, t)| wanted(t)).map(|(b, i, _)| ((b, i), self.tool_rect(b, i)))
+        self.tools().find(|(_, _, t)| wanted(t)).map(|(b, i, _)| ((b, i), self.tool_rect(b, i)))
     }
 
     /// Light up the toolbar control under the pointer or keyboard.
@@ -158,13 +168,13 @@ impl App {
 
     pub(super) fn bar_key(&mut self, key: u32) -> Result<()> {
         let (b, i) = self.tool.unwrap_or((0, 0));
-        let stops: Vec<_> = Self::tools().filter(|t| !matches!(t.2, Tool::Gap)).map(|t| (t.0, t.1)).collect();
+        let stops: Vec<_> = self.tools().filter(|t| !matches!(t.2, Tool::Gap)).map(|t| (t.0, t.1)).collect();
         let at = stops.iter().position(|s| *s == (b, i)).unwrap_or(0);
         match key {
             form::LEFT => self.point_at(stops.get((at + stops.len() - 1) % stops.len()).copied()),
             form::RIGHT | form::TAB => self.point_at(stops.get((at + 1) % stops.len()).copied()),
-            form::UP => self.point_at(Some((0, 0))),
-            form::DOWN => self.point_at(Some((1, 0))),
+            form::UP => self.point_at(Some((b.saturating_sub(1), 0))),
+            form::DOWN => self.point_at(Some((stops.iter().map(|s| s.0).max().unwrap_or(0).min(b + 1), 0))),
             form::ENTER | form::PAD_ENTER | 0x20 => return self.press_tool(b, i),
             _ => {
                 self.on_bar = false;
@@ -188,6 +198,7 @@ impl App {
         let ticked = |act: &str| match act {
             "view.marks" => self.s.view.marks,
             "ui:ruler" => self.s.view.ruler,
+            "ui:drawing" => self.drawing,
             "ui:fitWidth" => self.fit,
             "review.trackChanges" => self.s.doc.settings.track_changes,
             _ => false,
@@ -199,6 +210,7 @@ impl App {
                 keys: i.keys,
                 act: i.act.to_owned(),
                 gray: match i.act {
+                    "ui:object" => self.object_rect().is_none() && !self.in_text_box(),
                     "ui:splitCells" | "ui:tableProperties" => self.s.why_disabled("table.selectTable").is_some(),
                     act => !act.is_empty() && !act.starts_with("ui:") && self.s.why_disabled(menu::parse(act).0).is_some(),
                 },
@@ -240,7 +252,7 @@ impl App {
     }
 
     pub(super) fn context(&mut self, x: i32, y: i32) {
-        let entries = self.entries(menu::CONTEXT);
+        let entries = self.entries(if self.object_rect().is_some() { menu::OBJECT_CONTEXT } else { menu::CONTEXT });
         self.show_menu(None, entries, x, y);
     }
 
@@ -469,7 +481,7 @@ impl App {
             let track = R::new(area.right(), area.y + SCROLL, SCROLL, area.h - 2 * SCROLL);
             let size = if h <= area.h { track.h } else { size(track.h, h) };
             (track, R::new(track.x, track.y + place(track.h, size, self.view.scroll.1, h, area.h), SCROLL, size))
-        } else if self.c.h - STATUS_H > area.bottom() {
+        } else if self.foot().y > area.bottom() {
             let track = R::new(area.x + SCROLL, area.bottom(), area.w - 2 * SCROLL, SCROLL);
             let size = if w <= area.w { track.w } else { size(track.w, w) };
             (track, R::new(track.x + place(track.w, size, self.view.scroll.0, w, area.w), track.y, size, SCROLL))
@@ -482,7 +494,7 @@ impl App {
 
     pub(super) fn sync_bars(&mut self) -> Result<()> {
         let faces = self.new_faces();
-        for (b, i, _) in Self::tools() {
+        for (b, i, _) in self.tools() {
             if self.faces.get(b).and_then(|f| f.get(i)) != faces.get(b).and_then(|f| f.get(i)) {
                 self.mark(self.tool_rect(b, i));
             }
@@ -510,6 +522,7 @@ impl App {
                     "ui:zoomList" => format!("{:.0}%", self.view.zoom * 100.0),
                     "ui:styleList" => text("styleName"),
                     "ui:fontList" => text("font"),
+                    "ui:shapeList" => tr("AutoShapes").to_owned(),
                     _ => state["size"].as_f64().map(form::number).unwrap_or_default(),
                 };
                 Face { text, ..Face::default() }
@@ -525,10 +538,13 @@ impl App {
                     "para.alignRight" => aligned(wordcraft_doc::props::Align::Right),
                     "para.justify" => aligned(wordcraft_doc::props::Align::Justify),
                     "view.marks" => self.s.view.marks,
+                    "ui:drawing" => self.drawing,
+                    _ if act.starts_with("ui:draw:") => self.brush == act.strip_prefix("ui:draw:"),
                     "edit.formatPainter" => self.s.painter.is_some(),
                     _ => false,
                 };
-                let gray = matches!(*act, "edit.undo" | "edit.redo" | "edit.cut" | "edit.copy") && self.s.why_disabled(act).is_some();
+                let gray =
+                    matches!(*act, "edit.undo" | "edit.redo" | "edit.cut" | "edit.copy" | "arrange.rotate") && self.s.why_disabled(act).is_some();
                 Face { text: String::new(), down, gray }
             }
         };
@@ -599,7 +615,7 @@ impl App {
 
     fn scroll_bars(&self, down: bool) -> R {
         let area = self.view.area;
-        if down { R::new(area.right(), area.y, SCROLL, area.h) } else { R::new(area.x, area.bottom(), self.c.w, SCROLL) }
+        if down { R::new(area.right(), area.y, SCROLL, area.h) } else { R::new(area.x, area.bottom(), self.c.w, self.foot().y - area.bottom()) }
     }
 
     // ---- Painting ----
@@ -625,7 +641,7 @@ impl App {
 
     fn draw(&mut self, r: R) {
         let touches = |a: R| !a.cut(r).empty();
-        if touches(R::new(0, 0, self.c.w, self.top())) {
+        if touches(R::new(0, 0, self.c.w, self.top())) || touches(self.foot()) {
             self.draw_bars();
         }
         if touches(self.ruler_rect()) {
@@ -637,6 +653,9 @@ impl App {
                 self.c.invert(*s);
             }
             self.c.invert(self.caret);
+            let old = self.c.clip(self.view.area.cut(r));
+            self.frame.draw(&mut self.c);
+            self.c.clip(old);
         }
         for down in [true, false] {
             if touches(self.scroll_bars(down)) {
@@ -662,6 +681,7 @@ impl App {
     fn draw_bars(&mut self) {
         let w = self.c.w;
         self.c.fill(R::new(0, 0, w, self.top()), FACE);
+        self.c.fill(self.foot(), FACE);
         let open = match &self.popup {
             Some(Popup::Menu { index, .. }) => *index,
             _ => None,
@@ -676,11 +696,12 @@ impl App {
             };
             self.c.access(r.x + 7, r.y + 1, tr(m.title), ink);
         }
-        for b in 0..BARS.len() as i32 {
+        for b in 0..DRAWING as i32 {
             self.c.fill(R::new(0, MENU_H + b * BAR_H - 1, w, 1), SHADE);
             self.c.fill(R::new(0, MENU_H + b * BAR_H, w, 1), LIGHT);
         }
-        for (b, i, tool) in Self::tools() {
+        self.c.fill(R { h: self.foot().h.min(1), ..self.foot() }, LIGHT);
+        for (b, i, tool) in self.tools() {
             let r = self.tool_rect(b, i);
             let face = self.faces.get(b).and_then(|f| f.get(i)).cloned().unwrap_or_default();
             let hot = self.tool == Some((b, i));

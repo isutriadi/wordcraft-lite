@@ -2,8 +2,8 @@
 use x11rb::connection::{Connection, RequestConnection};
 use x11rb::protocol::xproto::ImageOrder;
 use x11rb::protocol::xproto::{
-    Atom, AtomEnum, ConnectionExt, CreateGCAux, CreateWindowAux, EventMask, GetKeyboardMappingReply, ImageFormat, KeyButMask, KeyPressEvent,
-    PropMode, SELECTION_NOTIFY_EVENT, SelectionNotifyEvent, SelectionRequestEvent, WindowClass,
+    Atom, AtomEnum, ChangeWindowAttributesAux, ConnectionExt, CreateGCAux, CreateWindowAux, EventMask, GetKeyboardMappingReply, ImageFormat,
+    KeyButMask, KeyPressEvent, PropMode, SELECTION_NOTIFY_EVENT, SelectionNotifyEvent, SelectionRequestEvent, WindowClass,
 };
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
@@ -39,6 +39,7 @@ pub(super) struct Window {
     first_key: u8,
     offered: Option<String>,
     title: String,
+    cursor: u16,
 }
 
 impl Window {
@@ -83,7 +84,22 @@ impl Window {
         conn.change_property32(PropMode::REPLACE, win, atoms.protocols, AtomEnum::ATOM, &[atoms.delete])?;
         conn.create_gc(gc, win, &CreateGCAux::new().graphics_exposures(0))?.check()?;
         let keys = conn.get_keyboard_mapping(first_key, count)?.reply()?;
-        Ok(Self { conn, win, gc, depth: root.root_depth, bytes, pad, swap, masks, atoms, keys, first_key, offered: None, title: String::new() })
+        Ok(Self {
+            conn,
+            win,
+            gc,
+            depth: root.root_depth,
+            bytes,
+            pad,
+            swap,
+            masks,
+            atoms,
+            keys,
+            first_key,
+            offered: None,
+            title: String::new(),
+            cursor: 0,
+        })
     }
 
     pub fn show(&mut self) -> Result<()> {
@@ -99,6 +115,28 @@ impl Window {
             self.conn.change_property8(PropMode::REPLACE, self.win, self.atoms.title, self.atoms.utf8, title.as_bytes())?;
             title.clone_into(&mut self.title);
         }
+        Ok(())
+    }
+
+    /// Use a shape of the X11 cursor font, or the desktop's own for 0.
+    pub fn cursor(&mut self, shape: u16) -> Result<()> {
+        if self.cursor == shape {
+            return Ok(());
+        }
+        self.cursor = shape;
+        let mut id = x11rb::NONE;
+        if shape != 0 {
+            let font = self.conn.generate_id()?;
+            id = self.conn.generate_id()?;
+            self.conn.open_font(font, b"cursor")?;
+            self.conn.create_glyph_cursor(id, font, font, shape, shape + 1, 0, 0, 0, 0xffff, 0xffff, 0xffff)?.ignore_error();
+            self.conn.close_font(font)?;
+        }
+        self.conn.change_window_attributes(self.win, &ChangeWindowAttributesAux::new().cursor(id))?.ignore_error();
+        if id != x11rb::NONE {
+            self.conn.free_cursor(id)?.ignore_error();
+        }
+        self.conn.flush()?;
         Ok(())
     }
 

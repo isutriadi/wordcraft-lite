@@ -38,6 +38,8 @@ Pasang font bermetrik sama dengan Times New Roman, Arial dan Courier New. Di Alp
 - **Bahasa.** Mulai v0.12.0 menu, dialog dan pesan mode halaman berbahasa Indonesia, atau Inggris bila `LC_ALL`, `LC_MESSAGES` atau `LANG` diawali `en`. Istilah umum berasal dari `ruztpi-text`, sisanya dari [`lang/id.txt`](../../apps/wordcraft-lite/lang/id.txt). Pesan galat dari mesin dokumen, nama gaya, mode `--direct` dan `--classic` tetap berbahasa Inggris.
 - **Keyboard.** F10 atau Alt+huruf membuka menu, F6 memilih bilah alat, Shift+F10 membuka menu konteks. Help → Keyboard Shortcuts memuat pintasan lain. Di dalam dialog gunakan Tab, panah, Spasi, Enter dan Esc.
 - **Halaman.** Kertas bawaan mengikuti lokal, atau A4 jika lokal kosong. File → Page Setup menyediakan A4, F4 215 × 330 mm, Letter, Legal, A5 dan A3. Klik dua kali di atas atau di bawah badan halaman untuk mengedit kop dan kaki.
+- **Gambar dan bentuk.** Mulai v0.13.0 klik gambar, bentuk atau tepi kotak teks untuk memilihnya. Tarik kotak kecil di tepinya untuk mengubah ukuran dan tarik badannya untuk memindahkan. Sudut gambar menjaga proporsi, dan untuk bentuk tahan Shift. Gambar yang sebaris dengan teks berpindah di dalam teks. Pilih letak lain lewat Format → Object atau klik dua kali. Panah menggeser objek yang mengambang 6 poin, dengan Ctrl 1 poin.
+- **Bilah gambar bentuk.** Bilah di bawah halaman berisi garis, panah, persegi, elips, kotak teks dan dua belas bentuk lain, serta warna isi, warna garis, tebal garis dan putar. Pilih alat lalu seret di halaman. Tanpa tetikus, F6 lalu panah memilih alat dan Enter memasang ukuran baku. View → Drawing Toolbar menyembunyikan bilah ini.
 - **Penggaris.** Seret segitiga atas untuk baris pertama dan segitiga bawah untuk inden kiri atau kanan. Klik di antara keduanya untuk memasang tab.
 - **Zoom.** Lebar halaman menyesuaikan jendela sampai 100%. Ctrl+roda atau kotak zoom memilih 25–400%.
 - **Papan klip.** Salin-tempel di dalam WordCraft membawa format dan tabel. Aplikasi X11 lain menerima dan memberi teks polos, paling banyak 1 MiB sekali tempel.
@@ -46,12 +48,13 @@ Batas saat ini:
 
 - Pemeriksaan ejaan hanya memuat kamus bahasa Inggris dan berjalan saat diminta.
 - Komentar dapat ditambahkan, tetapi isinya belum dapat dibaca di jendela.
-- Gambar, bentuk dan kotak teks tampil di halaman, tetapi belum dapat digeser atau diubah ukurannya dengan tetikus.
+- Memutar objek memakai tombol putar 90 derajat atau isian derajat di Format → Object, belum dengan menarik.
+- Memotong gambar, mengelompokkan objek dan teks di dalam bentuk selain kotak teks belum tersedia di jendela.
 - Dialog gaya hanya menerapkan gaya yang ada.
 - Belum ada simpan otomatis, dukungan pembaca layar, IME atau komposisi tombol mati.
 - Pengaturan seperti zoom dan AutoCorrect kembali ke bawaan setiap kali aplikasi dibuka.
 
-Uji [page-window.sh](page-window.sh) mengetik, memformat, membuat tabel, menyimpan, membuka ulang dan mengekspor PDF tanpa GLX, lalu memastikan proses tidak memakai CPU saat diam.
+Uji [page-window.sh](page-window.sh) mengetik, memformat, membuat tabel, menggambar dan menarik bentuk, menyimpan, membuka ulang dan mengekspor PDF tanpa GLX, lalu memastikan proses tidak memakai CPU saat diam.
 
 ## Mode draf X11 langsung
 

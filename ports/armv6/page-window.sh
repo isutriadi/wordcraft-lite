@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Page mode without GL: type, format, add a table, save, reopen and export.
+# Page mode without GL: type, format, add a table, draw a shape, save, reopen and export.
 # Usage: page-window.sh [runner...] <wordcraft-lite>
 set -euo pipefail
 dir=$(mktemp -d)
@@ -40,6 +40,16 @@ wait_for laporan.docx
 xdotool key ctrl+w ctrl+o End Return
 xdotool key ctrl+End
 xdotool type 'Akhir'
+# Draw a rectangle with the Drawing toolbar, then pull its corner to 150 x 100 pixels.
+drag() {
+  xdotool mousemove --window "$win" "$1" "$2" mousedown 1 mousemove --window "$win" "$3" "$4" mouseup 1
+}
+# Hold the program meanwhile: on a slow device all of this waits in one batch.
+kill -STOP "$pid"
+xdotool mousemove --window "$win" 206 525 click 1
+drag 500 360 580 400
+drag 580 400 650 460
+kill -CONT "$pid"
 xdotool key F12
 xdotool type 'salinan.docx'
 xdotool key Return
@@ -61,8 +71,11 @@ for path, last in [('laporan.docx', ''), ('salinan.docx', 'Akhir')]:
     assert paragraphs[0].find(f'{w}r/{w}rPr/{w}b') is not None, path
     rows = body.findall(f'{w}tbl/{w}tr')
     assert [[text(c) for c in r.findall(w + 'tc')] for r in rows] == [['Nama', 'Jumlah', ''], ['', '', '']], path
+drawing = '{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}'
+sizes = [(int(e.get('cx')), int(e.get('cy'))) for e in body.iter(drawing + 'extent')]
+assert len(sizes) == 1 and abs(sizes[0][0] / sizes[0][1] - 1.5) < 0.05, sizes
 assert open('salinan.pdf', 'rb').read(5) == b'%PDF-'
-print('Page mode: DOCX and PDF hold the typed text, formatting and table')
+print('Page mode: DOCX and PDF hold the typed text, formatting, table and shape')
 PY
 if [[ -n ${PAGE_PREVIEW:-} ]]; then import -window "$win" "$PAGE_PREVIEW"; fi
 grep -E '^(Vm(RSS|HWM)|RssAnon):' "/proc/$pid/status"
@@ -76,4 +89,4 @@ idle=$(($(ticks) - before))
 test "$idle" -le 2 || { echo "Busy while idle: $idle ticks" >&2; exit 1; }
 xdotool key alt+F4
 wait "$pid"
-echo 'Page mode: typing, table, save, reopen, PDF and idle checks passed without GL'
+echo 'Page mode: typing, table, shape, save, reopen, PDF and idle checks passed without GL'

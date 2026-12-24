@@ -199,6 +199,16 @@ impl Canvas {
         }
     }
 
+    /// A line that shows on any background. Drawing it again takes it away.
+    pub fn invert_line(&mut self, a: (i32, i32), b: (i32, i32)) {
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let steps = dx.abs().max(dy.abs()).max(1);
+        let along = |d: i32, i: i32| (i64::from(d) * i64::from(i) / i64::from(steps)) as i32;
+        for i in 0..steps {
+            self.invert(R::new(a.0 + along(dx, i), a.1 + along(dy, i), 1, 1));
+        }
+    }
+
     /// One-pixel box, light on two sides and dark on the others.
     pub fn edge(&mut self, r: R, top: u32, bottom: u32) {
         self.fill(R::new(r.x, r.y, r.w, 1), top);
