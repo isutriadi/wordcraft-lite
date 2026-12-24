@@ -16,14 +16,20 @@ done
 test -n "$win"
 xdotool windowfocus --sync "$win"
 echo "X11 window $win is visible"
-sleep 10
-xdotool type --delay 150 'Alpine ARMv6'
+# Xvfb has no window manager. Give Mesa time to present the first frame,
+# then explicitly focus the multi-line editor on the paper.
+xdotool getwindowgeometry "$win"
+sleep 15
+xdotool mousemove --window "$win" 200 245
+sleep 2
+xdotool click 1
 sleep 5
-xdotool key ctrl+l
-sleep 4
-xdotool key ctrl+a
+xdotool type --delay 300 'Alpine ARMv6'
+sleep 8
+xdotool key --delay 200 ctrl+l
+sleep 6
 xdotool type --delay 250 'check.txt'
-sleep 4
+sleep 5
 xdotool key ctrl+s
 for attempt in {1..40}; do
   kill -0 "$pid" || { wait "$pid"; exit 1; }
@@ -31,5 +37,6 @@ for attempt in {1..40}; do
   sleep 1
 done
 ls -l
+if [[ -f check.txt ]]; then od -c check.txt; fi
 printf 'Alpine ARMv6' | cmp - "$dir/check.txt"
 echo "ARM1176 musl X11 edit and save passed"
