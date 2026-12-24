@@ -44,9 +44,12 @@ xdotool type 'Akhir'
 drag() {
   xdotool mousemove --window "$win" "$1" "$2" mousedown 1 mousemove --window "$win" "$3" "$4" mouseup 1
 }
+# Hold the program meanwhile: on a slow device all of this waits in one batch.
+kill -STOP "$pid"
 xdotool mousemove --window "$win" 206 525 click 1
 drag 500 360 580 400
 drag 580 400 650 460
+kill -CONT "$pid"
 xdotool key F12
 xdotool type 'salinan.docx'
 xdotool key Return

@@ -1085,6 +1085,8 @@ impl App {
             let reply = self.form.as_mut().map_or(Reply::Stay, |f| f.press(x, y, count == 2, window));
             return self.reply(reply);
         }
+        // Events still in the same batch, such as a shape just drawn, change what is under the pointer.
+        self.sync()?;
         self.on_bar = false;
         self.notice.clear();
         self.touched = true;
