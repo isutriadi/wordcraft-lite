@@ -94,7 +94,21 @@ impl Screen {
         conn.create_gc(gc, win, &CreateGCAux::new().font(font))?.check()?;
         conn.map_window(win)?;
         conn.flush()?;
-        Ok(Self { conn, win, gc, protocol, delete, masks, width: 760, height: 520, cell, fonts, strip_state: (None, false), painted: Vec::new(), footer: String::new() })
+        Ok(Self {
+            conn,
+            win,
+            gc,
+            protocol,
+            delete,
+            masks,
+            width: 760,
+            height: 520,
+            cell,
+            fonts,
+            strip_state: (None, false),
+            painted: Vec::new(),
+            footer: String::new(),
+        })
     }
 
     pub fn invalidate(&mut self) {
@@ -125,7 +139,10 @@ impl Screen {
     }
 
     pub fn zoom(&mut self, larger: bool) -> Result<bool> {
-        let next = self.fonts.iter().filter(|(width, _)| if larger { *width > self.cell } else { *width < self.cell })
+        let next = self
+            .fonts
+            .iter()
+            .filter(|(width, _)| if larger { *width > self.cell } else { *width < self.cell })
             .min_by_key(|f| f.0.abs_diff(self.cell));
         let Some(&(width, font)) = next else { return Ok(false) };
         self.conn.change_gc(self.gc, &ChangeGCAux::new().font(font))?;

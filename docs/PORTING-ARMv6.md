@@ -12,6 +12,17 @@ Pada Alpine armhf 3.25.1, v0.6.1 berhasil menampilkan editor dan menerima input,
 
 Mulai v0.7.0 jalur ARM bawaan menggunakan X11 langsung lewat x11rb. Mode ini menunggu peristiwa X11, menggabungkan hingga 64 peristiwa per putaran, dan memperbarui baris tampilan yang berubah. Ulangi pengujian dengan --classic sebagai kontrol. Catat RSS, CPU selama 30 detik diam dan saat mengetik satu paragraf, jeda sampai huruf muncul, karakter hilang dan hasil buka ulang. Periksa pada RAM fisik 256 MB dan 512 MB. Jangan menggunakan RSS QEMU sebagai RSS aplikasi di Pi.
 
+### Hasil Pi fisik dan arah v0.8.0
+
+Pada 24 Desember 2026 pengguna mengonfirmasi pengetikan v0.7.0 lancar. Dalam satu sampel top saat terminal berada di depan, proses wc7 memakai RSS 2.876 KiB (2,81 MiB) dengan CPU 0%. Sampel ini tidak mengukur beban saat mengetik, memori Xorg atau puncak saat membaca DOCX. Pengujian pada RAM fisik 256 MB tetap diperlukan.
+
+Pertahankan X11 langsung sebagai jalur utama. Untuk antarmuka gunakan susunan menu, bilah alat, penggaris dan status pada [panduan Word 98, bagian Viewing the Word Window](https://vintageapple.org/macbooks/pdf/Microsoft_Office_98_at_a_Glance_Macintosh_Edition_1998.pdf#page=71) sebagai referensi fungsi. Semua ikon digambar sendiri. Gunakan palet RGB565 dan uji visual 16-bit serta 24-bit. Jangan tambahkan PNG atau JPG sebagai ikon.
+
+1. Tahap v0.8.0 mencakup bilah perintah, hitung kata, penggaris kolom dan ukuran huruf layar. Ulangi uji ketik, diam, buka dan simpan seperti pada versi pembanding.
+2. Berikutnya uji format karakter per seleksi (tebal dan garis bawah dahulu), termasuk undo, perubahan posisi seleksi setelah menyunting, dan buka ulang DOCX.
+3. Lanjutkan dengan pilihan font dokumen, ukuran dalam poin, miring dan perataan paragraf. Periksa dukungan font pada X11 minimal sebelum menampilkan kontrol.
+4. Pertimbangkan margin dan ukuran kertas sesudah pengukuran pada kedua kapasitas RAM. Penggaris kolom sekarang belum menyatakan ukuran cetak.
+
 ## Keputusan awal
 
 - Sasaran minimum adalah Raspberry Pi ARMv6 dengan **RAM fisik 256 MB untuk seluruh sistem**. Ulangi pengujian pada 512 MB. Uji satu aplikasi aktif dahulu.

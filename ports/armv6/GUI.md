@@ -33,6 +33,14 @@ Jalankan `./wordcraft-lite --direct` pada desktop atau ARM. Judulnya **WordCraft
 - Batas draf 65.536 karakter. **DOCX hanya teks**, tanpa gaya, gambar atau tabel. Simpan dengan nama baru. Untuk format gunakan `--classic` sejak membuka sumber.
 - Pemetaan keyboard memakai grup X11 pertama tanpa IME atau komposisi. Tampilan font inti terbatas pada Latin-1. Karakter di luar jangkauan tampil sebagai tanda tanya, teks aslinya tetap disimpan. Belum ada dukungan pembaca layar pada mode ini.
 
+### Menu dan ikon X11 mulai v0.8.0
+
+- Klik **File**, **Edit**, **View** atau **Tools**. F10 membuka menu. Gunakan panah kiri/kanan untuk berpindah menu, atas/bawah untuk memilih, Enter untuk menjalankan dan Esc untuk kembali mengetik.
+- F6 memilih bilah alat. Gunakan panah untuk melihat nama perintah dan pintasan di bilah status. Urutan ikon dari kiri adalah New, Open, Save As, Cut, Copy, Paste, Undo, Redo, Find dan Word Count.
+- **Tools → Word Count** atau Ctrl+G menghitung kata dan karakter seleksi. Jika tidak ada seleksi, perhitungan mencakup seluruh teks. Kata dipisahkan oleh spasi putih.
+- **View → Ruler** atau Ctrl+R mengubah visibilitas penggaris kolom. **Smaller Text** dan **Larger Text** (Ctrl+minus dan Ctrl+plus atau Ctrl+=) memilih lebar sel font layar. Pilihan mengikuti font X11 yang tersedia (6x13, 8x13, 9x15, 10x20 atau fixed). Jika hanya satu tersedia, bilah status menjelaskannya. Tindakan ini tidak mengubah isi atau ukuran huruf dalam dokumen.
+- X11 menggambar ikon asli 16 × 16 dari indeks palet 4 bit (128 bita per desain). Kode menggabungkan piksel sewarna per baris dan mengirim kelompok persegi panjang per warna. Redo memakai pencerminan Undo. Tidak ada berkas gambar untuk ikon. Palet RGB565 dipetakan ke visual TrueColor X11, tanpa mengubah konfigurasi kedalaman warna desktop.
+
 ## Mode klasik dengan pemformatan
 
 Jalankan `./wordcraft-lite --classic` untuk memakai bilah format dan dialog di bawah. Ini juga mode bawaan desktop x86_64.

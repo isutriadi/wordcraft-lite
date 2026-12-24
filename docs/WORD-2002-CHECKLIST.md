@@ -1,5 +1,7 @@
 # WordCraft Lite dibandingkan dengan Word 2002 (Office XP)
 
+**Pembaruan 24 Desember 2026.** Matriks ini tetap menjadi arsip pembanding. Fitur mode X11 langsung dipilih bertahap mengikuti [prioritas dan referensi antarmuka](PORTING-ARMv6.md) dengan [panduan perintah](../ports/armv6/GUI.md). Fitur pemformatan mode klasik tidak otomatis tersedia pada mode ringan.
+
 Penilaian awal 19 Desember 2026 • [Panduan GUI](../ports/armv6/GUI.md) • [Target Raspberry Pi](PORTING-ARMv6.md)
 
 Gunakan matriks ini saat memilih pekerjaan, menguji build dan mencatat kemajuan. Ruang lingkupnya editor Linux `apps/wordcraft-lite`. Fitur aplikasi WordCraft lengkap, CLI, Excel dan PowerPoint tidak masuk hitungan. [Katalog WordCraft utama](target-app-parity.md) membahas produk yang berbeda.
