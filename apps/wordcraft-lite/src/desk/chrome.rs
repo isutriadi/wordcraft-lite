@@ -5,6 +5,7 @@ use wordcraft_doc::StoryRef;
 use super::canvas::{Canvas, DARK, FACE, INK, LIGHT, R, SELECT, SHADE};
 use crate::lang::{fill, tr};
 
+use super::colors::Colors;
 use super::form::{self, List};
 use super::menu::{self, BARS, Item, MENUS, Tool};
 use super::{App, Drag};
@@ -37,6 +38,7 @@ pub(super) struct Entry {
 pub(super) enum Popup {
     Menu { index: Option<usize>, entries: Vec<Entry>, sel: Option<usize>, r: R },
     List { act: &'static str, list: List },
+    Colors(Box<Colors>),
 }
 
 impl Popup {
@@ -44,6 +46,7 @@ impl Popup {
         match self {
             Self::Menu { r, .. } => *r,
             Self::List { list, .. } => list.r,
+            Self::Colors(colors) => colors.r,
         }
     }
 }
@@ -295,6 +298,9 @@ impl App {
     }
 
     pub(super) fn popup_key(&mut self, key: u32, typed: Option<char>) -> Result<()> {
+        if self.colors_key(key)? {
+            return Ok(());
+        }
         if matches!(key, form::ESCAPE | 0xffc7) {
             self.close_popup();
             self.on_bar = false;
@@ -328,6 +334,7 @@ impl App {
                     }
                 }
             },
+            Popup::Colors(_) => {}
         }
         self.mark(area);
         Ok(())
@@ -344,6 +351,9 @@ impl App {
     }
 
     pub(super) fn popup_press(&mut self, x: i32, y: i32) -> Result<()> {
+        if self.colors_press(x, y) {
+            return Ok(());
+        }
         if let Some(i) = self.entry_at(x, y) {
             return self.pick(i);
         }
@@ -375,6 +385,9 @@ impl App {
     }
 
     pub(super) fn popup_motion(&mut self, x: i32, y: i32) {
+        if self.colors_motion(x, y) {
+            return;
+        }
         let hit = self.entry_at(x, y);
         let over = if y < MENU_H { (0..MENUS.len()).find(|i| self.title_rect(*i).has(x, y)) } else { None };
         let Some(Popup::Menu { index: Some(_) | None, sel, r, .. }) = &mut self.popup else { return };
@@ -671,7 +684,8 @@ impl App {
         if let Some(files) = self.files.as_mut().filter(|f| touches(f.r)) {
             files.draw(&mut self.c);
         }
-        match &self.popup {
+        match &mut self.popup {
+            Some(Popup::Colors(colors)) if touches(colors.r) => colors.draw(&mut self.c),
             Some(Popup::List { list, .. }) if touches(list.r) => list.draw(&mut self.c),
             Some(Popup::Menu { entries, sel, r, .. }) if touches(*r) => draw_menu(&mut self.c, entries, *sel, *r),
             _ => {}

@@ -2,6 +2,7 @@
 use crate::lang::{fill, tr};
 
 use super::canvas::{Canvas, FACE, INK, LIGHT, R, SELECT, SHADE};
+use super::{colors, dialogs};
 
 pub(super) const LINE_H: i32 = 18;
 const ROW: i32 = 26;
@@ -51,6 +52,19 @@ impl List {
 
     fn shown<'a>(&self, text: &'a str) -> &'a str {
         if self.words { tr(text) } else { text }
+    }
+
+    /// The program's word for `text`, after a sample if it names a colour.
+    fn draw_item(&self, c: &mut Canvas, r: R, text: &str, ink: u32) {
+        let color = if self.words { colors::parse(dialogs::value_of(&dialogs::COLORS, text)) } else { None };
+        let mut left = r.x;
+        if let Some(color) = color {
+            let b = R::new(r.x, r.y + (r.h - 12) / 2, 20, 12);
+            c.fill(b, INK);
+            c.fill(b.inset(1), color);
+            left = b.right() + 5;
+        }
+        c.text_in(R::new(left, r.y, r.right() - left, r.h), self.shown(text), ink);
     }
 
     pub fn lines(&self) -> usize {
@@ -120,7 +134,7 @@ impl List {
             if chosen {
                 c.fill(row, SELECT);
             }
-            c.text_in(R::new(row.x + 4, row.y, row.w - 4, row.h), self.shown(text), if chosen { LIGHT } else { INK });
+            self.draw_item(c, R::new(row.x + 4, row.y, row.w - 4, row.h), text, if chosen { LIGHT } else { INK });
         }
         if many {
             let t = self.track();
@@ -629,7 +643,12 @@ impl Field {
                     c.fill(R::new(inner.x, inner.y, if choice { inner.w } else { w }, inner.h), SELECT);
                 }
                 let old = c.clip(c.clipped(inner));
-                c.text(inner.x + 1 - slide, mid, if choice { self.list.shown(&self.text) } else { &self.text }, if lit { LIGHT } else { INK });
+                let ink = if lit { LIGHT } else { INK };
+                if choice {
+                    self.list.draw_item(c, R::new(inner.x + 1, inner.y, inner.w - 1, inner.h), &self.text, ink);
+                } else {
+                    c.text(inner.x + 1 - slide, mid, &self.text, ink);
+                }
                 if focus && !choice {
                     c.fill(R::new(inner.x + 1 + pen - slide, inner.y + 1, 1, inner.h - 2), if lit { SHADE } else { INK });
                 }

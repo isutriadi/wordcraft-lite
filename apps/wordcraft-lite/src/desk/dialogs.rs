@@ -15,6 +15,7 @@ use super::form::{Field, Form, number};
 pub(super) const DOCUMENTS: [&str; 9] = ["docx", "doc", "odt", "rtf", "txt", "md", "html", "htm", "docm"];
 pub(super) const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "gif", "bmp", "svg"];
 pub(super) const SIZES: [&str; 16] = ["8", "9", "10", "11", "12", "14", "16", "18", "20", "22", "24", "26", "28", "36", "48", "72"];
+/// The colours of the dialogs, whose lists show a sample of each.
 pub(super) const COLORS: [(&str, &str); 16] = [
     ("Automatic", "auto"),
     ("Black", "000000"),
@@ -32,17 +33,6 @@ pub(super) const COLORS: [(&str, &str); 16] = [
     ("Dark Red", "800000"),
     ("Dark Yellow", "808000"),
     ("Gray", "808080"),
-];
-pub(super) const HIGHLIGHTS: [(&str, &str); 9] = [
-    ("None", "none"),
-    ("Yellow", "yellow"),
-    ("Bright Green", "brightGreen"),
-    ("Turquoise", "turquoise"),
-    ("Pink", "pink"),
-    ("Blue", "blue"),
-    ("Red", "red"),
-    ("Teal", "teal"),
-    ("Gray", "gray25"),
 ];
 /// Widths of lines and borders.
 pub(super) const WEIGHTS: [&str; 9] = ["0.25 pt", "0.5 pt", "0.75 pt", "1 pt", "1.5 pt", "2.25 pt", "3 pt", "4.5 pt", "6 pt"];
@@ -83,13 +73,6 @@ pub(super) fn value_of(table: &[(&'static str, &'static str)], name: &str) -> &'
 
 fn name_of(table: &[(&'static str, &'static str)], value: &str) -> &'static str {
     table.iter().find(|t| t.1.eq_ignore_ascii_case(value)).map_or("", |t| t.0)
-}
-
-/// Colours for a shape, after `none` for not painting it.
-pub(super) fn paints(none: &str) -> Vec<String> {
-    let mut all = vec![none.to_owned()];
-    all.extend(COLORS[1..].iter().map(|c| c.0.to_owned()));
-    all
 }
 
 fn strings(items: &[&str]) -> Vec<String> {
