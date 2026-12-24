@@ -2,9 +2,7 @@
 use std::ops::Range;
 
 use x11rb::connection::Connection;
-use x11rb::protocol::xproto::{
-    AtomEnum, ChangeGCAux, ConnectionExt, CreateGCAux, CreateWindowAux, EventMask, PropMode, Rectangle, WindowClass,
-};
+use x11rb::protocol::xproto::{AtomEnum, ChangeGCAux, ConnectionExt, CreateGCAux, CreateWindowAux, EventMask, PropMode, Rectangle, WindowClass};
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
@@ -61,8 +59,12 @@ impl Screen {
         }
         let win = conn.generate_id()?;
         let gc = conn.generate_id()?;
-        let events = EventMask::EXPOSURE | EventMask::KEY_PRESS | EventMask::BUTTON_PRESS | EventMask::BUTTON_RELEASE
-            | EventMask::BUTTON1_MOTION | EventMask::STRUCTURE_NOTIFY;
+        let events = EventMask::EXPOSURE
+            | EventMask::KEY_PRESS
+            | EventMask::BUTTON_PRESS
+            | EventMask::BUTTON_RELEASE
+            | EventMask::BUTTON1_MOTION
+            | EventMask::STRUCTURE_NOTIFY;
         let aux = CreateWindowAux::new().background_pixel(root.white_pixel).event_mask(events);
         conn.create_window(root.root_depth, win, root.root, 0, 0, 760, 520, 0, WindowClass::INPUT_OUTPUT, root.root_visual, &aux)?.check()?;
         conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_NAME, AtomEnum::STRING, b"WordCraft Lite - X11")?;
@@ -169,7 +171,12 @@ impl Screen {
     fn status(&mut self, state: &State) -> Result<()> {
         let d = &state.draft;
         let status = match state.mode {
-            Mode::Edit => format!("{}   Row {}   {} chars   Text only   Ctrl+S Save As", if d.dirty { "Modified" } else { "Ready" }, state.row() + 1, d.text.len()),
+            Mode::Edit => format!(
+                "{}   Row {}   {} chars   Text only   Ctrl+S Save As",
+                if d.dirty { "Modified" } else { "Ready" },
+                state.row() + 1,
+                d.text.len()
+            ),
             Mode::Close => "Discard unsaved changes? Y = discard / Esc = keep editing".into(),
             mode => {
                 let label = match mode {

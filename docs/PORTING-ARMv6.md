@@ -4,10 +4,18 @@ Catatan awal • 18 Desember 2026 • [Versi sebelum porting](https://github.com
 
 **[Tinjauan 19 Desember 2026](REVIEW-ARMv6-2026-12-19.md)** memuat tangkapan layar, hasil pengujian GUI klasik dan enam tahap pengembangan berikutnya. Bagian awal di bawah mencatat kondisi pada 18 Desember.
 
-## Keputusan bersama
+## Prioritas 24 Desember 2026 • Draf X11 langsung
+
+Prioritas sekarang adalah kecepatan mengetik pada kelas perangkat akhir 1990-an. Office 98 menjadi acuan kesederhanaan. Matriks Word 2002 tetap tersedia sebagai catatan pembanding. Anggaran perangkat masih 256 MB untuk seluruh sistem. Pengaturan halaman ditunda sampai respons editor terukur di perangkat.
+
+Pada Alpine armhf 3.25.1, v0.6.1 berhasil menampilkan editor dan menerima input, tetapi pengetikan sangat lambat. Satu sampel top menunjukkan CPU proses 95% dan RSS 93.676 KiB. Sampel free terpisah menunjukkan MemAvailable 337 MiB dari 426 MiB, swap terpakai 0 MiB. Peringatan DRI3 muncul. Data ini belum membuktikan penyebab atau memberi angka CPU saat diam.
+
+Mulai v0.7.0 jalur ARM bawaan menggunakan X11 langsung lewat x11rb. Mode ini menunggu peristiwa X11, menggabungkan hingga 64 peristiwa per putaran, dan memperbarui baris tampilan yang berubah. Ulangi pengujian dengan --classic sebagai kontrol. Catat RSS, CPU selama 30 detik diam dan saat mengetik satu paragraf, jeda sampai huruf muncul, karakter hilang dan hasil buka ulang. Periksa pada RAM fisik 256 MB dan 512 MB. Jangan menggunakan RSS QEMU sebagai RSS aplikasi di Pi.
+
+## Keputusan awal
 
 - Sasaran minimum adalah Raspberry Pi ARMv6 dengan **RAM fisik 256 MB untuk seluruh sistem**. Ulangi pengujian pada 512 MB. Uji satu aplikasi aktif dahulu.
-- Gunakan tampilan klasik seperti Office XP. Susun bilah menu, toolbar ringkas, area kerja dan bilah status. Utamakan pintasan keyboard, kontras dan kontrol yang tetap terbaca. Gunakan desain dan ikon orisinal.
+- Mode klasik dengan pemformatan tetap tersedia melalui --classic. Susun bilah menu, toolbar ringkas, area kerja dan bilah status. Utamakan pintasan keyboard, kontras dan kontrol yang tetap terbaca. Gunakan desain dan ikon orisinal.
 - WordCraft dikerjakan lebih dahulu. GridCraft dan DeckCraft masih pada tahap pencatatan. Jangan menganggap ketiga aplikasi sudah mendukung ARMv6.
 - Pertahankan fungsi dokumen yang penting. Tentukan pengurangan fitur dari hasil pengukuran. Angka penghematan RAM dan jumlah fitur yang pernah diusulkan masih perkiraan.
 

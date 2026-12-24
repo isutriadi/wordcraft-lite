@@ -13,17 +13,8 @@ use x11rb::protocol::xproto::{ConnectionExt, GetKeyboardMappingReply, KeyButMask
 
 use crate::{Format, Result, Styles, read_draft, write_copy};
 
-const ACTIONS: [(&str, char); 9] = [
-    ("New", 'n'),
-    ("Open", 'o'),
-    ("Save As", 's'),
-    ("Undo", 'z'),
-    ("Redo", 'y'),
-    ("Cut", 'x'),
-    ("Copy", 'c'),
-    ("Paste", 'v'),
-    ("Find", 'f'),
-];
+const ACTIONS: [(&str, char); 9] =
+    [("New", 'n'), ("Open", 'o'), ("Save As", 's'), ("Undo", 'z'), ("Redo", 'y'), ("Cut", 'x'), ("Copy", 'c'), ("Paste", 'v'), ("Find", 'f')];
 
 #[derive(Default, PartialEq, Clone, Copy)]
 enum Mode {
@@ -118,7 +109,10 @@ impl State {
                 let query: Vec<_> = self.field.chars().collect();
                 let text = &self.draft.text;
                 let start = self.draft.selection().end;
-                let found = text[start..].windows(query.len()).position(|s| s == query).map(|i| i + start)
+                let found = text[start..]
+                    .windows(query.len())
+                    .position(|s| s == query)
+                    .map(|i| i + start)
                     .or_else(|| text.windows(query.len()).position(|s| s == query));
                 if let Some(i) = found {
                     self.draft.go(i, false);
@@ -147,7 +141,9 @@ impl State {
                 }
             }
             _ => {
-                if let Some(c) = printable(key) && self.field.len() < 4096 {
+                if let Some(c) = printable(key)
+                    && self.field.len() < 4096
+                {
                     self.field.push(c);
                 }
             }
@@ -171,7 +167,8 @@ impl State {
                     0xff54 => line + 1,
                     0xff55 => line.saturating_sub(page),
                     _ => line + page,
-                }.min(self.rows.len() - 1);
+                }
+                .min(self.rows.len() - 1);
                 (self.rows[next].start + col).min(self.end_of_row(next))
             }
         };

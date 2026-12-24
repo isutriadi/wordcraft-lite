@@ -1,6 +1,6 @@
 # WordCraft Lite dengan tampilan klasik
 
-Ini editor draf X11 untuk Linux. Aplikasi memakai Rust, eframe dengan renderer Glow, wordcraft-doc dan wordcraft-docx. Editor terpisah dari aplikasi desktop lengkap sehingga tidak perlu memuat ribbon, server otomasi, pemeriksa ejaan atau mesin tata letak cetak. Glow tetap memerlukan driver OpenGL yang kompatibel.
+Sejak v0.7.0, ARMv6 memakai X11 langsung secara bawaan. Mode ini berfokus pada pengetikan cepat dan hanya menyimpan teks. Mode klasik memakai eframe dan Glow untuk pemformatan. Keduanya menggunakan mesin dokumen WordCraft yang sama.
 
 [Tinjauan v0.2.0](../../docs/REVIEW-ARMv6-2026-12-19.md) · [Pembaruan pemformatan](../../docs/REVIEW-ARMv6-2026-12-19-selection.md)
 
@@ -23,9 +23,23 @@ chmod +x wordcraft-lite
 
 Sejak v0.6.1, `--check-runtime` mencetak target ARM dan pustaka C lalu keluar sebelum membuka jendela. Di Alpine, cari `arm / musl`. Jika shell melaporkan `not found` walau berkas ada dan memiliki izin eksekusi, periksa kembali pemuat dan ZIP. Jangan mengganti pemuat dengan symlink. Paket GNU v0.6.0 tidak ditujukan untuk Alpine musl.
 
-Paket yang dipakai dalam uji Alpine meliputi `libgcc libx11 libxcursor libxi libxrandr libxkbcommon-x11 mesa-gl mesa-egl mesa-dri-gallium font-dejavu`. Jika ada yang belum terpasang, periksa ketersediaan dan ruang kosong sebelum menambahkannya melalui apk. GUI tetap memerlukan X11 dan OpenGL. Paket musl CLI versi lama tidak menyertakan editor grafis.
+## Mode draf X11 langsung
 
-Jika jendela gagal terbuka, periksa DISPLAY, libX11, libXcursor, libXi, libXrandr, libxkbcommon-x11 dan driver Mesa. Untuk diagnosis, coba `LIBGL_ALWAYS_SOFTWARE=1 ./wordcraft-lite`. Rendering software dapat meningkatkan pemakaian CPU dan RAM. Raspberry Pi OS Lite tanpa X11 belum dapat menampilkan jendela.
+Jalankan `./wordcraft-lite --direct` pada desktop atau ARM. Judulnya **WordCraft Lite - X11**. Cukup sesi X11 dengan visual TrueColor dan font server 9x15 atau fixed. Mode ini tidak memerlukan Mesa, OpenGL atau libxkbcommon-x11. Pastikan kursor berada di jendela editor.
+
+- Langsung ketik. Gunakan panah, Home, End, Page Up/Down, Ctrl+Home/End, Shift+panah, klik atau seret untuk seleksi. Roda tetikus menggulir. Tab menyisipkan empat spasi.
+- Ctrl+A memilih semua. Ctrl+C/X/V memakai papan klip internal editor. Ctrl+Z/Y mengurungkan atau mengulangi perubahan dalam riwayat terbatas. Ctrl+F mencari teks persis.
+- Ctrl+S menyimpan salinan baru. Ketik nama seperti `uji.txt` atau `surat.docx` di bawah lalu Enter. Ctrl+O membuka berkas dengan cara serupa. Jalur relatif mengikuti folder kerja. Esc membatalkan. Ctrl+N memulai draf baru. Ctrl+Q keluar. Jika ada perubahan, Y membuang draf dan Esc kembali.
+- Batas draf 65.536 karakter. **DOCX hanya teks**, tanpa gaya, gambar atau tabel. Simpan dengan nama baru. Untuk format gunakan `--classic` sejak membuka sumber.
+- Pemetaan keyboard memakai grup X11 pertama tanpa IME atau komposisi. Tampilan font inti terbatas pada Latin-1. Karakter di luar jangkauan tampil sebagai tanda tanya, teks aslinya tetap disimpan. Belum ada dukungan pembaca layar pada mode ini.
+
+## Mode klasik dengan pemformatan
+
+Jalankan `./wordcraft-lite --classic` untuk memakai bilah format dan dialog di bawah. Ini juga mode bawaan desktop x86_64.
+
+Paket yang dipakai dalam uji Alpine meliputi `libgcc libx11 libxcursor libxi libxrandr libxkbcommon-x11 mesa-gl mesa-egl mesa-dri-gallium font-dejavu`. Jika ada yang belum terpasang, periksa ketersediaan dan ruang kosong sebelum menambahkannya melalui apk. Mode klasik memerlukan X11 dan OpenGL. Paket musl CLI versi lama tidak menyertakan editor grafis.
+
+Jika jendela gagal terbuka, periksa DISPLAY, libX11, libXcursor, libXi, libXrandr, libxkbcommon-x11 dan driver Mesa. Untuk diagnosis, coba `LIBGL_ALWAYS_SOFTWARE=1 ./wordcraft-lite --classic`. Rendering software dapat meningkatkan pemakaian CPU dan RAM. Raspberry Pi OS Lite tanpa X11 belum dapat menampilkan jendela.
 
 ## Paragraph mulai v0.6.0
 
