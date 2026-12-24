@@ -93,8 +93,30 @@ jobs:
           name: wordcraft-lite-armv6-gnueabihf
           path: target/arm-unknown-linux-gnueabihf/release/wordcraft-lite
           if-no-files-found: error
+  alpine:
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Alpine armhf cross tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm binutils-arm-linux-gnueabihf qemu-user-static xvfb xauth xdotool
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add arm-unknown-linux-musleabihf
+      - name: Build and test Alpine GUI on QEMU ARM1176
+        run: bash ports/armv6/alpine-gui.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wordcraft-lite-armv6-musleabihf
+          path: target/arm-unknown-linux-musleabihf/release/wordcraft-lite
+          if-no-files-found: error
   release:
-    needs: [desktop, armv6]
+    needs: [desktop, armv6, alpine]
     if: github.event_name == 'push' && github.repository == 'isutriadi/wordcraft-lite'
     permissions:
       actions: write

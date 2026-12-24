@@ -6,7 +6,7 @@ repo="repos/$GITHUB_REPOSITORY"
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
 gh api "$repo/git/ref/tags/$TAG" | jq -e --arg sha "$SOURCE_SHA" '.object.sha == $sha'
 gh api "$repo/releases/tags/$TAG" > "$RUNNER_TEMP/published.json"
-jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and (.assets | length == 6)' "$RUNNER_TEMP/published.json"
+jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and (.assets | length == 8)' "$RUNNER_TEMP/published.json"
 for file in dist/*; do
   digest=$(sha256sum "$file" | cut -d' ' -f1)
   jq -e --arg name "${file##*/}" --arg hash "sha256:$digest" '
@@ -23,7 +23,7 @@ cmp dist/SHA256SUMS.txt "$verify/SHA256SUMS.txt"
 
 gh api --paginate "$repo/actions/artifacts?per_page=100" | jq -r '
   .artifacts[] | select(.expired == false and
-    (.name == "classic-desktop" or .name == "wordcraft-lite-armv6-gnueabihf")) |
+    (.name == "classic-desktop" or .name == "wordcraft-lite-armv6-gnueabihf" or .name == "wordcraft-lite-armv6-musleabihf")) |
     [.id, .workflow_run.id, .workflow_run.head_sha, .size_in_bytes, .name, .digest] | @tsv
 ' > "$RUNNER_TEMP/lite-artifacts.tsv"
 count=0

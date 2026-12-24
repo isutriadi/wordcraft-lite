@@ -63,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN" > "$RUNNER_TEMP/build.json"
-          # The current run is still active. Its two required build jobs have
+          # The current run is still active. Its three required build jobs have
           # succeeded via needs. For a separate run require final success.
           jq -e --arg sha "$SOURCE_SHA" --arg repo "$GITHUB_REPOSITORY" --arg current "$GITHUB_RUN_ID" '
             .head_sha == $sha and .head_repository.full_name == $repo and
@@ -82,7 +82,7 @@ jobs:
           set -euo pipefail
           mkdir dist
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/artifacts" > "$RUNNER_TEMP/artifacts.json"
-          for name in wordcraft-lite-armv6-gnueabihf classic-desktop; do
+          for name in wordcraft-lite-armv6-gnueabihf wordcraft-lite-armv6-musleabihf classic-desktop; do
             item=$(jq -ce --arg name "$name" '
               [.artifacts[] | select(.name == $name and .expired == false)] |
               if length == 1 then .[0] else error("missing or ambiguous artifact") end
@@ -95,6 +95,10 @@ jobs:
             unzip -tq "dist/$name.zip"
           done
           unzip -p dist/wordcraft-lite-armv6-gnueabihf.zip wordcraft-lite > dist/wordcraft-lite-armv6-gnueabihf
+          unzip -p dist/wordcraft-lite-armv6-musleabihf.zip wordcraft-lite > dist/wordcraft-lite-armv6-musleabihf
+          readelf -A dist/wordcraft-lite-armv6-musleabihf | grep -E 'Tag_CPU_arch: v6(KZ|K)?$'
+          readelf -l dist/wordcraft-lite-armv6-musleabihf | grep -F 'Requesting program interpreter: /lib/ld-musl-armhf.so.1]'
+          readelf -l dist/wordcraft-lite-armv6-gnueabihf | grep -F 'Requesting program interpreter: /lib/ld-linux-armhf.so.3]'
           unzip -p dist/classic-desktop.zip classic.png > dist/classic.png
           unzip -p dist/classic-desktop.zip target/debug/wordcraft-lite > "$RUNNER_TEMP/desktop"
           readelf -A dist/wordcraft-lite-armv6-gnueabihf | grep -E 'Tag_CPU_arch: v6(KZ|K)?$'
@@ -115,7 +119,7 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
           ## WordCraft Lite untuk Linux ARMv6
 
-          Prarilis editor klasik untuk Raspberry Pi 1 dan Zero generasi pertama. Gunakan Raspberry Pi OS 32-bit dengan X11 dan driver OpenGL yang sesuai.
+          Prarilis editor klasik untuk Raspberry Pi 1 dan Zero generasi pertama. Pilih **musleabihf** untuk Alpine Linux armhf atau **gnueabihf** untuk Raspberry Pi OS 32-bit. Keduanya memerlukan X11 dan driver OpenGL. Ekstrak setiap paket ke folder terpisah.
 
           Buka Format → Paragraph dengan Ctrl+Shift+P untuk mengatur inden kiri dan kanan, baris pertama atau gantung, spasi baris dan jarak antarparagraf. Ctrl+Enter menerapkan perubahan dan Esc membatalkan. Pilih DOCX untuk mempertahankan pengaturan ini.
 
@@ -125,21 +129,24 @@ jobs:
 
           | Berkas | Isi |
           |---|---|
-          | `wordcraft-lite-armv6-gnueabihf.zip` | Aplikasi ARMv6 32-bit hard-float |
-          | `wordcraft-lite-armv6-gnueabihf` | Executable ARMv6 tanpa ZIP |
+          | `wordcraft-lite-armv6-musleabihf.zip` | Alpine Linux armhf (musl), GUI ARMv6 |
+          | `wordcraft-lite-armv6-musleabihf` | Biner Alpine tanpa ZIP |
+          | `wordcraft-lite-armv6-gnueabihf.zip` | Raspberry Pi OS 32-bit (glibc), GUI ARMv6 |
+          | `wordcraft-lite-armv6-gnueabihf` | Biner GNU tanpa ZIP |
           | `classic-desktop.zip` | Build debug Linux x86_64 di target/debug dan tangkapan layar |
           | `classic.png` | Tampilan hasil uji desktop |
           | `wordcraft-lite-docs.zip` | Panduan GUI, matriks Word 2002, catatan porting dan enam tahap pengembangan |
-          | `SHA256SUMS.txt` | Nilai SHA-256 kelima berkas di atas |
+          | `SHA256SUMS.txt` | Nilai SHA-256 ketujuh berkas di atas |
 
           Ekstrak ZIP ARMv6 lalu jalankan dari terminal dalam sesi grafis.
 
           ```sh
           chmod +x wordcraft-lite
+          ./wordcraft-lite --check-runtime
           ./wordcraft-lite
           ```
 
-          **Batas versi ini.** Editor mendukung format teks dasar, inden, perataan dan spasi paragraf. Gambar, tabel dan tata letak sumber belum dipertahankan. Simpan hasil ke nama baru. Pengujian mesin dokumen memakai QEMU ARM1176 dan pengujian jendela memakai Linux x86_64. GUI pada Raspberry Pi fisik dan target RAM 256 MB belum terverifikasi.
+          **Batas versi ini.** Editor mendukung format teks dasar, inden, perataan dan spasi paragraf. Gambar, tabel dan tata letak sumber belum dipertahankan. Simpan hasil ke nama baru. Pengujian mesin dokumen memakai QEMU ARM1176 dan pengujian jendela memakai Linux x86_64 serta Alpine armhf di QEMU. GUI pada Raspberry Pi fisik dan target RAM 256 MB belum terverifikasi.
           NOTES
           printf '\n[Hasil pengujian](%s/%s/actions/runs/%s) · [Kode sumber](%s/%s/tree/%s)\n' \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$BUILD_RUN" \
@@ -152,7 +159,7 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --prerelease --latest=false \
             --title "WordCraft Lite $TAG — Classic GUI ARMv6" --notes-file "$RUNNER_TEMP/notes.md" dist/*
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" |
-            jq -e '(.draft == false) and .prerelease and (.assets | length == 6) and all(.assets[]; .state == "uploaded" and .size > 0)'
+            jq -e '(.draft == false) and .prerelease and (.assets | length == 8) and all(.assets[]; .state == "uploaded" and .size > 0)'
           gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" |
             jq -e --arg sha "$SOURCE_SHA" '.object.sha == $sha'
           printf '[WordCraft Lite %s](%s/%s/releases/tag/%s)\n' \
