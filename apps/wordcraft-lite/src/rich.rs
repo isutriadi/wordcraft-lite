@@ -103,6 +103,14 @@ impl Fields {
 }
 
 impl Styles {
+    pub(crate) fn formats(&self) -> &[Format] {
+        &self.chars
+    }
+
+    pub(crate) fn formats_mut(&mut self) -> &mut [Format] {
+        &mut self.chars
+    }
+
     pub fn uniform(text: &str, f: Format) -> Self {
         let chars = vec![Format { align: Align::Min, ..f }; text.chars().count()];
         Self { chars, paragraphs: vec![Para::new(f.align); breaks(text) + 1] }

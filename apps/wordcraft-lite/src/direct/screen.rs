@@ -9,6 +9,7 @@ use x11rb::protocol::xproto::{AtomEnum, ChangeGCAux, ConnectionExt, CreateGCAux,
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
+use super::draft::Mark;
 use super::{Mode, Result, State};
 
 pub(super) const BAR: i16 = 80;
@@ -25,6 +26,7 @@ const SHADOW: u32 = 0x676b73;
 #[derive(PartialEq)]
 struct Row {
     text: Vec<u8>,
+    marks: Vec<Mark>,
     selected: Range<usize>,
     caret: Option<usize>,
 }
@@ -49,6 +51,7 @@ pub(super) struct Screen {
     cell: i16,
     fonts: Vec<(i16, u32)>,
     strip_state: (Option<Focus>, bool),
+    emphasis: Mark,
     painted: Vec<Row>,
     footer: String,
 }
@@ -106,6 +109,7 @@ impl Screen {
             cell,
             fonts,
             strip_state: (None, false),
+            emphasis: Mark::default(),
             painted: Vec::new(),
             footer: String::new(),
         })
@@ -177,13 +181,35 @@ impl Screen {
         self.fill(11, BAR + 6, self.width - 24, self.height - BAR - FOOT - 10, WHITE)
     }
 
+    // ImageText paints the run's background. A transparent PolyText pass one
+    // pixel to the right thickens the glyph without loading a second font.
+    fn draw_span(&self, row: &Row, range: Range<usize>, y: i16, fg: u32, bg: u32) -> Result<()> {
+        let mut start = range.start;
+        self.text(LEFT + start as i16 * self.cell, y, &row.text[range.clone()], fg, bg)?;
+        for run in row.marks[range].chunk_by(|a, b| a == b) {
+            let x = LEFT + start as i16 * self.cell;
+            if run[0].has(Mark::BOLD) {
+                // One X11 TextItem8: count, zero delta and up to 240 bytes.
+                let mut item = [0_u8; 242];
+                item[0] = run.len() as u8;
+                item[2..2 + run.len()].copy_from_slice(&row.text[start..start + run.len()]);
+                self.conn.poly_text8(self.win, self.gc, x + 1, y + 15, &item[..2 + run.len()])?;
+            }
+            if run[0].has(Mark::UNDERLINE) {
+                self.fill(x, y + STEP - 2, run.len() as i16 * self.cell, 1, fg)?;
+            }
+            start += run.len();
+        }
+        Ok(())
+    }
+
     fn draw_row(&self, i: usize, row: &Row) -> Result<()> {
         let y = TOP + i as i16 * STEP;
         self.fill(LEFT, y, self.width - LEFT * 2 + 2, STEP, WHITE)?;
         let r = &row.selected;
-        self.text(LEFT, y, &row.text[..r.start], BLACK, WHITE)?;
-        self.text(LEFT + r.start as i16 * self.cell, y, &row.text[r.clone()], WHITE, BLUE)?;
-        self.text(LEFT + r.end as i16 * self.cell, y, &row.text[r.end..], BLACK, WHITE)?;
+        self.draw_span(row, 0..r.start, y, BLACK, WHITE)?;
+        self.draw_span(row, r.clone(), y, WHITE, BLUE)?;
+        self.draw_span(row, r.end..row.text.len(), y, BLACK, WHITE)?;
         if let Some(col) = row.caret {
             self.fill(LEFT + col as i16 * self.cell, y + 1, 2, STEP - 2, BLUE)?;
         }
@@ -194,7 +220,7 @@ impl Screen {
         let d = &state.draft;
         let status = match state.mode {
             Mode::Edit => format!(
-                "{}   Row {}   {} chars   Text only   Ctrl+S Save As",
+                "{}   Row {}   {} chars   DOCX B/U   Ctrl+S Save As",
                 if d.dirty { "Modified" } else { "Ready" },
                 state.row() + 1,
                 d.text.len()
@@ -203,7 +229,7 @@ impl Screen {
             mode => {
                 let label = match mode {
                     Mode::Save => "New copy (.txt/.docx)",
-                    Mode::Open => "Open text (.txt/.docx)",
+                    Mode::Open => "Open (.txt/.docx)",
                     _ => "Find",
                 };
                 let space = self.cols().saturating_sub(label.len() + 2);
@@ -237,8 +263,13 @@ impl Screen {
             self.invalidate();
         }
         let repaint = self.painted.is_empty();
+        let emphasis = state.draft.active();
+        let changed = self.emphasis != emphasis;
+        self.emphasis = emphasis;
         if repaint {
             self.frame()?;
+        } else if changed {
+            self.strip(state.focus, state.hide_ruler)?;
         }
         let d = &state.draft;
         let selected = d.selection();
@@ -249,7 +280,7 @@ impl Screen {
             let text = d.text[range.clone()].iter().copied().map(glyph).collect();
             let col = |pos: usize| pos.saturating_sub(range.start).min(range.len());
             let caret = (index == active && state.mode == Mode::Edit && state.focus.is_none()).then_some(col(d.pos));
-            let row = Row { text, selected: col(selected.start)..col(selected.end), caret };
+            let row = Row { text, marks: d.marks[range.clone()].to_vec(), selected: col(selected.start)..col(selected.end), caret };
             if self.painted.get(i) != Some(&row) {
                 self.draw_row(i, &row)?;
                 if i == self.painted.len() {
@@ -260,7 +291,7 @@ impl Screen {
             }
         }
         self.status(state)?;
-        if repaint && let Some(Focus::Menu(menu, item)) = state.focus {
+        if (repaint || changed) && let Some(Focus::Menu(menu, item)) = state.focus {
             self.dropdown(menu, item, state.hide_ruler)?;
         }
         self.conn.flush()?;

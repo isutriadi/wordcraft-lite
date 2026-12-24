@@ -5,14 +5,14 @@ mod screen;
 use std::ops::Range;
 use std::path::Path;
 
-use draft::Draft;
+use draft::{Draft, Fragment, Mark};
 use screen::Screen;
 use screen::bar::Focus;
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{ConnectionExt, GetKeyboardMappingReply, KeyButMask, KeyPressEvent};
 
-use crate::{Format, Result, Styles, read_draft, write_copy};
+use crate::{Result, is_docx, read_draft, write_copy};
 
 #[derive(Default, PartialEq, Clone, Copy)]
 enum Mode {
@@ -27,7 +27,7 @@ enum Mode {
 #[derive(Default)]
 struct State {
     draft: Draft,
-    clip: Vec<char>,
+    clip: Fragment,
     rows: Vec<Range<usize>>,
     top: usize,
     mode: Mode,
@@ -78,6 +78,8 @@ impl State {
                     Err(e) => e.to_string(),
                 };
             }
+            'b' => self.draft.toggle(Mark::BOLD),
+            'u' => self.draft.toggle(Mark::UNDERLINE),
             'g' => {
                 let text = if self.draft.selection().is_empty() { &self.draft.text[..] } else { &self.draft.text[self.draft.selection()] };
                 let words = text.split(|c| c.is_whitespace()).filter(|s| !s.is_empty()).count();
@@ -90,13 +92,17 @@ impl State {
                 self.draft.go(self.draft.text.len(), true);
             }
             'x' | 'c' if !self.draft.selection().is_empty() => {
-                self.clip = self.draft.text[self.draft.selection()].to_vec();
+                self.clip = self.draft.copy();
                 if command == 'x' {
                     self.draft.erase(false);
                 }
                 self.notice = "Copied inside WordCraft".into();
             }
-            'v' if !self.clip.is_empty() => self.insert(self.clip.clone()),
+            'v' if !self.clip.text.is_empty() => {
+                if !self.draft.paste(self.clip.clone()) {
+                    self.notice = "Draft limit reached".into();
+                }
+            }
             _ => {}
         }
     }
@@ -111,15 +117,20 @@ impl State {
         let path = Path::new(&self.field);
         match self.mode {
             Mode::Open => {
-                let (text, _, _) = read_draft(path)?;
-                self.draft = Draft::new(&text);
-                self.notice = "Text only. Formatting and objects omitted.".into();
+                let (text, styles, message) = read_draft(path)?;
+                self.draft = Draft::import(&text, &styles);
+                self.notice = if message == crate::BASIC_IMPORT {
+                    "Bold and underline only. Other formatting omitted.".into()
+                } else {
+                    message.into()
+                };
             }
             Mode::Save => {
                 let text: String = self.draft.text.iter().collect();
-                write_copy(path, &text, &Styles::uniform(&text, Format::default()))?;
+                let docx = is_docx(path)?;
+                write_copy(path, &text, &self.draft.styles(&text))?;
                 self.draft.dirty = false;
-                self.notice = "Text copy saved".into();
+                self.notice = if docx { "DOCX copy saved with bold and underline".into() } else { "TXT saved without formatting".into() };
             }
             Mode::Find => {
                 let query: Vec<_> = self.field.chars().collect();

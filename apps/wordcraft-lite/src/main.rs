@@ -17,6 +17,7 @@ use rich::{Fields, Rich, Styles};
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const LIMIT: usize = 64 * 1024;
+const BASIC_IMPORT: &str = "Basic styles only. Layout and objects are omitted.";
 const TITLE: &str = "WordCraft Lite";
 
 fn is_docx(path: &Path) -> Result<bool> {
@@ -50,7 +51,7 @@ fn read_draft(path: &Path) -> Result<(String, Styles, &'static str)> {
     }
     if let Some(doc) = document {
         if let Some(styles) = Styles::import(&doc, &text) {
-            return Ok((text, styles, "Basic styles only. Layout and objects are omitted."));
+            return Ok((text, styles, BASIC_IMPORT));
         }
         let plain = Styles::uniform(&text, Format::default());
         return Ok((text, plain, "Text only. Tables, graphics and styles are omitted."));

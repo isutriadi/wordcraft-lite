@@ -201,6 +201,44 @@ pub fn draw(ui: &egui::Ui, pixels: &Icon, rect: Rect, mirror: bool) {
     });
 }
 
+// Chunky slab serif B and underlined U for the direct formatting tools.
+pub const BOLD: Icon = [
+    0,
+    0,
+    0x00fffffffff00000,
+    0x00ffffffffff0000,
+    0x0000fff000fff000,
+    0x0000fff000fff000,
+    0x0000ffffffff0000,
+    0x0000fffffff00000,
+    0x0000fff000fff000,
+    0x0000fff0000fff00,
+    0x0000fff0000fff00,
+    0x0000fff000fff000,
+    0x00ffffffffff0000,
+    0x00fffffffff00000,
+    0,
+    0,
+];
+pub const UNDERLINE: Icon = [
+    0,
+    0x00fffff00fffff00,
+    0x0000ff0000ff0000,
+    0x0000ff0000ff0000,
+    0x0000ff0000ff0000,
+    0x0000ff0000ff0000,
+    0x0000ff0000ff0000,
+    0x0000ff0000ff0000,
+    0x0000ff0000ff0000,
+    0x0000fff00fff0000,
+    0x00000ffffff00000,
+    0x000000ffff000000,
+    0,
+    0x00ffffffffffff00,
+    0,
+    0,
+];
+
 // Original magnifying glass for Find, packed in the same four-bit palette.
 pub const FIND: Icon = [
     0,
