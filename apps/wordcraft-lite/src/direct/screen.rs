@@ -77,6 +77,7 @@ impl Screen {
         conn.create_window(root.root_depth, win, root.root, 0, 0, 760, 520, 0, WindowClass::INPUT_OUTPUT, root.root_visual, &aux)?.check()?;
         conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_NAME, AtomEnum::STRING, b"Ruztpi WordCraft - X11")?;
         conn.change_property8(PropMode::REPLACE, win, AtomEnum::WM_CLASS, AtomEnum::STRING, b"wordcraft-lite\0WordCraftLite\0")?;
+        crate::window_icon::set(&conn, win)?;
         let protocol = conn.intern_atom(false, b"WM_PROTOCOLS")?.reply()?.atom;
         let delete = conn.intern_atom(false, b"WM_DELETE_WINDOW")?.reply()?.atom;
         conn.change_property32(PropMode::REPLACE, win, protocol, AtomEnum::ATOM, &[delete])?;
