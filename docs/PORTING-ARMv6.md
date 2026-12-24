@@ -80,3 +80,9 @@ Uji unit mencakup perulangan pencarian, kapitalisasi, Unicode, format campuran, 
 Uji unit membandingkan posisi baris terbungkus dan jumlah karakter, memeriksa format campuran, pemisahan serta penggabungan paragraf, lalu menguji DOCX dan riwayat. Uji X11 menerapkan inden gantung 18 pt dan spasi 1,5, membatalkan perubahan lanjutan, memeriksa XML hasil simpan lalu membuka dan menyimpan ulang DOCX. [Panduan GUI](../ports/armv6/GUI.md) memuat batas format.
 
 Pada Pi fisik, ukur memori puncak dan respons mengetik pada naskah panjang dengan banyak paragraf pendek dan inden berbeda. Ulangi setelah Undo dan Redo. Tahap berikutnya adalah pengaturan kertas A4 dan F4, orientasi serta margin. Pisahkan pengaturan halaman dari penggaris visual pada mode draf.
+
+## Alpine Linux armhf • 24 Desember 2026
+
+Perangkat uji melaporkan armv6l, Alpine Linux 3.25.1 dan /lib/ld-musl-armhf.so.1. Paket GUI GNU v0.6.0 memiliki izin eksekusi tetapi ash melaporkan not found. Dukungan ARMv6 pada CPU saja tidak menentukan kompatibilitas pemuat ELF. Gunakan paket GUI musleabihf di Alpine.
+
+Build musl menggunakan target arm-unknown-linux-musleabihf, ARM1176JZF-S dan VFPv2 dengan pustaka dinamis agar X11 dan OpenGL dapat dimuat. Workflow memeriksa atribut ELF, pemuat, uji unit, startup, pengetikan dan penyimpanan melalui QEMU ARM1176 serta Xvfb dengan pustaka Alpine 3.23 armhf. Uji emulasi tidak menetapkan kompatibilitas driver grafis atau penggunaan RAM di Pi fisik. Ulangi pada perangkat 256 MB dan 512 MB sesuai [panduan GUI](../ports/armv6/GUI.md).

@@ -6,12 +6,24 @@ Ini editor draf X11 untuk Linux. Aplikasi memakai Rust, eframe dengan renderer G
 
 ## Mencoba editor
 
-Untuk Raspberry Pi 1 atau Zero generasi pertama, unduh **wordcraft-lite-armv6-gnueabihf.zip** dari [GitHub Releases](https://github.com/isutriadi/wordcraft-lite/releases). Ekstrak ZIP di Raspberry Pi OS 32-bit dengan sesi grafis X11, lalu buka terminal di folder hasil ekstraksi.
+Untuk Raspberry Pi 1 atau Zero generasi pertama, pilih paket [GitHub Releases](https://github.com/isutriadi/wordcraft-lite/releases) sesuai pemuat sistem. Periksa dengan `uname -m`, `cat /etc/os-release` dan `ls -l /lib/ld*`. Keduanya memakai ARMv6 hard-float 32-bit.
+
+| Sistem | Pemuat | ZIP |
+|---|---|---|
+| Alpine Linux armhf | `/lib/ld-musl-armhf.so.1` | `wordcraft-lite-armv6-musleabihf.zip` |
+| Raspberry Pi OS 32-bit glibc | `/lib/ld-linux-armhf.so.3` | `wordcraft-lite-armv6-gnueabihf.zip` |
+
+Kedua ZIP berisi executable bernama sama. Ekstrak paket yang sesuai di folder baru. Di terminal desktop X11, jalankan perintah berikut.
 
 ```sh
 chmod +x wordcraft-lite
+./wordcraft-lite --check-runtime
 ./wordcraft-lite
 ```
+
+Sejak v0.6.1, `--check-runtime` mencetak target ARM dan pustaka C lalu keluar sebelum membuka jendela. Di Alpine, cari `arm / musl`. Jika shell melaporkan `not found` walau berkas ada dan memiliki izin eksekusi, periksa kembali pemuat dan ZIP. Jangan mengganti pemuat dengan symlink. Paket GNU v0.6.0 tidak ditujukan untuk Alpine musl.
+
+Paket yang dipakai dalam uji Alpine meliputi `libgcc libx11 libxcursor libxi libxrandr libxkbcommon-x11 mesa-gl mesa-egl mesa-dri-gallium font-dejavu`. Jika ada yang belum terpasang, periksa ketersediaan dan ruang kosong sebelum menambahkannya melalui apk. GUI tetap memerlukan X11 dan OpenGL. Paket musl CLI versi lama tidak menyertakan editor grafis.
 
 Jika jendela gagal terbuka, periksa DISPLAY, libX11, libXcursor, libXi, libXrandr, libxkbcommon-x11 dan driver Mesa. Untuk diagnosis, coba `LIBGL_ALWAYS_SOFTWARE=1 ./wordcraft-lite`. Rendering software dapat meningkatkan pemakaian CPU dan RAM. Raspberry Pi OS Lite tanpa X11 belum dapat menampilkan jendela.
 

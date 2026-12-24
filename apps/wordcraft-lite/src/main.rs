@@ -278,6 +278,11 @@ impl eframe::App for Editor {
 }
 
 fn main() -> eframe::Result {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--check-runtime")) {
+        let libc = if cfg!(target_env = "musl") { "musl" } else { "gnu" };
+        println!("{TITLE}: {} / {libc} (executable loaded, X11 and OpenGL not tested)", std::env::consts::ARCH);
+        return Ok(());
+    }
     let options = eframe::NativeOptions {
         renderer: eframe::Renderer::Glow,
         viewport: egui::ViewportBuilder::default().with_inner_size([780.0, 540.0]),
