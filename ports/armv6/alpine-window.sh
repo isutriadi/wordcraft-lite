@@ -4,7 +4,7 @@ set -euo pipefail
 export LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe LP_NUM_THREADS=1 LIBGL_DEBUG=verbose
 dir=$(mktemp -d)
 cd "$dir"
-qemu-arm-static -cpu arm1176 -L "$ALPINE_ROOT" "$1" &
+qemu-arm-static -cpu arm1176 -L "$ALPINE_ROOT" "$1" --classic &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
 for attempt in {1..90}; do
