@@ -64,7 +64,7 @@ Jalankan `./wordcraft-lite --direct` pada desktop atau ARM. Judulnya **Ruztpi Wo
 
 ### Tebal dan garis bawah mulai v0.9.0
 
-1. Ketik **Ini adalah Ruztpi WordCraft**. Pilih kata pertama dengan tetikus atau Shift+panah. Tekan **Ctrl+B** atau pilih **Format → Bold**. Tombol B tampak ditekan.
+1. Ketik **Ini adalah WordCraft Lite**. Pilih kata pertama dengan tetikus atau Shift+panah. Tekan **Ctrl+B** atau pilih **Format → Bold**. Tombol B tampak ditekan.
 2. Pilih kata terakhir dan tekan **Ctrl+U** atau pilih **Format → Underline**. Format bisa digabung. Jika hanya sebagian seleksi sudah diberi format, perintah meratakan format itu ke seluruh seleksi. Ulangi untuk melepasnya.
 3. Tanpa seleksi, B dan U mengatur ketikan berikutnya. Saat kursor berpindah, format mengikuti posisi baru. Ctrl+C/X/V di dalam editor membawa kedua format. Ctrl+Z/Y juga memulihkan perubahan format dan seleksi.
 4. Tekan Ctrl+S, masukkan nama baru seperti `latihan.docx`, lalu Enter. Buka ulang dengan Ctrl+O dan periksa kedua kata. **TXT hanya memuat teks polos**. Bila membutuhkan format, simpan juga salinan DOCX sebelum menutup editor.
