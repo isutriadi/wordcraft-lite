@@ -98,12 +98,14 @@ impl State {
                 }
                 self.notice = "Copied inside WordCraft".into();
             }
-            'v' if !self.clip.text.is_empty() => {
-                if !self.draft.paste(self.clip.clone()) {
-                    self.notice = "Draft limit reached".into();
-                }
-            }
+            'v' => self.paste(),
             _ => {}
+        }
+    }
+
+    fn paste(&mut self) {
+        if !self.clip.text.is_empty() && !self.draft.paste(self.clip.clone()) {
+            self.notice = "Draft limit reached".into();
         }
     }
 
