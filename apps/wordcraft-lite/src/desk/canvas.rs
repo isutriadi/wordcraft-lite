@@ -194,6 +194,17 @@ impl Canvas {
         }
     }
 
+    /// Print a picture as wide as `r`, dark on white, over what is there.
+    pub fn stamp(&mut self, r: R, pixels: &[u32]) {
+        let seen = self.clipped(r);
+        for y in seen.y..seen.bottom() {
+            let from = ((y - r.y) * r.w + seen.x - r.x) as usize;
+            for (p, over) in self.row(seen.x, y, seen.w).iter_mut().zip(pixels.iter().skip(from)) {
+                *p = blend(*p, INK, 255 - (over >> 8) as u8);
+            }
+        }
+    }
+
     pub fn fill(&mut self, r: R, color: u32) {
         let r = r.cut(self.clip);
         for y in r.y..r.bottom() {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Page mode without GL: type, format, add a table, draw a shape, save, reopen and export.
+# Page mode without GL: type, format, add a table and an equation, draw a shape, save, reopen and export.
 # Usage: page-window.sh [runner...] <wordcraft-lite>
 set -euo pipefail
 dir=$(mktemp -d)
@@ -40,6 +40,14 @@ wait_for laporan.docx
 xdotool key ctrl+w ctrl+o End Return
 xdotool key ctrl+End
 xdotool type 'Akhir'
+# An equation: the first structure of the Fractions gallery, then its two parts.
+xdotool key alt+equal
+xdotool mousemove --window "$win" 160 525 click 1
+xdotool key Return
+xdotool type 'a+b'
+xdotool key Tab
+xdotool type '2'
+xdotool key Escape
 # Draw a rectangle with the Drawing toolbar, then pull its corner to 150 x 100 pixels.
 drag() {
   xdotool mousemove --window "$win" "$1" "$2" mousedown 1 mousemove --window "$win" "$3" "$4" mouseup 1
@@ -71,11 +79,14 @@ for path, last in [('laporan.docx', ''), ('salinan.docx', 'Akhir')]:
     assert paragraphs[0].find(f'{w}r/{w}rPr/{w}b') is not None, path
     rows = body.findall(f'{w}tbl/{w}tr')
     assert [[text(c) for c in r.findall(w + 'tc')] for r in rows] == [['Nama', 'Jumlah', ''], ['', '', '']], path
+m = '{http://schemas.openxmlformats.org/officeDocument/2006/math}'
+part = lambda name: ''.join(t.text for t in body.find(f'.//{m}oMath/{m}f/{m}{name}').iter(m + 't'))
+assert (part('num'), part('den')) == ('a+b', '2'), (part('num'), part('den'))
 drawing = '{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}'
 sizes = [(int(e.get('cx')), int(e.get('cy'))) for e in body.iter(drawing + 'extent')]
 assert len(sizes) == 1 and abs(sizes[0][0] / sizes[0][1] - 1.5) < 0.05, sizes
 assert open('salinan.pdf', 'rb').read(5) == b'%PDF-'
-print('Page mode: DOCX and PDF hold the typed text, formatting, table and shape')
+print('Page mode: DOCX and PDF hold the typed text, formatting, table, equation and shape')
 PY
 if [[ -n ${PAGE_PREVIEW:-} ]]; then import -window "$win" "$PAGE_PREVIEW"; fi
 grep -E '^(Vm(RSS|HWM)|RssAnon):' "/proc/$pid/status"
@@ -89,4 +100,4 @@ idle=$(($(ticks) - before))
 test "$idle" -le 2 || { echo "Busy while idle: $idle ticks" >&2; exit 1; }
 xdotool key alt+F4
 wait "$pid"
-echo 'Page mode: typing, table, shape, save, reopen, PDF and idle checks passed without GL'
+echo 'Page mode: typing, table, equation, shape, save, reopen, PDF and idle checks passed without GL'
