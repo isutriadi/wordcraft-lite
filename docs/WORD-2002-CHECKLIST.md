@@ -99,6 +99,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | INSERT-10 | Catatan kaki dan akhir | Ada | P2 | Insert → Footnote dan Endnote. |
 | INSERT-11 | Daftar isi otomatis | Ada | P2 | Insert → Table of Contents. F9 memperbarui. |
 | INSERT-12 | Keterangan dan rujukan silang | Belum | P2 | Sisipkan tabel baru dan perbarui rujukan. |
+| INSERT-13 | Persamaan | Ada | P2 | Insert → Equation dengan galeri struktur, simbol dan 14 rumus. Buka ulang DOCX lalu sunting pecahannya. Bagian rumus belum dapat dipilih. |
 
 ## Format
 

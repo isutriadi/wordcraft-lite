@@ -528,8 +528,8 @@ pub const BUILT_INS: &[(&str, &str, &str)] = &[
     ("taylor", "Exponential series", "e^x=1+x/1!+x^2/2!+x^3/3!+⋯,  −∞<x<∞"),
     ("gaussian", "Integral of e^(−x²)", "∫_(−∞)^∞▒e^(−x^2) dx=√π"),
     ("fourier", "Sine and cosine series of f(x)", "f(x)=a_0+∑_(n=1)^∞▒〖(a_n cos⁡〖nπx/L〗+b_n sin⁡〖nπx/L〗)〗"),
-    ("trig1", "Sum or difference of sines", "sin⁡α±sin⁡β=2 sin⁡〖1/2(α±β)〗 cos⁡〖1/2(α∓β)〗"),
-    ("trig2", "Sum of cosines", "cos⁡α+cos⁡β=2 cos⁡〖1/2(α+β)〗 cos⁡〖1/2(α−β)〗"),
+    ("trig1", "Sum or difference of sines", "sin⁡α±sin⁡β=2 sin⁡〖〖1/2〗(α±β)〗 cos⁡〖〖1/2〗(α∓β)〗"),
+    ("trig2", "Sum of cosines", "cos⁡α+cos⁡β=2 cos⁡〖〖1/2〗(α+β)〗 cos⁡〖〖1/2〗(α−β)〗"),
     ("normal", "Normal probability density", "f(x)=1/(σ√(2π)) e^(−(x−μ)^2/(2σ^2))"),
     ("bayes", "Bayes' rule", "P(A|B)=(P(B|A)P(A))/P(B)"),
 ];

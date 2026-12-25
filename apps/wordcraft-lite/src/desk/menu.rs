@@ -86,6 +86,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("Page N&umbers...", "", "ui:pageNumbers"),
             item("Date and &Time...", "", "ui:date"),
             item("S&ymbol...", "", "ui:symbol"),
+            item("E&quation", "Alt+=", "insert.equation"),
             LINE,
             item("Foot&note...", "", "ui:footnote"),
             item("&Endnote...", "", "ui:endnote"),
@@ -189,6 +190,18 @@ pub(super) const OBJECT_CONTEXT: &[Item] = &[
     item("Ob&ject...", "", "ui:object"),
 ];
 
+/// The same inside an equation, under what can be done to the structure at the caret.
+pub(super) const EQUATION_CONTEXT: &[Item] = &[
+    item("&Paste", "Ctrl+V", "ui:paste"),
+    LINE,
+    item("On Its &Own Line", "", "equation.display"),
+    item("&Number", "", "equation.number"),
+    item("&Built Up", "", r#"equation.convert {"to":"professional"}"#),
+    item("On One &Line", "", r#"equation.convert {"to":"linear"}"#),
+    LINE,
+    item("L&eave Equation", "Esc", "equation.exit"),
+];
+
 pub(super) enum Tool {
     Button {
         icon: &'static Icon,
@@ -202,7 +215,33 @@ pub(super) enum Tool {
         act: &'static str,
         w: i32,
     },
+    /// A gallery, with an equation in linear form as its face.
+    Sample {
+        text: &'static str,
+        tip: &'static str,
+        act: &'static str,
+    },
     Gap,
+}
+
+impl Tool {
+    pub fn tip(&self) -> Option<&'static str> {
+        match self {
+            Self::Button { tip, .. } | Self::Combo { tip, .. } | Self::Sample { tip, .. } => Some(tip),
+            Self::Gap => None,
+        }
+    }
+
+    pub fn act(&self) -> Option<&'static str> {
+        match self {
+            Self::Button { act, .. } | Self::Combo { act, .. } | Self::Sample { act, .. } => Some(act),
+            Self::Gap => None,
+        }
+    }
+}
+
+const fn sample(text: &'static str, tip: &'static str, act: &'static str) -> Tool {
+    Tool::Sample { text, tip, act }
 }
 
 const fn tool(icon: &'static Icon, tip: &'static str, act: &'static str) -> Tool {
@@ -217,7 +256,11 @@ const fn combo(tip: &'static str, act: &'static str, w: i32) -> Tool {
     Tool::Combo { tip, act, w }
 }
 
-pub(super) const BARS: [&[Tool]; 3] = [
+/// The toolbars under the page, one of which can show.
+pub(super) const DRAWING: usize = 2;
+pub(super) const EQUATION: usize = 3;
+
+pub(super) const BARS: [&[Tool]; 4] = [
     &[
         tool(&icons::NEW, "New (Ctrl+N)", "ui:new"),
         tool(&icons::OPEN, "Open (Ctrl+O)", "ui:open"),
@@ -282,6 +325,30 @@ pub(super) const BARS: [&[Tool]; 3] = [
         tool(&icons::ROTATE, "Rotate right", "arrange.rotate"),
         tool(&icons::SIZE, "Size and position", "ui:object"),
     ],
+    &[
+        combo("Ready-made formulas", "ui:math:formulas", 130),
+        Tool::Gap,
+        sample("x/y", "Fractions", "ui:math:fraction"),
+        sample("x^2", "Subscripts and Superscripts", "ui:math:script"),
+        sample("√x", "Radicals", "ui:math:radical"),
+        sample("∫", "Integrals", "ui:math:integral"),
+        sample("∑", "Sums and other large operators", "ui:math:largeOperator"),
+        sample("(x)", "Brackets", "ui:math:bracket"),
+        sample("sin", "Functions", "ui:math:function"),
+        sample("x\u{20d7}", "Accents", "ui:math:accent"),
+        sample("lim", "Limits and logarithms", "ui:math:limitLog"),
+        sample("≜", "Common Operators", "ui:math:operator"),
+        sample("[⋱]", "Matrices", "ui:math:matrix"),
+        Tool::Gap,
+        sample("±", "Basic Math", "ui:math:Basic Math"),
+        sample("α", "Greek Letters", "ui:math:Greek Letters"),
+        sample("ℝ", "Letter-Like Symbols", "ui:math:Letter-Like Symbols"),
+        sample("⊕", "Operators", "ui:math:Operators"),
+        sample("→", "Arrows", "ui:math:Arrows"),
+        sample("≰", "Negated Relations", "ui:math:Negated Relations"),
+        sample("𝒜", "Scripts", "ui:math:Scripts"),
+        sample("∠", "Geometry", "ui:math:Geometry"),
+    ],
 ];
 
 /// Command and parameters of an engine action.
@@ -297,7 +364,7 @@ pub(super) fn access<'a>(mut labels: impl Iterator<Item = &'a str>, key: char) -
 
 #[cfg(test)]
 mod tests {
-    use super::{BARS, CONTEXT, MENUS, OBJECT_CONTEXT, Tool, access, parse};
+    use super::{BARS, CONTEXT, EQUATION_CONTEXT, MENUS, OBJECT_CONTEXT, Tool, access, parse};
     use crate::lang::tests::indonesian;
 
     #[test]
@@ -315,10 +382,9 @@ mod tests {
         MENUS.iter().for_each(|m| labels(m.items));
         labels(CONTEXT);
         labels(OBJECT_CONTEXT);
+        labels(EQUATION_CONTEXT);
         for tool in BARS.iter().copied().flatten() {
-            if let Tool::Button { tip, .. } | Tool::Combo { tip, .. } = tool {
-                word(tip);
-            }
+            tool.tip().map(word);
         }
     }
 

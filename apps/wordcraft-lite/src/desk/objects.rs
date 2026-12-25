@@ -263,6 +263,7 @@ fn draw_steps(s: &mut Session, kind: &str, page: usize, a: Point, b: Point, ink:
 impl App {
     fn select_object(&mut self, hit: &ObjectHit) {
         let pos = hit.pos();
+        self.s.math = None;
         self.s.page_hint = hit.page;
         self.s.sel = Selection { anchor: pos.clone(), focus: Pos { off: pos.off + OBJ.len_utf8(), ..pos } };
         self.touched = true;
@@ -403,6 +404,7 @@ impl App {
     }
 
     fn draw_brush(&mut self, kind: &'static str, page: usize, a: Point, b: Point) {
+        self.s.math = None;
         if let Err(e) = draw_shape(&mut self.s, kind, page, a, b, &self.ink) {
             self.say(&e);
         }
@@ -493,6 +495,9 @@ impl App {
                 Some(ends) => at(g.page, &ends),
                 None => at(g.page, &corners(g.rect, g.hit.as_ref().map_or(0.0, |h| h.spin.deg))),
             };
+            return Frame { outline, ..Frame::default() };
+        }
+        if let Some(outline) = self.equation_frame() {
             return Frame { outline, ..Frame::default() };
         }
         let Some(hit) = active(&self.s, &self.view) else { return Frame::default() };

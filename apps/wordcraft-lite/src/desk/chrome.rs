@@ -6,8 +6,9 @@ use super::canvas::{Canvas, DARK, FACE, INK, LIGHT, R, SELECT, SHADE};
 use crate::lang::{fill, tr};
 
 use super::colors::Colors;
+use super::equation::{self, Board, Picture};
 use super::form::{self, List};
-use super::menu::{self, BARS, Item, MENUS, Tool};
+use super::menu::{self, BARS, DRAWING, EQUATION, Item, MENUS, Tool};
 use super::{App, Drag};
 use crate::{Result, TITLE};
 
@@ -20,8 +21,8 @@ const ITEM_H: i32 = 20;
 const LINE_ITEM_H: i32 = 8;
 /// Widths of the status bar's boxes: page, count, height, line, tracking, overtype, message.
 const CELLS: [i32; 7] = [112, 54, 78, 112, 38, 38, 0];
-/// The toolbar that can be hidden.
-const DRAWING: usize = 2;
+/// Toolbars over the page.
+const UPPER: usize = 2;
 /// Points in a centimetre at 100%.
 const CM: f32 = 72.0 / 2.54;
 /// Indents snap to quarter centimetres.
@@ -35,10 +36,17 @@ pub(super) struct Entry {
     ticked: bool,
 }
 
+impl Entry {
+    pub fn new(label: &str, act: String) -> Self {
+        Self { label: label.to_owned(), keys: "", act, gray: false, ticked: false }
+    }
+}
+
 pub(super) enum Popup {
     Menu { index: Option<usize>, entries: Vec<Entry>, sel: Option<usize>, r: R },
     List { act: &'static str, list: List },
     Colors(Box<Colors>),
+    Board(Board),
 }
 
 impl Popup {
@@ -47,6 +55,7 @@ impl Popup {
             Self::Menu { r, .. } => *r,
             Self::List { list, .. } => list.r,
             Self::Colors(colors) => colors.r,
+            Self::Board(board) => board.r,
         }
     }
 }
@@ -90,7 +99,7 @@ fn entry_h(e: &Entry) -> i32 {
 
 fn tool_width(tool: &Tool) -> i32 {
     match tool {
-        Tool::Button { .. } => 24,
+        Tool::Button { .. } | Tool::Sample { .. } => 24,
         Tool::Combo { w, .. } => w + 4,
         Tool::Gap => 8,
     }
@@ -104,12 +113,29 @@ fn step(entries: &[Entry], from: Option<usize>, back: bool) -> Option<usize> {
 
 impl App {
     fn top(&self) -> i32 {
-        MENU_H + BAR_H * DRAWING as i32
+        MENU_H + BAR_H * UPPER as i32
     }
 
-    /// The Drawing toolbar, under the page as in the classic window.
+    /// Show the Equation toolbar while an equation is edited, or else the Drawing toolbar.
+    pub(super) fn sync_foot(&mut self) {
+        let next = if self.s.math.is_some() { Some(EQUATION) } else { self.drawing.then_some(DRAWING) };
+        if next == self.foot {
+            return;
+        }
+        let same_height = next.is_some() == self.foot.is_some();
+        self.foot = next;
+        if self.tool.is_some_and(|(b, _)| b >= UPPER) {
+            self.tool = None;
+        }
+        if next == Some(EQUATION) && self.samples.is_empty() {
+            self.samples = equation::faces();
+        }
+        if same_height { self.mark(self.foot()) } else { self.arrange() }
+    }
+
+    /// The toolbar under the page, as in the classic window.
     fn foot(&self) -> R {
-        let h = if self.drawing { BAR_H } else { 0 };
+        let h = if self.foot.is_some() { BAR_H } else { 0 };
         R::new(0, self.c.h - STATUS_H - h, self.c.w, h)
     }
 
@@ -139,13 +165,12 @@ impl App {
 
     fn tool_rect(&self, bar: usize, index: usize) -> R {
         let x = 4 + BARS[bar][..index].iter().map(tool_width).sum::<i32>();
-        let y = if bar == DRAWING { self.foot().y } else { MENU_H + bar as i32 * BAR_H };
+        let y = if bar >= UPPER { self.foot().y } else { MENU_H + bar as i32 * BAR_H };
         R::new(x, y + 1, tool_width(&BARS[bar][index]), BAR_H - 2)
     }
 
     fn tools(&self) -> impl Iterator<Item = (usize, usize, &'static Tool)> + use<> {
-        let shown = if self.drawing { BARS.len() } else { DRAWING };
-        BARS.iter().enumerate().take(shown).flat_map(|(b, bar)| bar.iter().enumerate().map(move |(i, t)| (b, i, t)))
+        (0..UPPER).chain(self.foot).map(|b| (b, BARS[b])).flat_map(|(b, bar)| bar.iter().enumerate().map(move |(i, t)| (b, i, t)))
     }
 
     pub(super) fn tool_at(&self, x: i32, y: i32) -> Option<(usize, usize)> {
@@ -153,7 +178,7 @@ impl App {
     }
 
     pub(super) fn find_tool(&self, name: &str) -> Option<((usize, usize), R)> {
-        let wanted = |t: &Tool| matches!(t, Tool::Button { act, .. } | Tool::Combo { act, .. } if act.strip_prefix("ui:") == Some(name));
+        let wanted = |t: &Tool| t.act().and_then(|a| a.strip_prefix("ui:")) == Some(name);
         self.tools().find(|(_, _, t)| wanted(t)).map(|(b, i, _)| ((b, i), self.tool_rect(b, i)))
     }
 
@@ -176,8 +201,8 @@ impl App {
         match key {
             form::LEFT => self.point_at(stops.get((at + stops.len() - 1) % stops.len()).copied()),
             form::RIGHT | form::TAB => self.point_at(stops.get((at + 1) % stops.len()).copied()),
-            form::UP => self.point_at(Some((b.saturating_sub(1), 0))),
-            form::DOWN => self.point_at(Some((stops.iter().map(|s| s.0).max().unwrap_or(0).min(b + 1), 0))),
+            form::UP => self.point_at(stops.iter().rfind(|s| s.0 < b && s.1 == 0).or(stops.first()).copied()),
+            form::DOWN => self.point_at(stops.iter().find(|s| s.0 > b).copied().or(self.tool)),
             form::ENTER | form::PAD_ENTER | 0x20 => return self.press_tool(b, i),
             _ => {
                 self.on_bar = false;
@@ -189,19 +214,17 @@ impl App {
 
     fn press_tool(&mut self, bar: usize, index: usize) -> Result<()> {
         self.on_bar = false;
-        match &BARS[bar][index] {
-            Tool::Button { act, .. } | Tool::Combo { act, .. } => self.act(act),
-            Tool::Gap => Ok(()),
-        }
+        BARS[bar][index].act().map_or(Ok(()), |act| self.act(act))
     }
 
     // ---- Menus ----
 
-    fn entries(&self, items: &[Item]) -> Vec<Entry> {
+    pub(super) fn entries(&self, items: &[Item]) -> Vec<Entry> {
         let ticked = |act: &str| match act {
             "view.marks" => self.s.view.marks,
             "ui:ruler" => self.s.view.ruler,
             "ui:drawing" => self.drawing,
+            "equation.display" => wordcraft_engine::cmd::equation::at_caret(&self.s).is_some_and(|e| e.0),
             "ui:fitWidth" => self.fit,
             "review.trackChanges" => self.s.doc.settings.track_changes,
             _ => false,
@@ -255,7 +278,11 @@ impl App {
     }
 
     pub(super) fn context(&mut self, x: i32, y: i32) {
-        let entries = self.entries(if self.object_rect().is_some() { menu::OBJECT_CONTEXT } else { menu::CONTEXT });
+        let entries = if self.s.math.is_some() {
+            self.equation_menu()
+        } else {
+            self.entries(if self.object_rect().is_some() { menu::OBJECT_CONTEXT } else { menu::CONTEXT })
+        };
         self.show_menu(None, entries, x, y);
     }
 
@@ -298,7 +325,7 @@ impl App {
     }
 
     pub(super) fn popup_key(&mut self, key: u32, typed: Option<char>) -> Result<()> {
-        if self.colors_key(key)? {
+        if self.colors_key(key)? || self.board_key(key)? {
             return Ok(());
         }
         if matches!(key, form::ESCAPE | 0xffc7) {
@@ -334,7 +361,7 @@ impl App {
                     }
                 }
             },
-            Popup::Colors(_) => {}
+            Popup::Colors(_) | Popup::Board(_) => {}
         }
         self.mark(area);
         Ok(())
@@ -351,7 +378,7 @@ impl App {
     }
 
     pub(super) fn popup_press(&mut self, x: i32, y: i32) -> Result<()> {
-        if self.colors_press(x, y) {
+        if self.colors_press(x, y) || self.board_press(x, y)? {
             return Ok(());
         }
         if let Some(i) = self.entry_at(x, y) {
@@ -385,7 +412,7 @@ impl App {
     }
 
     pub(super) fn popup_motion(&mut self, x: i32, y: i32) {
-        if self.colors_motion(x, y) {
+        if self.colors_motion(x, y) || self.board_motion(x, y) {
             return;
         }
         let hit = self.entry_at(x, y);
@@ -529,13 +556,14 @@ impl App {
         let align = self.view.layout.para_props_at(&self.s.sel.focus, self.s.page_hint).map(|p| p.align);
         let text = |key: &str| state[key].as_str().unwrap_or_default().to_owned();
         let face = |tool: &Tool| match tool {
-            Tool::Gap => Face::default(),
+            Tool::Gap | Tool::Sample { .. } => Face::default(),
             Tool::Combo { act, .. } => {
                 let text = match *act {
                     "ui:zoomList" => format!("{:.0}%", self.view.zoom * 100.0),
                     "ui:styleList" => text("styleName"),
                     "ui:fontList" => text("font"),
                     "ui:shapeList" => tr("AutoShapes").to_owned(),
+                    "ui:math:formulas" => tr("Formulas").to_owned(),
                     _ => state["size"].as_f64().map(form::number).unwrap_or_default(),
                 };
                 Face { text, ..Face::default() }
@@ -590,12 +618,12 @@ impl App {
         let page = caret.as_ref().map_or(0, |c| c.page);
         let (line, column) = self.line_and_column();
         let section = layout.pages.get(page).map_or(1, |p| p.section + 1);
-        let tip = self.tool.and_then(|(b, i)| match &BARS[b][i] {
-            Tool::Button { tip, .. } | Tool::Combo { tip, .. } => Some(tr(tip).to_owned()),
-            Tool::Gap => None,
-        });
+        let tip = match &self.popup {
+            Some(Popup::Board(board)) => Some(board.tip()),
+            _ => self.tool.and_then(|(b, i)| BARS[b][i].tip()),
+        };
         let next = Status {
-            message: tip.unwrap_or_else(|| self.notice.clone()),
+            message: tip.map_or_else(|| self.notice.clone(), |t| tr(t).to_owned()),
             cells: [
                 fill(tr("Page {0}   Sec {1}"), &[&(page + 1).to_string(), &section.to_string()]),
                 format!("{}/{}", page + 1, layout.pages.len()),
@@ -686,6 +714,7 @@ impl App {
         }
         match &mut self.popup {
             Some(Popup::Colors(colors)) if touches(colors.r) => colors.draw(&mut self.c),
+            Some(Popup::Board(board)) if touches(board.r) => board.draw(&mut self.c),
             Some(Popup::List { list, .. }) if touches(list.r) => list.draw(&mut self.c),
             Some(Popup::Menu { entries, sel, r, .. }) if touches(*r) => draw_menu(&mut self.c, entries, *sel, *r),
             _ => {}
@@ -710,7 +739,7 @@ impl App {
             };
             self.c.access(r.x + 7, r.y + 1, tr(m.title), ink);
         }
-        for b in 0..DRAWING as i32 {
+        for b in 0..UPPER as i32 {
             self.c.fill(R::new(0, MENU_H + b * BAR_H - 1, w, 1), SHADE);
             self.c.fill(R::new(0, MENU_H + b * BAR_H, w, 1), LIGHT);
         }
@@ -720,6 +749,12 @@ impl App {
             let face = self.faces.get(b).and_then(|f| f.get(i)).cloned().unwrap_or_default();
             let hot = self.tool == Some((b, i));
             draw_tool(&mut self.c, tool, r, &face, hot);
+            if let Tool::Sample { .. } = tool {
+                let before = BARS[b][..i].iter().filter(|t| matches!(t, Tool::Sample { .. })).count();
+                if let Some(picture) = self.samples.get(before) {
+                    Picture::draw(picture, &mut self.c, r.inset(1));
+                }
+            }
         }
     }
 
@@ -803,6 +838,11 @@ fn draw_tool(c: &mut Canvas, tool: &Tool, r: R, face: &Face, hot: bool) {
         Tool::Gap => {
             c.fill(R::new(r.x + 3, r.y + 3, 1, r.h - 6), SHADE);
             c.fill(R::new(r.x + 4, r.y + 3, 1, r.h - 6), LIGHT);
+        }
+        Tool::Sample { .. } => {
+            if hot {
+                c.edge(r, LIGHT, SHADE);
+            }
         }
         Tool::Button { icon, mirror, .. } => {
             if face.down {

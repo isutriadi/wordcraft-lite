@@ -41,6 +41,7 @@ Pasang font bermetrik sama dengan Times New Roman, Arial dan Courier New. Di Alp
 - **Gambar dan bentuk.** Mulai v0.13.0 klik gambar, bentuk atau tepi kotak teks untuk memilihnya. Tarik kotak kecil di tepinya untuk mengubah ukuran dan tarik badannya untuk memindahkan. Sudut gambar menjaga proporsi, dan untuk bentuk tahan Shift. Gambar yang sebaris dengan teks berpindah di dalam teks. Pilih letak lain lewat Format → Object atau klik dua kali. Panah menggeser objek yang mengambang 6 poin, dengan Ctrl 1 poin.
 - **Bilah gambar bentuk.** Bilah di bawah halaman berisi garis, panah, persegi, elips, kotak teks dan dua belas bentuk lain, serta warna isi, warna garis, tebal garis dan putar. Pilih alat lalu seret di halaman. Tanpa tetikus, F6 lalu panah memilih alat dan Enter memasang ukuran baku. View → Drawing Toolbar menyembunyikan bilah ini.
 - **Warna.** Mulai v0.15.0 warna font, sorotan, isi dan garis bentuk dipilih dari palet berpetak dengan nama warnanya. Warna lain... membuka bidang warna dan isian kode `#rrggbb`, kecuali untuk sorotan karena DOCX hanya mengenal 15 warna. Panah, Enter dan Esc berlaku di palet. Palet dan dialognya berasal dari `ruztpi-dialog`.
+- **Persamaan.** Mulai v0.16.0 Insert → Equation atau Alt+= membuat rumus langsung di halaman, dan bilah Equation menggantikan Drawing selama rumus disunting. Ketik `1/2`, `x^2` atau `\sqrt` lalu spasi, atau pilih struktur, simbol dan rumus siap pakai dari galeri di bilah itu. Tab pindah ke tempat kosong berikutnya, panah bergerak di dalam rumus dan Esc keluar. Klik rumus untuk menyuntingnya lagi. Klik kanan membuka menu baris dan kolom matriks, batas integral, nomor persamaan dan bentuk sebaris. Di DOCX rumus disimpan sebagai persamaan Word (OMML). Huruf matematika berasal dari `font-dejavu`.
 - **Penggaris.** Seret segitiga atas untuk baris pertama dan segitiga bawah untuk inden kiri atau kanan. Klik di antara keduanya untuk memasang tab.
 - **Zoom.** Lebar halaman menyesuaikan jendela sampai 100%. Ctrl+roda atau kotak zoom memilih 25–400%.
 - **Papan klip.** Salin-tempel di dalam WordCraft membawa format dan tabel. Aplikasi X11 lain menerima dan memberi teks polos, paling banyak 1 MiB sekali tempel.
@@ -51,11 +52,12 @@ Batas saat ini:
 - Komentar dapat ditambahkan, tetapi isinya belum dapat dibaca di jendela.
 - Memutar objek memakai tombol putar 90 derajat atau isian derajat di Format → Object, belum dengan menarik.
 - Memotong gambar, mengelompokkan objek dan teks di dalam bentuk selain kotak teks belum tersedia di jendela.
+- Bagian rumus belum dapat dipilih dengan menyeret, dan petunjuk di dalam rumus kosong ("Type an equation") masih berbahasa Inggris.
 - Dialog gaya hanya menerapkan gaya yang ada.
 - Belum ada simpan otomatis, dukungan pembaca layar, IME atau komposisi tombol mati.
 - Pengaturan seperti zoom dan AutoCorrect kembali ke bawaan setiap kali aplikasi dibuka.
 
-Uji [page-window.sh](page-window.sh) mengetik, memformat, membuat tabel, menggambar dan menarik bentuk, menyimpan, membuka ulang dan mengekspor PDF tanpa GLX, lalu memastikan proses tidak memakai CPU saat diam.
+Uji [page-window.sh](page-window.sh) mengetik, memformat, membuat tabel dan persamaan, menggambar dan menarik bentuk, menyimpan, membuka ulang dan mengekspor PDF tanpa GLX, lalu memastikan proses tidak memakai CPU saat diam.
 
 ## Mode draf X11 langsung
 

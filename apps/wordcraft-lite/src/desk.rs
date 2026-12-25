@@ -6,6 +6,7 @@ mod canvas;
 mod chrome;
 mod colors;
 mod dialogs;
+mod equation;
 mod files;
 mod form;
 mod menu;
@@ -15,6 +16,7 @@ mod xwin;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use canvas::{Canvas, R};
@@ -124,6 +126,11 @@ struct App {
     plain_paste: bool,
     /// The Drawing toolbar shows.
     drawing: bool,
+    /// The toolbar under the page: Drawing, or Equation while one is edited.
+    foot: Option<usize>,
+    /// Faces of the Equation toolbar and its galleries, drawn when first shown.
+    samples: Vec<equation::Picture>,
+    galleries: HashMap<String, Rc<equation::Gallery>>,
     /// The drawing tool in hand.
     brush: Option<&'static str>,
     ink: Ink,
@@ -249,6 +256,9 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         damage: Vec::new(),
         plain_paste: false,
         drawing: true,
+        foot: Some(menu::DRAWING),
+        samples: Vec::new(),
+        galleries: HashMap::new(),
         brush: None,
         ink: Ink::default(),
         grip: None,
@@ -390,6 +400,7 @@ impl App {
         if !std::mem::take(&mut self.touched) {
             return Ok(());
         }
+        self.sync_foot();
         let marks = self.s.view.marks;
         let edge = self.s.in_header_footer();
         let shown = &mut self.view.display;
@@ -422,6 +433,9 @@ impl App {
 
     /// The caret in window pixels, even out of view or at the end of a selection.
     fn caret_rect(&self) -> Option<R> {
+        if self.s.math.is_some() {
+            return self.equation_caret();
+        }
         let c = self.view.layout.caret_on(&self.s.sel_ends().focus, self.s.page_hint)?;
         let r = self.view.place(c.page, wordcraft_geom::Rect::new(c.x, c.top, 0.0, c.height));
         Some(R::new(r.x, r.y, 2, r.h))
@@ -508,8 +522,14 @@ impl App {
         if act.is_empty() {
             return Ok(());
         }
+        // The same key opens a new equation and leaves it.
+        let act = if act == "insert.equation" && self.s.math.is_some() { "equation.exit" } else { act };
         let (id, params) = menu::parse(act);
-        self.command(id, &params)
+        self.command(id, &params)?;
+        if id == "insert.equation" {
+            self.say("Type the formula, such as x^2 or 1/2 and a space. Esc leaves it.");
+        }
+        Ok(())
     }
 
     fn command(&mut self, id: &str, params: &Value) -> Result<()> {
@@ -560,7 +580,10 @@ impl App {
             "insertFile" => self.file_dialog("insertFile"),
             "paste" | "pasteText" => {
                 self.plain_paste = name == "pasteText";
-                if self.win.owns_clipboard() {
+                if self.win.owns_clipboard() && self.s.math.is_some() {
+                    let text = self.s.clipboard_text.clone();
+                    self.paste(&text);
+                } else if self.win.owns_clipboard() {
                     let params = if self.plain_paste { json!({"text": self.s.clipboard_text}) } else { json!({}) };
                     self.command("edit.paste", &params)?;
                 } else {
@@ -580,13 +603,13 @@ impl App {
             }
             "drawing" => {
                 self.drawing = !self.drawing;
-                self.arrange();
             }
             "zoomList" | "styleList" | "fontList" | "sizeList" | "highlightList" | "colorList" | "shapeList" | "fillList" | "lineList"
             | "weightList" => {
-                if !self.drawing && self.find_tool(name).is_none() {
+                if self.find_tool(name).is_none() {
                     self.drawing = true;
-                    self.arrange();
+                    self.s.run("equation.exit", &json!({})).ok();
+                    self.sync_foot();
                 }
                 self.drop(name);
             }
@@ -594,6 +617,7 @@ impl App {
             "tableProperties" if self.s.why_disabled("table.properties").is_some() => self.say("Put the cursor in a table first"),
             "object" if selected_or_text_box(&self.s).is_none() => self.say("Select a picture or shape first"),
             _ if name.starts_with("draw:") => self.arm(&name[5..]),
+            _ if name.starts_with("math:") => self.drop_gallery(name, &name[5..]),
             _ => {
                 if let Some(form) = dialogs::build(&mut self.s, name) {
                     self.show(form);
@@ -684,8 +708,14 @@ impl App {
             }
             let r = self.form.as_ref().map(Form::extent).unwrap_or_default();
             self.mark(r);
-        } else if let Err(e) = self.s.run("edit.paste", &json!({"text": text})) {
-            self.say(&e.to_string());
+        } else {
+            let done = match self.s.math {
+                Some(_) => self.s.run("equation.type", &json!({"text": equation::one_line(text)})),
+                None => self.s.run("edit.paste", &json!({"text": text})),
+            };
+            if let Err(e) = done {
+                self.say(&e.to_string());
+            }
         }
         self.touched = true;
         self.follow = true;
@@ -1040,11 +1070,15 @@ impl App {
         }
         if let Some(c) = typed {
             self.notice.clear();
-            return self.command("text.insert", &json!({"text": c.to_string()}));
+            let id = if self.s.math.is_some() { "equation.type" } else { "text.insert" };
+            return self.command(id, &json!({"text": c.to_string()}));
         }
         let Some(name) = key_name(base) else { return Ok(()) };
         self.notice.clear();
         if !alt && !shift && self.object_key(&name, ctrl) {
+            return Ok(());
+        }
+        if !alt && !ctrl && self.equation_key(&name, shift)? {
             return Ok(());
         }
         if matches!(name.as_str(), "PageUp" | "PageDown") && !ctrl && !alt {
@@ -1099,7 +1133,7 @@ impl App {
         self.touched = true;
         if b.detail == 3 {
             if self.view.area.has(x, y) {
-                if !self.pick_object(x, y) && (self.s.sel.is_collapsed() || self.object_rect().is_some()) {
+                if !self.pick_object(x, y) && !self.press_equation(x, y)? && (self.s.sel.is_collapsed() || self.object_rect().is_some()) {
                     self.point(x, y, false);
                 }
                 // Show the frame before the menu opens over it.
@@ -1134,14 +1168,19 @@ impl App {
         }
     }
 
+    /// The text a press lands in: it moves between the text, notes and text boxes, but a header or
+    /// footer being edited keeps it.
+    fn story_under(&self, page: usize, x: f32, y: f32) -> StoryRef {
+        if self.s.in_header_footer() {
+            return self.s.sel.focus.story;
+        }
+        self.view.layout.story_at(page, x, y).unwrap_or(StoryRef::Body)
+    }
+
     /// Put the caret under the pointer.
     fn point(&mut self, x: i32, y: i32, extend: bool) {
         let (page, px, py) = self.view.locate(x, y);
-        // A press moves between the text, notes and text boxes. A drag, or a header or footer
-        // being edited, stays where it is.
-        let stay = extend || self.s.in_header_footer();
-        let under = if stay { None } else { Some(self.view.layout.story_at(page, px, py).unwrap_or(StoryRef::Body)) };
-        let story = under.unwrap_or(self.s.sel.focus.story);
+        let story = if extend { self.s.sel.focus.story } else { self.story_under(page, px, py) };
         if let Err(e) = self.s.run("caret.set", &json!({"page": page, "x": px, "y": py, "extend": extend, "story": story})) {
             self.say(&e.to_string());
         }
@@ -1149,7 +1188,7 @@ impl App {
     }
 
     fn click_page(&mut self, x: i32, y: i32, count: u8, extend: bool) -> Result<()> {
-        if !extend && self.press_object(x, y, count)? {
+        if !extend && (self.press_object(x, y, count)? || self.press_equation(x, y)?) {
             return Ok(());
         }
         let (page, _, py) = self.view.locate(x, y);
