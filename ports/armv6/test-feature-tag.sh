@@ -35,6 +35,13 @@ commit_change "fix: handle empty paragraphs" "$app/main.rs"
 expect v0.4.0
 git tag v0.4.0
 expect ""
+commit_change "fix(lite): caret in the name" "$app/main.rs"
+expect v0.4.1
+git tag v0.4.1
+expect ""
+commit_change "fix(lite): another" "$app/main.rs"
+expect v0.4.2
+git tag v0.4.2
 git switch -qc other
 commit_change "feat: unrelated" other.txt
 git tag v0.10.0

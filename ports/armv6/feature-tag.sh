@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print the next Lite version, or nothing if HEAD has no unreleased feature.
+# Print the next Lite version, or nothing if HEAD has no unreleased feature or Lite fix.
 set -euo pipefail
 export LC_ALL=C
 
@@ -41,4 +41,9 @@ subjects=$(git log --format=%s "$range" -- "${paths[@]}")
 markers=$(git log -1 --format=%H --fixed-strings --grep='[lite-feature]' "$range")
 if [[ -n "$markers" ]] || grep -Eq '^feat(\([^)]+\))?!?:[[:space:]]' <<< "$subjects"; then
   printf 'v0.%d.0\n' "$next"
+elif grep -Eq '^fix\(lite\)!?:[[:space:]]' <<< "$subjects"; then
+  # Fixes alone raise the patch number of the release they correct.
+  minor=${base%.*}
+  latest=$(git tag --list "$minor.*" --sort=-version:refname | grep -E "$pattern" | sed -n 1p)
+  printf '%s.%d\n' "$minor" "$((10#${latest##*.} + 1))"
 fi

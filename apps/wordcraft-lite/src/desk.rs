@@ -1034,7 +1034,7 @@ impl App {
             return self.popup_key(sym, typed.or_else(|| printable(base)));
         }
         if self.form.is_some() || self.files.is_some() {
-            if ctrl && matches!(printable(base), Some('v')) {
+            if (ctrl && printable(base) == Some('v')) || (shift && matches!(sym, 0xff63 | 0xff9e)) {
                 return if self.win.owns_clipboard() {
                     let text = self.s.clipboard_text.clone();
                     self.paste(&text);
@@ -1044,7 +1044,7 @@ impl App {
                 };
             }
             if let Some(files) = &mut self.files {
-                let chosen = files.key(sym, ctrl || alt);
+                let chosen = files.key(sym, ctrl || alt, shift);
                 self.choose_file(chosen);
                 return Ok(());
             }
@@ -1115,7 +1115,7 @@ impl App {
             return self.popup_press(x, y);
         }
         if let Some(files) = &mut self.files {
-            let chosen = files.press(x, y, count == 2);
+            let chosen = files.press(x, y, count == 2, b.state.contains(KeyButMask::SHIFT));
             self.choose_file(chosen);
             return Ok(());
         }
