@@ -34,6 +34,8 @@ Sejak v0.6.1, `--check-runtime` mencetak target ARM dan pustaka C lalu keluar se
 Pasang font bermetrik sama dengan Times New Roman, Arial dan Courier New. Di Alpine: `apk add font-liberation`. Tanpa font itu huruf bawaan dipakai dan panjang baris dapat berbeda. Mode ini memerlukan sesi X11 TrueColor 16-bit atau 24-bit, tanpa Mesa.
 
 - **Berkas.** Membuka dan menyimpan DOCX, ODT, RTF, TXT, Markdown dan HTML. DOC hanya dibuka: mulai v0.16.2 Ctrl+S pada berkas DOC menawarkan nama DOCX. Ctrl+S menulis ke berkas yang sama, F12 memilih nama baru. Bagian dokumen yang tidak dapat diedit di jendela ini tetap disimpan oleh mesin dokumen. TXT dan Markdown hanya menyimpan teks. File → Export PDF membuat PDF. File → Print memerlukan program `lp` dari `cups-client`.
+- **Pemulihan.** Mulai v0.18.0 dokumen yang belum disimpan disalin ke `~/.local/state/ruztpi-wordcraft/recovery`, paling sering sekali semenit dan sebisanya saat Anda berhenti mengetik. Setelah listrik padam atau program terhenti, WordCraft menawarkan salinan itu saat dibuka lagi. Berkas → Recover Documents menampilkannya kembali. Salinan dihapus setelah dokumen disimpan atau ditutup. Dokumen berkata sandi tidak disalin. Ketikan sekitar satu menit terakhir dapat hilang.
+- **Berkas terakhir.** Mulai v0.18.0 empat dokumen yang terakhir dibuka atau disimpan ada di bagian bawah menu Berkas. Tekan Alt+B lalu 1 sampai 4.
 - **Dialog berkas.** Mulai v0.11.0 Open, Save As, Insert dan Export PDF memakai dialog bersama aplikasi Ruztpi ([ruztpi-dialog](https://github.com/dev-sutriadi/oldraspi-common)). Teksnya memerlukan font DejaVu Sans (`apk add font-dejavu`). Mulai v0.16.1 nama berkas dapat disunting dengan klik, panah, Home, End, Delete, seleksi, salin-tempel dan Ctrl+Z.
 - **Bahasa.** Mulai v0.12.0 menu, dialog dan pesan mode halaman berbahasa Indonesia, atau Inggris bila `LC_ALL`, `LC_MESSAGES` atau `LANG` diawali `en`. Istilah umum berasal dari `ruztpi-text`, sisanya dari [`lang/id.txt`](../../apps/wordcraft-lite/lang/id.txt). Pesan galat dari mesin dokumen, nama gaya, mode `--direct` dan `--classic` tetap berbahasa Inggris.
 - **Tampilan.** Mulai v0.17.0 menu, bilah alat dan dialog bergaya Office XP: datar, dengan sorotan biru muda dan ikon di samping perintah. Isi kesembilan menu mengikuti susunan Word XP, dengan submenu, dan hanya memuat perintah yang bekerja. Tampilan → Bilah alat menyembunyikan bilah Standar, Format atau Gambar bentuk, untuk layar kecil. Dialog berkas dan warna memakai tampilan bersama Ruztpi.
@@ -58,7 +60,7 @@ Batas saat ini:
 - Belum ada simpan otomatis, dukungan pembaca layar, IME atau komposisi tombol mati.
 - Pengaturan seperti zoom dan AutoCorrect kembali ke bawaan setiap kali aplikasi dibuka.
 
-Uji [page-window.sh](page-window.sh) mengetik, memformat, membuat tabel dan persamaan, menggambar dan menarik bentuk, menyimpan, membuka ulang dan mengekspor PDF tanpa GLX, lalu memastikan proses tidak memakai CPU saat diam.
+Uji [page-window.sh](page-window.sh) mengetik, memformat, membuat tabel dan persamaan, menggambar dan menarik bentuk, menyimpan, membuka ulang dan mengekspor PDF tanpa GLX, lalu memastikan proses tidak memakai CPU saat diam dan teks yang belum disimpan kembali setelah proses dimatikan paksa.
 
 ## Mode draf X11 langsung
 

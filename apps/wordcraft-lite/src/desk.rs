@@ -9,6 +9,7 @@ mod dialogs;
 mod equation;
 mod files;
 mod form;
+mod keep;
 mod menu;
 mod objects;
 mod page;
@@ -24,6 +25,7 @@ use chrome::{Face, Marker, Popup, Ruler, Status};
 use colors::Paint;
 use files::{Chosen, Files, can_save, save_name};
 use form::{Form, List, Reply};
+use keep::Keep;
 use objects::{Frame, Grip, Ink};
 use page::View;
 use serde_json::{Value, json};
@@ -101,6 +103,7 @@ struct App {
     view: View,
     region: Region,
     keys: HashMap<(u8, String), String>,
+    keep: Keep,
     popup: Option<Popup>,
     form: Option<Form>,
     files: Option<Files>,
@@ -231,6 +234,7 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
     // The replacement list is English: it would turn the Indonesian word "teh" into "The".
     s.prefs.autocorrect.replace_text = ["LC_ALL", "LC_CTYPE", "LANG"].into_iter().find_map(var).is_some_and(|l| l.starts_with("en"));
     let keys = shortcuts(&s);
+    let keep = Keep::new(&mut s);
     let dir = std::env::current_dir().ok().filter(|d| d.parent().is_some()).or_else(|| std::env::var_os("HOME").map(PathBuf::from));
     let mut app = App {
         s,
@@ -239,6 +243,7 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         win,
         region,
         keys,
+        keep,
         popup: None,
         form: None,
         files: None,
@@ -276,14 +281,19 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
     }
     app.resize(800, 560);
     app.win.show()?;
-    app.events()
+    app.events()?;
+    // Copies of what was saved or given up must not come back at the next start. After an error,
+    // such as a lost X server, they stay.
+    app.s.finish_recovery();
+    Ok(())
 }
 
 impl App {
     fn events(&mut self) -> Result<()> {
         while !self.quit {
-            let mut batch = vec![self.win.conn.wait_for_event()?];
-            while batch.len() < BATCH
+            let mut batch = Vec::from_iter(self.wait()?);
+            while !batch.is_empty()
+                && batch.len() < BATCH
                 && let Some(event) = self.win.conn.poll_for_event()?
             {
                 batch.push(event);
@@ -575,6 +585,8 @@ impl App {
                 self.arrange();
             }
             "save" => self.save(),
+            "recover" => self.offer_copies(),
+            _ if name.starts_with("recent") => self.open_recent(name[6..].parse().unwrap_or(usize::MAX)),
             "close" | "exit" => {
                 self.then = if name == "close" { Then::Close } else { Then::Exit };
                 self.leave();
@@ -760,7 +772,10 @@ impl App {
     fn file_dialog(&mut self, name: &'static str) {
         let stem = self.s.path.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
         let suggested = match name {
-            "saveAs" => self.s.path.as_deref().and_then(save_name).unwrap_or_else(|| format!("{}.docx", tr("Document"))),
+            "saveAs" => {
+                let named = self.s.path.as_deref().or_else(|| self.keep.name_of(self.s.document_id()).map(Path::new));
+                named.and_then(save_name).unwrap_or_else(|| format!("{}.docx", tr("Document")))
+            }
             "pdf" => stem.unwrap_or_else(|| tr("Document").into()) + ".pdf",
             _ => String::new(),
         };
@@ -775,6 +790,7 @@ impl App {
         let opened = path.to_str().ok_or("That file name is not valid text".to_owned());
         match opened.and_then(|p| dialogs::run(&mut self.s, "file.open", &json!({"path": p}))) {
             Ok(_) => {
+                self.keep.remember(path, true);
                 self.hide();
                 self.follow = true;
                 self.arrange();
@@ -808,6 +824,7 @@ impl App {
         let told = if plain { "{0} saved. This file type keeps the text, not the formatting." } else { "{0} saved" };
         self.say(&fill(tr(told), &[&file]));
         if name != "pdf" {
+            self.keep.remember(path, true);
             self.finish();
         }
     }
@@ -952,6 +969,11 @@ impl App {
                     _ => self.then = Then::Stay,
                 }
             }
+            "recover" => match button {
+                0 | 1 => self.choose_copy(button == 0),
+                _ => self.hide(),
+            },
+            "deleteCopy" => self.delete_copy(button == 1),
             "print" if button == 0 => {
                 let Some(form) = self.form.take() else { return Ok(()) };
                 let sent = self.print(&form);

@@ -4745,9 +4745,11 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-lite"
-version = "0.17.0"
+version = "0.18.0"
 dependencies = [
+ "chrono",
  "eframe",
+ "rustix 1.1.6",
  "ruztpi-dialog",
  "ruztpi-text",
  "serde_json",

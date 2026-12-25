@@ -26,6 +26,14 @@ impl Session {
         self.recovery = Some(Recovery::start(root, wake)?);
         Ok(())
     }
+    /// Write at most one copy, of any open document, every `spacing`. For slow single-core
+    /// computers and memory cards.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn space_recovery(&mut self, spacing: std::time::Duration) {
+        if let Some(r) = &mut self.recovery {
+            r.spacing = spacing;
+        }
+    }
     /// Copies left by an earlier run (or another window's documents that have closed), newest
     /// first. The copies this session's open documents keep are not listed: they are not lost.
     pub fn recovery_documents(&self) -> Vec<RecoveryInfo> {

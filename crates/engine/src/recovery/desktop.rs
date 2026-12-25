@@ -503,6 +503,10 @@ pub(crate) struct Recovery {
     pub busy: bool,
     pub error: Option<String>,
     alive: bool,
+    /// Least time between two copies, whichever documents they are of.
+    pub spacing: Duration,
+    /// No copy is written before this.
+    next: Option<Instant>,
     /// Records of closed documents waiting to be deleted, and whether that is queued.
     closed: Vec<(String, bool)>,
     /// A loaded copy that replaces its (untouched blank) document once that document is active.
@@ -558,7 +562,19 @@ impl Recovery {
                 }
             })
             .map_err(|e| e.to_string())?;
-        Ok(Self { tx, rx, documents: Vec::new(), ready: false, busy: true, error: None, alive: true, closed: Vec::new(), held: None })
+        Ok(Self {
+            tx,
+            rx,
+            documents: Vec::new(),
+            ready: false,
+            busy: true,
+            error: None,
+            alive: true,
+            spacing: Duration::ZERO,
+            next: None,
+            closed: Vec::new(),
+            held: None,
+        })
     }
     fn queue(&mut self, job: Job) -> Result<(), String> {
         if !self.alive {
@@ -679,7 +695,7 @@ impl Recovery {
                 }
                 continue;
             }
-            if d.slot.revision == Some(d.rev) || now < d.slot.due {
+            if d.slot.revision == Some(d.rev) || now < d.slot.due || self.next.is_some_and(|t| now < t) {
                 continue;
             }
             let id = match &d.slot.id {
@@ -692,6 +708,7 @@ impl Recovery {
             d.slot.id = Some(id);
             d.slot.revision = Some(d.rev);
             d.slot.due = now + INTERVAL;
+            self.next = Some(now + self.spacing);
             return Ok(());
         }
         Ok(())
@@ -710,7 +727,7 @@ impl Recovery {
             (false, Some(_)) => Some(slot.retry.map_or(min, |t| t.saturating_duration_since(now))),
             (false, None) => None,
             (true, _) if slot.revision == Some(rev) => None,
-            (true, _) => Some(slot.due.saturating_duration_since(now)),
+            (true, _) => Some(self.next.map_or(slot.due, |t| t.max(slot.due)).saturating_duration_since(now)),
         })
         .min()
         .map(|d| d.max(min))

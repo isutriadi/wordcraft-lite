@@ -1,4 +1,6 @@
 //! Everything around the page: menus, toolbars, ruler, scroll bars and the status bar.
+use std::path::PathBuf;
+
 use serde_json::json;
 use wordcraft_doc::StoryRef;
 use wordcraft_layout::ViewMode;
@@ -9,6 +11,7 @@ use crate::lang::{fill, tr};
 use super::colors::Colors;
 use super::equation::{self, Board, Picture};
 use super::form::{self, List};
+use super::keep;
 use super::menu::{self, BARS, DRAWING, EQUATION, Item, MENUS, Tool};
 use super::{App, Drag};
 use crate::{Result, TITLE};
@@ -295,6 +298,7 @@ impl App {
             _ => false,
         };
         let gray = |act: &str| match act {
+            "ui:recover" => self.s.recovery_documents().is_empty(),
             "ui:object" => self.object_rect().is_none() && !self.in_text_box(),
             "ui:splitCells" | "ui:tableProperties" | "ui:formula" => self.s.why_disabled("table.selectTable").is_some(),
             act => !act.is_empty() && !act.starts_with("ui:") && self.s.why_disabled(menu::parse(act).0).is_some(),
@@ -341,6 +345,13 @@ impl App {
             }
         }
         self.title = None;
+        if index == 0 && !self.keep.recent.is_empty() {
+            let home = std::env::var_os("HOME").map(PathBuf::from);
+            let at = entries.len().saturating_sub(2);
+            let files = self.keep.recent.iter().enumerate();
+            let files = files.map(|(i, p)| Entry::new(&format!("&{} {}", i + 1, keep::short(p, home.as_deref())), format!("ui:recent{i}")));
+            entries.splice(at..at, std::iter::once(Entry::new("", String::new())).chain(files));
+        }
         let title = self.title_rect(index);
         self.show_menu(Some(index), entries, title.x, title.bottom() - 1);
         self.mark(title);
