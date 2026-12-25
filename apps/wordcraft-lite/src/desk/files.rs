@@ -4,10 +4,12 @@ use std::path::{Path, PathBuf};
 
 use ruztpi_dialog::{FileDialog, FileIcon, HEIGHT, Outcome, WIDTH};
 
+use wordcraft_engine::io::SAVE_EXTS;
+
 use crate::lang::tr;
 
 use super::canvas::{Canvas, R};
-use super::dialogs::{DOCUMENTS, PICTURES};
+use super::dialogs::{DOCUMENTS, PICTURES, SAVED, has_type};
 
 const BAR: i32 = 20;
 const EDGE: i32 = 3;
@@ -56,12 +58,26 @@ pub(super) fn frame(c: &mut Canvas, r: R, title: &str) -> R {
     R::new(r.x + EDGE, r.y + EDGE + BAR, r.w - 2 * EDGE, r.h - BAR - 2 * EDGE)
 }
 
+/// The name to suggest for a document that came from `path`: its own, unless that type is only read.
+pub(super) fn save_name(path: &Path) -> Option<String> {
+    let name = path.file_name()?;
+    if can_save(path) {
+        return Some(name.to_string_lossy().into_owned());
+    }
+    let ending = if has_type(path, &["htm"]) { "html" } else { "docx" };
+    Some(Path::new(name).with_extension(ending).to_string_lossy().into_owned())
+}
+
+pub(super) fn can_save(path: &Path) -> bool {
+    has_type(path, SAVE_EXTS)
+}
+
 impl Files {
     /// `name` is the action: open, saveAs, pdf, picture or insertFile. `current` is the document's
     /// own file, which Save As may replace without asking.
     pub fn new(name: &'static str, dir: &Path, suggested: &str, current: Option<&Path>) -> Self {
         let (title, mut dialog) = match name {
-            "saveAs" => ("", FileDialog::save(dir, suggested).extensions(&DOCUMENTS).current(current)),
+            "saveAs" => ("", FileDialog::save(dir, suggested).extensions(&SAVED).current(current)),
             "pdf" => ("Export PDF", FileDialog::save(dir, suggested).extensions(&["pdf"])),
             "picture" => ("Insert Picture", FileDialog::open(dir).extensions(&PICTURES).icon(FileIcon::Picture)),
             "insertFile" => ("Insert File", FileDialog::open(dir).extensions(&DOCUMENTS)),
@@ -129,7 +145,8 @@ impl Files {
 mod tests {
     use std::path::Path;
 
-    use super::{Chosen, Files};
+    use super::{Chosen, Files, can_save, save_name};
+    use crate::desk::dialogs::SAVED;
 
     const RETURN: u32 = 0xff0d;
 
@@ -156,6 +173,19 @@ mod tests {
         edited.text("2-");
         assert_eq!(saved(edited), Path::new("2-surat.pdf"));
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_type_that_is_only_read_is_saved_as_another() {
+        assert!(SAVED.iter().all(|t| can_save(&Path::new("surat").with_extension(t))));
+        let suggested = |name: &str| save_name(&Path::new("/rumah").join(name)).unwrap();
+        assert_eq!(suggested("surat 1.2.DOC"), "surat 1.2.docx");
+        assert_eq!(suggested("surat.htm"), "surat.html");
+        assert_eq!(suggested("surat.odt"), "surat.odt");
+        let dir = std::env::temp_dir().canonicalize().unwrap();
+        let mut typed = Files::new("saveAs", &dir, "", None);
+        typed.text("wc-tidak-ada.doc");
+        assert!(matches!(typed.key(RETURN, false, false), Chosen::File(p) if can_save(&p)));
     }
 
     #[test]

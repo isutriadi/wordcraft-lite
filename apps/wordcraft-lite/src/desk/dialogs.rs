@@ -13,6 +13,8 @@ use crate::lang::{fill, tr};
 use super::form::{Field, Form, number};
 
 pub(super) const DOCUMENTS: [&str; 9] = ["docx", "doc", "odt", "rtf", "txt", "md", "html", "htm", "docm"];
+/// Those Save As offers. DOC files are only read.
+pub(super) const SAVED: [&str; 7] = ["docx", "odt", "rtf", "txt", "md", "html", "docm"];
 pub(super) const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "gif", "bmp", "svg"];
 pub(super) const SIZES: [&str; 16] = ["8", "9", "10", "11", "12", "14", "16", "18", "20", "22", "24", "26", "28", "36", "48", "72"];
 /// The colours of the dialogs, whose lists show a sample of each.

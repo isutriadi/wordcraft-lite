@@ -4745,7 +4745,7 @@ dependencies = [
 
 [[package]]
 name = "wordcraft-lite"
-version = "0.16.1"
+version = "0.16.2"
 dependencies = [
  "eframe",
  "ruztpi-dialog",

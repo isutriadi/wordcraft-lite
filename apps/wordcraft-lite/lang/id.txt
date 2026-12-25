@@ -397,6 +397,7 @@ OVR = TMP
 
 # Pesan
 {0} saved = {0} disimpan
+{0} files can only be opened. Save as DOCX, ODT or RTF. = {0} hanya bisa dibuka. Pakai DOCX, ODT, atau RTF.
 {0} saved. This file type keeps the text, not the formatting. = {0} disimpan. Jenis berkas ini menyimpan teks saja, tanpa format.
 Save the changes to {0}? = @dialog.save_changes
 {0}: enter a number = {0}: isi dengan angka

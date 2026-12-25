@@ -22,7 +22,7 @@ use std::sync::Arc;
 use canvas::{Canvas, R};
 use chrome::{Face, Marker, Popup, Ruler, Status};
 use colors::Paint;
-use files::{Chosen, Files};
+use files::{Chosen, Files, can_save, save_name};
 use form::{Form, List, Reply};
 use objects::{Frame, Grip, Ink};
 use page::View;
@@ -753,12 +753,7 @@ impl App {
     fn file_dialog(&mut self, name: &'static str) {
         let stem = self.s.path.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
         let suggested = match name {
-            "saveAs" => self
-                .s
-                .path
-                .as_deref()
-                .and_then(Path::file_name)
-                .map_or_else(|| format!("{}.docx", tr("Document")), |n| n.to_string_lossy().into_owned()),
+            "saveAs" => self.s.path.as_deref().and_then(save_name).unwrap_or_else(|| format!("{}.docx", tr("Document"))),
             "pdf" => stem.unwrap_or_else(|| tr("Document").into()) + ".pdf",
             _ => String::new(),
         };
@@ -783,7 +778,12 @@ impl App {
 
     fn save(&mut self) {
         match self.s.path.clone() {
-            Some(path) => self.write("saveAs", &path),
+            Some(path) if can_save(&path) => self.write("saveAs", &path),
+            Some(path) => {
+                self.file_dialog("saveAs");
+                let kind = path.extension().unwrap_or_default().to_string_lossy().to_uppercase();
+                self.say(&fill(tr("{0} files can only be opened. Save as DOCX, ODT or RTF."), &[&kind]));
+            }
             None => self.file_dialog("saveAs"),
         }
     }
