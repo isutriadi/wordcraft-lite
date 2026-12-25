@@ -619,9 +619,7 @@ impl Field {
                 let b = R::new(r.x, r.y + (r.h - 13) / 2, 13, 13);
                 c.sunken(b, LIGHT);
                 if *on {
-                    for i in 0..7 {
-                        c.fill(R::new(b.x + 3 + i, b.y + if i < 3 { 5 + i } else { 9 - i }, 1, 3), INK);
-                    }
+                    c.tick(b.x + 3, b.y + 3, INK);
                 }
                 c.text(r.x + 19, mid, tr(self.label), INK);
                 if focus {

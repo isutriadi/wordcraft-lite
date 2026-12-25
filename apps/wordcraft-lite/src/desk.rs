@@ -22,7 +22,7 @@ use std::sync::Arc;
 use canvas::{Canvas, R};
 use chrome::{Face, Marker, Popup, Ruler, Status};
 use colors::Paint;
-use files::{Chosen, Files};
+use files::{Chosen, Files, can_save, save_name};
 use form::{Form, List, Reply};
 use objects::{Frame, Grip, Ink};
 use page::View;
@@ -126,6 +126,10 @@ struct App {
     plain_paste: bool,
     /// The Drawing toolbar shows.
     drawing: bool,
+    /// The Standard and Formatting toolbars show.
+    bars: [bool; 2],
+    /// The menu title under the pointer.
+    title: Option<usize>,
     /// The toolbar under the page: Drawing, or Equation while one is edited.
     foot: Option<usize>,
     /// Faces of the Equation toolbar and its galleries, drawn when first shown.
@@ -256,6 +260,8 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         damage: Vec::new(),
         plain_paste: false,
         drawing: true,
+        bars: [true; 2],
+        title: None,
         foot: Some(menu::DRAWING),
         samples: Vec::new(),
         galleries: HashMap::new(),
@@ -401,11 +407,11 @@ impl App {
             return Ok(());
         }
         self.sync_foot();
-        let marks = self.s.view.marks;
+        let (marks, markup) = (self.s.view.marks, self.s.view.show_markup);
         let edge = self.s.in_header_footer();
         let shown = &mut self.view.display;
-        let restyle = (shown.marks, shown.dim_body, shown.dim_header) != (marks, edge, !edge);
-        (shown.marks, shown.dim_body, shown.dim_header) = (marks, edge, !edge);
+        let restyle = (shown.marks, shown.markup, shown.dim_body, shown.dim_header) != (marks, markup, edge, !edge);
+        (shown.marks, shown.markup, shown.dim_body, shown.dim_header) = (marks, markup, edge, !edge);
         let next = self.s.layout();
         if !Arc::ptr_eq(&next, &self.view.layout) || restyle {
             let mut damage = self.view.replace(next);
@@ -598,9 +604,10 @@ impl App {
             "menu" => self.open_menu(0),
             "context" => self.context(self.caret.x, self.caret.bottom()),
             "tools" => {
-                self.on_bar = true;
-                self.point_at(Some((0, 0)));
+                self.enter_bars();
             }
+            "standardBar" => self.toggle_bar(0),
+            "formattingBar" => self.toggle_bar(1),
             "drawing" => {
                 self.drawing = !self.drawing;
             }
@@ -753,12 +760,7 @@ impl App {
     fn file_dialog(&mut self, name: &'static str) {
         let stem = self.s.path.as_deref().and_then(Path::file_stem).map(|s| s.to_string_lossy().into_owned());
         let suggested = match name {
-            "saveAs" => self
-                .s
-                .path
-                .as_deref()
-                .and_then(Path::file_name)
-                .map_or_else(|| format!("{}.docx", tr("Document")), |n| n.to_string_lossy().into_owned()),
+            "saveAs" => self.s.path.as_deref().and_then(save_name).unwrap_or_else(|| format!("{}.docx", tr("Document"))),
             "pdf" => stem.unwrap_or_else(|| tr("Document").into()) + ".pdf",
             _ => String::new(),
         };
@@ -783,7 +785,12 @@ impl App {
 
     fn save(&mut self) {
         match self.s.path.clone() {
-            Some(path) => self.write("saveAs", &path),
+            Some(path) if can_save(&path) => self.write("saveAs", &path),
+            Some(path) => {
+                self.file_dialog("saveAs");
+                let kind = path.extension().unwrap_or_default().to_string_lossy().to_uppercase();
+                self.say(&fill(tr("{0} files can only be opened. Save as DOCX, ODT or RTF."), &[&kind]));
+            }
             None => self.file_dialog("saveAs"),
         }
     }
@@ -1258,6 +1265,7 @@ impl App {
             None if self.form.is_none() && !self.on_bar => {
                 let over = self.tool_at(x, y);
                 self.point_at(over);
+                self.point_at_title(x, y);
                 self.hover(x, y)?;
             }
             None => {}

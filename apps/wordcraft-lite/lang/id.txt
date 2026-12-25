@@ -37,6 +37,8 @@ Select A&ll = @edit.select_all I
 &Find... = @edit.find C
 R&eplace... = @edit.replace G
 &Go To... = @go.to R
+&Formatting = &Format
+&Contents = &Isi
 
 # Tampilan
 &Draft = &Draf
@@ -48,27 +50,37 @@ R&eplace... = @edit.replace G
 &Close Header and Footer = T&utup header dan footer
 Formatting &Marks = Tanda for&mat
 Fi&eld Codes = Kode &bidang
-Fi&t Page Width = Pas &lebar halaman
-Dra&wing Toolbar = Bilah &gambar bentuk
+Page &Width = Pas &lebar halaman
 &Zoom... = &Zoom...
+&Toolbars = Bil&ah alat
+&Standard = &Standar
+&Drawing = &Gambar bentuk
+&Header and Footer = &Header dan footer
+Mar&kup = Tanda &revisi
 
 # Sisipkan
-Page &Break = Pemisah &halaman
-&Section Break = Pemisah &bagian
-&Column Break = Pemisah &kolom
+&Break = Pe&misah
+&Page = &Halaman
+&Column = &Kolom
+Section, &Next Page = &Bagian, halaman berikutnya
+Section, Same Pa&ge = Bagian, halaman &sama
+Section, &Even Page = Bagian, halaman &genap
+Section, &Odd Page = Bagian, halaman ga&njil
 Page N&umbers... = &Nomor halaman...
 Date and &Time... = &Tanggal dan waktu...
-S&ymbol... = &Simbol...
-E&quation = Persa&maan
-Foot&note... = &Catatan kaki...
-&Endnote... = Catatan &akhir...
+&Symbol... = &Simbol...
 Co&mment... = K&omentar...
-Table &of Contents = &Daftar isi
-&Picture... = &Gambar...
-S&hape... = Bentuk &lain...
+Refere&nce = &Referensi
+&Footnote... = &Catatan kaki...
+&Endnote... = Catatan &akhir...
+&Table of Contents = &Daftar isi
+&Picture = &Gambar
+&From File... = &Dari berkas...
+&Shape... = &Bentuk...
 Te&xt Box = Kotak t&eks
-Fi&le... = Be&rkas...
-Boo&kmark... = &Penanda...
+Fi&le... = &Berkas...
+E&quation = &Persamaan
+Boo&kmark... = Pen&anda...
 Hyperl&ink... = Ta&utan...
 
 # Format
@@ -87,7 +99,11 @@ Ob&ject... = Ob&jek...
 &Rotate = Puta&r
 C&opy Formatting = &Salin format
 Paste Fo&rmatting = Tempe&l format
-Cle&ar Formatting = Hapus f&ormat
+&Sentence case. = Seperti &kalimat.
+&lowercase = huruf k&ecil
+&UPPERCASE = HURUF &BESAR
+&Title Case = &Awal Kata Besar
+t&OGGLE cASE = &tUKAR bESAR kECIL
 
 # Alat
 &Word Count... = &Hitung kata...
@@ -98,23 +114,39 @@ Check &Spelling = Periksa &ejaan
 A&ccept Change = &Terima perubahan
 &Reject Change = T&olak perubahan
 &Update Fields = &Perbarui bidang
+&Changes = Per&ubahan
+&Previous Change = Perubahan &sebelumnya
+&Accept All = Terima semu&a
+Reject A&ll = Tolak se&mua
 
 # Tabel
-&Insert Table... = &Sisipkan tabel...
-Insert Row &Above = Sisipkan baris di &atas
-Insert Row &Below = Sisipkan baris di ba&wah
-Insert Column &Left = Sisipkan kolom di k&iri
-Insert Column Ri&ght = Sisipkan kolom di ka&nan
-&Delete Row = Hapus &baris
-Delete &Column = Hapus &kolom
-Delete Tabl&e = &Hapus tabel
-Select Ro&w = &Pilih baris
-Select Col&umn = Pi&lih kolom
-Selec&t Table = Pilih &tabel
+&Table... = &Tabel...
+Column to the &Left = Kolom di k&iri
+Column to the &Right = Kolom di ka&nan
+Row &Above = Baris di &atas
+Row &Below = Baris di ba&wah
+&Delete = &Hapus
+Sele&ct = &Pilih
+&Table = &Tabel
+&Row = &Baris
+C&ell = &Sel
 &Merge Cells = &Gabungkan sel
 S&plit Cells... = Pisahkan s&el...
-&Sort Ascending = &Urutkan naik
+Split Ta&ble = Pisahkan &tabel
+&AutoFit = P&as otomatis
+Fit to &Contents = Pas dengan &isi
+Fit to &Window = Pas dengan &halaman
+Fi&xed Width = &Lebar tetap
+Even &Rows = Samakan tinggi &baris
+Even Colu&mns = Samakan lebar &kolom
 &Heading Row Repeats = Ulangi baris &judul
+Con&vert = U&bah
+Te&xt to Table = &Teks ke tabel
+Ta&ble to Text = Tabel &ke teks
+&Sort = &Urutkan
+&Ascending = &Naik
+&Descending = &Turun
+F&ormula... = Ru&mus...
 Table P&roperties... = P&roperti tabel...
 
 # Bantuan
@@ -196,6 +228,7 @@ Percent = Persen
 
 # Tabel, kolom, tabulasi
 Insert Table = Sisipkan tabel
+Formula = Rumus
 Split Cells = Pisahkan sel
 Rows = Baris
 Table Properties = Properti tabel
@@ -397,6 +430,7 @@ OVR = TMP
 
 # Pesan
 {0} saved = {0} disimpan
+{0} files can only be opened. Save as DOCX, ODT or RTF. = {0} hanya bisa dibuka. Pakai DOCX, ODT, atau RTF.
 {0} saved. This file type keeps the text, not the formatting. = {0} disimpan. Jenis berkas ini menyimpan teks saja, tanpa format.
 Save the changes to {0}? = @dialog.save_changes
 {0}: enter a number = {0}: isi dengan angka

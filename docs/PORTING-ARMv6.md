@@ -6,7 +6,7 @@ Catatan awal • 18 Desember 2026 • [Versi sebelum porting](https://github.com
 
 ## 24 Desember 2026 • Mode halaman v0.10.0
 
-Arah berubah: tampilan mengikuti kesederhanaan Office 98, sedangkan kemampuan mengikuti WordCraft desktop yang diturunkan untuk Raspberry Pi 1 Model B. Mode halaman memakai mesin dokumen, tata letak dan perender WordCraft yang sama, tetapi menggambar dengan CPU dan mengirim hasilnya langsung ke X11. OpenGL, egui dan winit tidak dipakai. Mode ini menjadi bawaan. Mode ringan v0.7.0 sampai v0.9.0 tetap tersedia dengan `--direct`.
+Arah berubah: tampilan mengikuti Office XP mulai v0.17.0 (sebelumnya Office 98), sedangkan kemampuan mengikuti WordCraft desktop yang diturunkan untuk Raspberry Pi 1 Model B. Mode halaman memakai mesin dokumen, tata letak dan perender WordCraft yang sama, tetapi menggambar dengan CPU dan mengirim hasilnya langsung ke X11. OpenGL, egui dan winit tidak dipakai. Mode ini menjadi bawaan. Mode ringan v0.7.0 sampai v0.9.0 tetap tersedia dengan `--direct`.
 
 Pilihan rancangan untuk satu inti ARM1176:
 
@@ -33,7 +33,7 @@ Yang perlu dicatat di Pi 1 Model B: waktu sampai jendela muncul, jeda saat menge
 
 ## Prioritas 24 Desember 2026 • Draf X11 langsung
 
-Prioritas sekarang adalah kecepatan mengetik pada kelas perangkat akhir 1990-an. Office 98 menjadi acuan kesederhanaan. Matriks Word 2002 tetap tersedia sebagai catatan pembanding. Anggaran perangkat masih 256 MB untuk seluruh sistem. Pengaturan halaman ditunda sampai respons editor terukur di perangkat.
+Prioritas sekarang adalah kecepatan mengetik pada kelas perangkat akhir 1990-an. Tampilannya mengikuti Office XP mulai v0.17.0. Matriks Word 2002 tetap tersedia sebagai catatan pembanding. Anggaran perangkat masih 256 MB untuk seluruh sistem. Pengaturan halaman ditunda sampai respons editor terukur di perangkat.
 
 Pada Alpine armhf 3.25.1, v0.6.1 berhasil menampilkan editor dan menerima input, tetapi pengetikan sangat lambat. Satu sampel top menunjukkan CPU proses 95% dan RSS 93.676 KiB. Sampel free terpisah menunjukkan MemAvailable 337 MiB dari 426 MiB, swap terpakai 0 MiB. Peringatan DRI3 muncul. Data ini belum membuktikan penyebab atau memberi angka CPU saat diam.
 

@@ -13,6 +13,8 @@ use crate::lang::{fill, tr};
 use super::form::{Field, Form, number};
 
 pub(super) const DOCUMENTS: [&str; 9] = ["docx", "doc", "odt", "rtf", "txt", "md", "html", "htm", "docm"];
+/// Those Save As offers. DOC files are only read.
+pub(super) const SAVED: [&str; 7] = ["docx", "odt", "rtf", "txt", "md", "html", "docm"];
 pub(super) const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "gif", "bmp", "svg"];
 pub(super) const SIZES: [&str; 16] = ["8", "9", "10", "11", "12", "14", "16", "18", "20", "22", "24", "26", "28", "36", "48", "72"];
 /// The colours of the dialogs, whose lists show a sample of each.
@@ -139,6 +141,7 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             let fields = vec![Field::number("cols", "Columns", 5.0), Field::number("rows", "Rows", 2.0)];
             Form::new("table", "Insert Table", fields, &OK)
         }
+        "formula" => Form::new("formula", "Formula", vec![Field::text("formula", "Formula", "=SUM(ABOVE)")], &OK),
         "splitCells" => {
             let fields = vec![Field::number("cols", "Columns", 2.0), Field::number("rows", "Rows", 1.0)];
             Form::new("splitCells", "Split Cells", fields, &OK)
@@ -438,6 +441,9 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
         }
         "table" => {
             run(s, "insert.table", &json!({"rows": whole(f, "rows")?, "cols": whole(f, "cols")?}))?;
+        }
+        "formula" => {
+            run(s, "table.formula", &json!({"formula": f.get("formula")}))?;
         }
         "splitCells" => {
             run(s, "table.split", &json!({"rows": whole(f, "rows")?, "columns": whole(f, "cols")?, "mergeFirst": true}))?;
@@ -794,8 +800,11 @@ mod tests {
         let words = crate::lang::tests::indonesian();
         let mut canvas = crate::desk::canvas::Canvas::new(1, 1);
         let mut s = session("Surat uji");
-        let mut forms: Vec<Form> =
-            DIALOGS.iter().chain(&["find", "replace", "goto", "tabs", "splitCells", "bookmark"]).map(|n| build(&mut s, n).unwrap()).collect();
+        let mut forms: Vec<Form> = DIALOGS
+            .iter()
+            .chain(&["find", "replace", "goto", "tabs", "splitCells", "formula", "bookmark"])
+            .map(|n| build(&mut s, n).unwrap())
+            .collect();
         s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();
         forms.push(build(&mut s, "tableProperties").unwrap());
         s.run("insert.shape", &json!({"kind": "star"})).unwrap();
