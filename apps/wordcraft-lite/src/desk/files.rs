@@ -60,13 +60,17 @@ impl Files {
     /// `name` is the action: open, saveAs, pdf, picture or insertFile. `current` is the document's
     /// own file, which Save As may replace without asking.
     pub fn new(name: &'static str, dir: &Path, suggested: &str, current: Option<&Path>) -> Self {
-        let (title, dialog) = match name {
+        let (title, mut dialog) = match name {
             "saveAs" => ("", FileDialog::save(dir, suggested).extensions(&DOCUMENTS).current(current)),
             "pdf" => ("Export PDF", FileDialog::save(dir, suggested).extensions(&["pdf"])),
             "picture" => ("Insert Picture", FileDialog::open(dir).extensions(&PICTURES).icon(FileIcon::Picture)),
             "insertFile" => ("Insert File", FileDialog::open(dir).extensions(&DOCUMENTS)),
             _ => ("", FileDialog::open(dir).extensions(&DOCUMENTS)),
         };
+        // Typing replaces the extension as well, because the one typed picks the format.
+        if dialog.is_save() {
+            dialog.key(u32::from('a'), true);
+        }
         // The dialog names itself in the language of its labels.
         let title = if title.is_empty() { dialog.title() } else { tr(title) }.to_owned();
         Self { name, title, dialog, r: framed(WIDTH, HEIGHT, R::default()) }
@@ -80,8 +84,8 @@ impl Files {
         inside(self.r, x, y)
     }
 
-    pub fn key(&mut self, symbol: u32, held: bool) -> Chosen {
-        self.dialog.key(symbol, held).into()
+    pub fn key(&mut self, symbol: u32, held: bool, shift: bool) -> Chosen {
+        self.dialog.key_with(symbol, held, shift).into()
     }
 
     /// Type text into the name, as pasting does.
@@ -93,9 +97,9 @@ impl Files {
         }
     }
 
-    pub fn press(&mut self, x: i32, y: i32, double: bool) -> Chosen {
+    pub fn press(&mut self, x: i32, y: i32, double: bool, shift: bool) -> Chosen {
         let (x, y) = self.inside(x, y);
-        self.dialog.press(x, y, double).into()
+        self.dialog.press_with(x, y, double, false, shift).into()
     }
 
     pub fn motion(&mut self, x: i32, y: i32) {
@@ -123,9 +127,36 @@ impl Files {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::{Chosen, Files};
 
     const RETURN: u32 = 0xff0d;
+
+    #[test]
+    fn the_typed_type_wins_and_part_of_a_name_can_be_edited() {
+        const HOME: u32 = 0xff50;
+        const LEFT: u32 = 0xff51;
+        let dir = std::env::temp_dir().join(format!("wc-names-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir = dir.canonicalize().unwrap();
+        let saved = |mut files: Files| match files.key(RETURN, false, false) {
+            Chosen::File(p) => p.strip_prefix(&dir).unwrap().to_owned(),
+            _ => panic!("not saved"),
+        };
+        let mut typed = Files::new("saveAs", &dir, "lama.docx", None);
+        typed.text("surat.rtf");
+        assert_eq!(saved(typed), Path::new("surat.rtf"));
+        let mut edited = Files::new("pdf", &dir, "surat.pdf", None);
+        edited.key(HOME, false, false);
+        edited.text("my-");
+        for _ in 0..3 {
+            edited.key(LEFT, false, true);
+        }
+        edited.text("2-");
+        assert_eq!(saved(edited), Path::new("2-surat.pdf"));
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn saving_adds_a_type_and_asks_before_replacing() {
@@ -134,14 +165,14 @@ mod tests {
         let dir = dir.canonicalize().unwrap();
         let mut save = Files::new("saveAs", &dir, "Document.docx", None);
         save.text("nota 1.2");
-        assert!(matches!(save.key(RETURN, false), Chosen::File(p) if p == dir.join("nota 1.2.docx")));
+        assert!(matches!(save.key(RETURN, false, false), Chosen::File(p) if p == dir.join("nota 1.2.docx")));
         let old = dir.join("lama.docx");
         std::fs::write(&old, "").unwrap();
         let mut other = Files::new("saveAs", &dir, "lama.docx", None);
-        assert!(matches!(other.key(RETURN, false), Chosen::Nothing));
-        assert!(matches!(other.key(RETURN, false), Chosen::File(p) if p == old));
+        assert!(matches!(other.key(RETURN, false, false), Chosen::Nothing));
+        assert!(matches!(other.key(RETURN, false, false), Chosen::File(p) if p == old));
         let mut own = Files::new("saveAs", &dir, "lama.docx", Some(&old));
-        assert!(matches!(own.key(RETURN, false), Chosen::File(p) if p == old));
+        assert!(matches!(own.key(RETURN, false, false), Chosen::File(p) if p == old));
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

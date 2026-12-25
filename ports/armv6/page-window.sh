@@ -62,9 +62,11 @@ xdotool key F12
 xdotool type 'salinan.docx'
 xdotool key Return
 wait_for salinan.docx
-# Berkas > Ekspor PDF.
-xdotool key alt+b e Return
-wait_for salinan.pdf
+# Berkas > Ekspor PDF, adding to the front of the suggested name and correcting it.
+xdotool key alt+b e Home
+xdotool type 'cetak-x'
+xdotool key Left Delete Return
+wait_for cetak-salinan.pdf
 python3 - <<'PY'
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -85,7 +87,7 @@ assert (part('num'), part('den')) == ('a+b', '2'), (part('num'), part('den'))
 drawing = '{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}'
 sizes = [(int(e.get('cx')), int(e.get('cy'))) for e in body.iter(drawing + 'extent')]
 assert len(sizes) == 1 and abs(sizes[0][0] / sizes[0][1] - 1.5) < 0.05, sizes
-assert open('salinan.pdf', 'rb').read(5) == b'%PDF-'
+assert open('cetak-salinan.pdf', 'rb').read(5) == b'%PDF-'
 print('Page mode: DOCX and PDF hold the typed text, formatting, table, equation and shape')
 PY
 if [[ -n ${PAGE_PREVIEW:-} ]]; then import -window "$win" "$PAGE_PREVIEW"; fi
