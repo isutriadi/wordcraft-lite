@@ -4,6 +4,7 @@
 //! rectangles it changed, and nothing runs between events.
 mod canvas;
 mod chrome;
+mod colors;
 mod dialogs;
 mod files;
 mod form;
@@ -18,6 +19,7 @@ use std::sync::Arc;
 
 use canvas::{Canvas, R};
 use chrome::{Face, Marker, Popup, Ruler, Status};
+use colors::Paint;
 use files::{Chosen, Files};
 use form::{Form, List, Reply};
 use objects::{Frame, Grip, Ink};
@@ -608,6 +610,17 @@ impl App {
 
     fn drop(&mut self, name: &str) {
         let Some((at, tool)) = self.find_tool(name) else { return };
+        let paint = match name {
+            "colorList" => Some(Paint::Text),
+            "highlightList" => Some(Paint::Highlight),
+            "fillList" => Some(Paint::Fill),
+            "lineList" => Some(Paint::Line),
+            _ => None,
+        };
+        if let Some(paint) = paint {
+            self.tool = Some(at);
+            return self.drop_colors(paint, tool);
+        }
         let state = self.s.run("format.state", &json!({})).unwrap_or_default();
         let text = |s: &str| s.to_owned();
         let (act, items, now) = match name {
@@ -617,17 +630,13 @@ impl App {
             "styleList" => ("style", dialogs::styles(&mut self.s), text(state["styleName"].as_str().unwrap_or_default())),
             "fontList" => ("font", dialogs::fonts(), text(state["font"].as_str().unwrap_or_default())),
             "sizeList" => ("size", dialogs::SIZES.map(text).to_vec(), state["size"].as_f64().map(form::number).unwrap_or_default()),
-            "highlightList" => ("highlight", dialogs::HIGHLIGHTS.map(|c| text(c.0)).to_vec(), String::new()),
             "shapeList" => ("shape", objects::KINDS.map(|k| text(k.0)).to_vec(), String::new()),
-            "fillList" => ("fill", dialogs::paints("No Fill"), String::new()),
-            "lineList" => ("line", dialogs::paints("No Line"), String::new()),
-            "weightList" => ("weight", dialogs::WEIGHTS.map(text).to_vec(), format!("{} pt", self.ink.width)),
-            _ => ("color", dialogs::COLORS.map(|c| text(c.0)).to_vec(), String::new()),
+            _ => ("weight", dialogs::WEIGHTS.map(text).to_vec(), format!("{} pt", self.ink.width)),
         };
         let sel = items.iter().position(|i| *i == now);
         let below = R { w: tool.w.max(130), ..tool };
         let below = R { x: below.x.min(self.c.w - below.w).max(0), ..below };
-        let words = matches!(name, "zoomList" | "highlightList" | "colorList" | "shapeList" | "fillList" | "lineList");
+        let words = matches!(name, "zoomList" | "shapeList");
         let list = List::drop(items, words, sel, below, self.c.bounds());
         self.mark(list.r);
         self.tool = Some(at);
@@ -652,12 +661,10 @@ impl App {
                 self.touched = true;
                 Ok(())
             }
-            "fill" | "line" | "weight" => {
-                self.recolor(act, value);
+            _ => {
+                self.reweigh(value);
                 Ok(())
             }
-            "highlight" => self.command("format.highlight", &json!({"color": dialogs::value_of(&dialogs::HIGHLIGHTS, value)})),
-            _ => self.command("format.color", &json!({"color": dialogs::value_of(&dialogs::COLORS, value)})),
         }
     }
 
@@ -1231,6 +1238,9 @@ impl App {
                 self.s.painter = None;
             }
             _ => {}
+        }
+        if self.colors_release(x, y)? {
+            return Ok(());
         }
         if let Some(files) = &mut self.files {
             let chosen = files.release(x, y);

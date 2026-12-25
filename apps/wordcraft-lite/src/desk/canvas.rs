@@ -183,6 +183,17 @@ impl Canvas {
         &mut self.px[at..at + w as usize]
     }
 
+    /// Copy a picture as wide as `r`.
+    pub fn image(&mut self, r: R, pixels: &[u32]) {
+        let seen = self.clipped(r);
+        for y in seen.y..seen.bottom() {
+            let from = ((y - r.y) * r.w + seen.x - r.x) as usize;
+            if let Some(row) = pixels.get(from..from + seen.w as usize) {
+                self.row(seen.x, y, seen.w).copy_from_slice(row);
+            }
+        }
+    }
+
     pub fn fill(&mut self, r: R, color: u32) {
         let r = r.cut(self.clip);
         for y in r.y..r.bottom() {

@@ -12,7 +12,8 @@ use wordcraft_geom::Rect;
 use wordcraft_layout::hit::ObjectHit;
 
 use super::canvas::{Canvas, INK, LIGHT, R};
-use super::dialogs::{COLORS, Reply, run, value_of};
+use super::colors::hex;
+use super::dialogs::{Reply, run};
 use super::page::View;
 use super::{App, Drag};
 use crate::Result;
@@ -62,14 +63,14 @@ type Point = (f32, f32);
 /// How the next shape is painted.
 #[derive(Clone, Copy)]
 pub(super) struct Ink {
-    pub fill: Option<&'static str>,
-    pub line: Option<&'static str>,
+    pub fill: Option<u32>,
+    pub line: Option<u32>,
     pub width: f64,
 }
 
 impl Default for Ink {
     fn default() -> Self {
-        Self { fill: Some("FFFFFF"), line: Some("000000"), width: 0.75 }
+        Self { fill: Some(0xffffff), line: Some(0), width: 0.75 }
     }
 }
 
@@ -212,9 +213,9 @@ fn active(s: &Session, view: &View) -> Option<ObjectHit> {
 /// Paint the selected shape.
 pub(super) fn paint_shape(s: &mut Session, ink: &Ink, line_only: bool) -> Reply<()> {
     if !line_only {
-        run(s, "shape.fill", &json!({"color": ink.fill}))?;
+        run(s, "shape.fill", &json!({"color": ink.fill.map(hex)}))?;
     }
-    run(s, "shape.outline", &json!({"color": ink.line, "width": ink.width})).map(drop)
+    run(s, "shape.outline", &json!({"color": ink.line.map(hex), "width": ink.width})).map(drop)
 }
 
 /// Draw a new shape between two points of a page, in front of the text, as one undo step.
@@ -419,25 +420,20 @@ impl App {
     }
 
     /// Paint the selected shape, and the shapes drawn from now on.
-    pub(super) fn recolor(&mut self, act: &str, value: &str) {
-        let color = Some(value_of(&COLORS, value)).filter(|c| !c.is_empty());
-        let (id, params) = match act {
-            "fill" => {
-                self.ink.fill = color;
-                ("shape.fill", json!({"color": color}))
-            }
-            "line" => {
-                self.ink.line = color;
-                ("shape.outline", json!({"color": color}))
-            }
-            _ => {
-                self.ink.width = value.trim_end_matches(" pt").parse().unwrap_or(0.75);
-                ("shape.outline", json!({"width": self.ink.width}))
-            }
-        };
+    pub(super) fn recolor(&mut self, line: bool, color: Option<u32>) {
+        *if line { &mut self.ink.line } else { &mut self.ink.fill } = color;
+        self.restyle(line, &json!({"color": color.map(hex)}));
+    }
+
+    pub(super) fn reweigh(&mut self, value: &str) {
+        self.ink.width = value.trim_end_matches(" pt").parse().unwrap_or(0.75);
+        self.restyle(true, &json!({"width": self.ink.width}));
+    }
+
+    fn restyle(&mut self, line: bool, params: &Value) {
         match selected_or_text_box(&self.s) {
-            Some((_, InlineObject::Shape { kind, .. })) if act == "fill" && kind.is_open() => {}
-            Some((_, InlineObject::Shape { .. })) => self.change(id, &params),
+            Some((_, InlineObject::Shape { kind, .. })) if !line && kind.is_open() => {}
+            Some((_, InlineObject::Shape { .. })) => self.change(if line { "shape.outline" } else { "shape.fill" }, params),
             Some(_) => self.say("Select a shape first"),
             None => {}
         }
@@ -626,8 +622,7 @@ mod tests {
     fn shape_and_paint_names_are_translated_and_fit_their_lists() {
         let words = crate::lang::tests::indonesian();
         let mut canvas = Canvas::new(1, 1);
-        let paints = ["No Fill", "No Line"].map(crate::desk::dialogs::paints).concat();
-        for name in KINDS.iter().map(|k| k.0).chain(paints.iter().map(String::as_str)) {
+        for name in KINDS.iter().map(|k| k.0).chain(["No Fill", "No Line", "No Highlight", "Automatic"]) {
             let shown = words.get(name).unwrap_or_else(|| panic!("not translated: {name}"));
             assert!(canvas.width(shown, false) <= 130 - 26, "{shown}");
         }

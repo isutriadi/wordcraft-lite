@@ -37,6 +37,25 @@ impl From<Outcome> for Chosen {
     }
 }
 
+/// A dialog of `w` by `h` with our frame around it, in the middle of the window.
+pub(super) fn framed(w: i32, h: i32, window: R) -> R {
+    let (w, h) = (w + 2 * EDGE, h + BAR + 2 * EDGE);
+    R::new(((window.w - w) / 2).max(0), ((window.h - h) / 2).max(0), w, h)
+}
+
+/// A window position in the dialog's own pixels.
+pub(super) fn inside(r: R, x: i32, y: i32) -> (i32, i32) {
+    (x - r.x - EDGE, y - r.y - EDGE - BAR)
+}
+
+/// Draw the frame and return the place for the dialog's picture.
+pub(super) fn frame(c: &mut Canvas, r: R, title: &str) -> R {
+    c.raised(r);
+    c.fill(R::new(r.x + EDGE, r.y + EDGE, r.w - 2 * EDGE, BAR - 2), SELECT);
+    c.styled(r.x + 9, r.y + EDGE, title, 0xffffff, true);
+    R::new(r.x + EDGE, r.y + EDGE + BAR, r.w - 2 * EDGE, r.h - BAR - 2 * EDGE)
+}
+
 impl Files {
     /// `name` is the action: open, saveAs, pdf, picture or insertFile. `current` is the document's
     /// own file, which Save As may replace without asking.
@@ -50,16 +69,15 @@ impl Files {
         };
         // The dialog names itself in the language of its labels.
         let title = if title.is_empty() { dialog.title() } else { tr(title) }.to_owned();
-        Self { name, title, dialog, r: R::new(0, 0, WIDTH + 2 * EDGE, HEIGHT + BAR + 2 * EDGE) }
+        Self { name, title, dialog, r: framed(WIDTH, HEIGHT, R::default()) }
     }
 
     pub fn place(&mut self, window: R) {
-        self.r.x = ((window.w - self.r.w) / 2).max(0);
-        self.r.y = ((window.h - self.r.h) / 2).max(0);
+        self.r = framed(WIDTH, HEIGHT, window);
     }
 
     fn inside(&self, x: i32, y: i32) -> (i32, i32) {
-        (x - self.r.x - EDGE, y - self.r.y - EDGE - BAR)
+        inside(self.r, x, y)
     }
 
     pub fn key(&mut self, symbol: u32, held: bool) -> Chosen {
@@ -95,20 +113,10 @@ impl Files {
     }
 
     pub fn draw(&mut self, c: &mut Canvas) {
-        c.raised(self.r);
-        c.fill(R::new(self.r.x + EDGE, self.r.y + EDGE, self.r.w - 2 * EDGE, BAR - 2), SELECT);
-        c.styled(self.r.x + 9, self.r.y + EDGE, &self.title, 0xffffff, true);
-        let (left, top) = (self.r.x + EDGE, self.r.y + EDGE + BAR);
-        let seen = c.clipped(R::new(left, top, WIDTH, HEIGHT));
-        if seen.empty() {
-            return;
-        }
-        let pixels = self.dialog.render();
-        for y in seen.y..seen.bottom() {
-            let from = ((y - top) * WIDTH + seen.x - left) as usize;
-            if let Some(row) = pixels.get(from..from + seen.w as usize) {
-                c.row(seen.x, y, seen.w).copy_from_slice(row);
-            }
+        let r = frame(c, self.r, &self.title);
+        // Rendering costs time, so leave it out when only the frame is touched.
+        if !c.clipped(r).empty() {
+            c.image(r, self.dialog.render());
         }
     }
 }

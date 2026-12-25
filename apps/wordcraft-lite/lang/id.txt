@@ -435,6 +435,7 @@ Star = Bintang
 Heart = Hati
 Elbow Connector = Garis siku
 Curved Connector = Garis lengkung
+No Highlight = Tanpa sorotan
 No Fill = Tanpa isi
 No Line = Tanpa garis
 Format Object = Format objek

@@ -106,7 +106,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 |---|---|---|---|---|
 | FORMAT-01 | Jenis dan ukuran huruf | Ada | P1 | Semua huruf yang terpasang. Times New Roman, Arial dan Courier New memakai pengganti berukuran sama. |
 | FORMAT-02 | Tebal, miring, garis bawah | Ada | P1 | Terapkan Ctrl+B, Ctrl+I dan Ctrl+U ke kata berbeda lalu buka kembali DOCX. |
-| FORMAT-03 | Warna teks dan sorotan | Ada | P2 | 16 warna huruf dan 8 warna sorotan. |
+| FORMAT-03 | Warna teks dan sorotan | Ada | P2 | Palet berpetak: 40 warna huruf dan warna lain, serta 15 warna sorotan. |
 | FORMAT-04 | Superskrip dan subskrip | Ada | P2 | Format → Font. |
 | FORMAT-05 | Perataan paragraf | Ada | P1 | Kiri, tengah, kanan dan rata kiri-kanan. |
 | FORMAT-06 | Inden baris pertama dan gantung | Ada | P1 | Ctrl+Shift+P membuka Paragraph. Uji inden kiri, kanan, baris pertama dan gantung pada paragraf panjang serta setelah buka ulang DOCX. |
