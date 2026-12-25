@@ -5,10 +5,16 @@ pub(super) struct Item {
     pub label: &'static str,
     pub keys: &'static str,
     pub act: &'static str,
+    /// The menu this item opens, for an item without an action.
+    pub items: &'static [Item],
 }
 
 const fn item(label: &'static str, keys: &'static str, act: &'static str) -> Item {
-    Item { label, keys, act }
+    Item { label, keys, act, items: &[] }
+}
+
+const fn sub(label: &'static str, items: &'static [Item]) -> Item {
+    Item { label, keys: "", act: "", items }
 }
 
 /// A line between groups.
@@ -49,7 +55,8 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Copy", "Ctrl+C", "edit.copy"),
             item("&Paste", "Ctrl+V", "ui:paste"),
             item("Paste as Te&xt", "Ctrl+Shift+V", "ui:pasteText"),
-            item("Cle&ar", "Del", "text.delete"),
+            LINE,
+            sub("Cle&ar", &[item("&Formatting", "", "format.clear"), item("&Contents", "Del", "text.delete")]),
             item("Select A&ll", "Ctrl+A", "select.all"),
             LINE,
             item("&Find...", "Ctrl+F", "ui:find"),
@@ -64,39 +71,57 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Page Layout", "", "view.printLayout"),
             item("&Outline", "", "view.outline"),
             LINE,
+            sub(
+                "&Toolbars",
+                &[item("&Standard", "", "ui:standardBar"), item("&Formatting", "", "ui:formattingBar"), item("&Drawing", "", "ui:drawing")],
+            ),
             item("&Ruler", "", "ui:ruler"),
-            item("Dra&wing Toolbar", "", "ui:drawing"),
-            item("&Header", "", "insert.editHeader"),
-            item("&Footer", "", "insert.editFooter"),
-            item("&Close Header and Footer", "", "insert.closeHeader"),
             LINE,
+            sub(
+                "&Header and Footer",
+                &[
+                    item("&Header", "", "insert.editHeader"),
+                    item("&Footer", "", "insert.editFooter"),
+                    item("&Close Header and Footer", "", "insert.closeHeader"),
+                ],
+            ),
+            item("Mar&kup", "", "review.markup"),
             item("Formatting &Marks", "Ctrl+Shift+8", "view.marks"),
             item("Fi&eld Codes", "Alt+F9", "view.fieldCodes"),
             LINE,
-            item("Fi&t Page Width", "", "ui:fitWidth"),
+            item("Page &Width", "", "ui:fitWidth"),
             item("&Zoom...", "", "ui:zoom"),
         ],
     },
     Menu {
         title: "&Insert",
         items: &[
-            item("Page &Break", "Ctrl+Enter", "text.pageBreak"),
-            item("&Section Break", "", r#"layout.break {"kind":"nextPage"}"#),
-            item("&Column Break", "", "text.columnBreak"),
+            sub(
+                "&Break",
+                &[
+                    item("&Page", "Ctrl+Enter", "text.pageBreak"),
+                    item("&Column", "", "text.columnBreak"),
+                    LINE,
+                    item("Section, &Next Page", "", r#"layout.break {"kind":"nextPage"}"#),
+                    item("Section, Same Pa&ge", "", r#"layout.break {"kind":"continuous"}"#),
+                    item("Section, &Even Page", "", r#"layout.break {"kind":"evenPage"}"#),
+                    item("Section, &Odd Page", "", r#"layout.break {"kind":"oddPage"}"#),
+                ],
+            ),
             item("Page N&umbers...", "", "ui:pageNumbers"),
             item("Date and &Time...", "", "ui:date"),
-            item("S&ymbol...", "", "ui:symbol"),
-            item("E&quation", "Alt+=", "insert.equation"),
-            LINE,
-            item("Foot&note...", "", "ui:footnote"),
-            item("&Endnote...", "", "ui:endnote"),
+            item("&Symbol...", "", "ui:symbol"),
             item("Co&mment...", "", "ui:comment"),
-            item("Table &of Contents", "", "references.toc"),
             LINE,
-            item("&Picture...", "", "ui:picture"),
-            item("S&hape...", "", "ui:shapeList"),
+            sub(
+                "Refere&nce",
+                &[item("&Footnote...", "", "ui:footnote"), item("&Endnote...", "", "ui:endnote"), item("&Table of Contents", "", "references.toc")],
+            ),
+            LINE,
+            sub("&Picture", &[item("&From File...", "", "ui:picture"), item("&Shape...", "", "ui:shapeList")]),
             item("Te&xt Box", "", "ui:draw:textBox"),
             item("Fi&le...", "", "ui:insertFile"),
+            item("E&quation", "Alt+=", "insert.equation"),
             LINE,
             item("Boo&kmark...", "", "ui:bookmark"),
             item("Hyperl&ink...", "Ctrl+K", "ui:link"),
@@ -114,51 +139,110 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Columns...", "", "ui:columns"),
             item("&Tabs...", "", "ui:tabs"),
             item("&Drop Cap", "", "insert.dropCap"),
-            item("Change Cas&e", "Shift+F3", "format.changeCase"),
+            sub(
+                "Change Cas&e",
+                &[
+                    item("&Sentence case.", "", r#"format.changeCase {"mode":"sentence"}"#),
+                    item("&lowercase", "", r#"format.changeCase {"mode":"lower"}"#),
+                    item("&UPPERCASE", "", r#"format.changeCase {"mode":"upper"}"#),
+                    item("&Title Case", "", r#"format.changeCase {"mode":"title"}"#),
+                    item("t&OGGLE cASE", "", r#"format.changeCase {"mode":"toggle"}"#),
+                ],
+            ),
             LINE,
-            item("Ob&ject...", "", "ui:object"),
             item("&Style...", "", "ui:style"),
             item("C&opy Formatting", "Ctrl+Shift+C", "edit.copyFormat"),
             item("Paste Fo&rmatting", "", "edit.pasteFormat"),
-            item("Cle&ar Formatting", "", "format.clear"),
+            LINE,
+            item("Ob&ject...", "", "ui:object"),
         ],
     },
     Menu {
         title: "&Tools",
         items: &[
+            item("Check &Spelling", "F7", "ui:spelling"),
             item("&Word Count...", "", "ui:count"),
-            item("Check &Spelling", "", "ui:spelling"),
-            item("&AutoCorrect...", "", "ui:autocorrect"),
             LINE,
             item("&Track Changes", "Ctrl+Shift+E", "review.trackChanges"),
-            item("&Next Change", "", "review.nextChange"),
-            item("A&ccept Change", "", "review.accept"),
-            item("&Reject Change", "", "review.reject"),
+            sub(
+                "&Changes",
+                &[
+                    item("&Next Change", "", "review.nextChange"),
+                    item("&Previous Change", "", "review.previousChange"),
+                    LINE,
+                    item("A&ccept Change", "", "review.accept"),
+                    item("&Reject Change", "", "review.reject"),
+                    LINE,
+                    item("&Accept All", "", "review.acceptAll"),
+                    item("Reject A&ll", "", "review.rejectAll"),
+                ],
+            ),
             LINE,
+            item("&AutoCorrect...", "", "ui:autocorrect"),
             item("&Update Fields", "F9", "references.updateFields"),
         ],
     },
     Menu {
         title: "T&able",
         items: &[
-            item("&Insert Table...", "", "ui:table"),
+            sub(
+                "&Insert",
+                &[
+                    item("&Table...", "", "ui:table"),
+                    LINE,
+                    item("Column to the &Left", "", "table.insertColumnLeft"),
+                    item("Column to the &Right", "", "table.insertColumnRight"),
+                    LINE,
+                    item("Row &Above", "", "table.insertRowAbove"),
+                    item("Row &Below", "", "table.insertRowBelow"),
+                ],
+            ),
+            sub(
+                "&Delete",
+                &[
+                    item("&Table", "", "table.deleteTable"),
+                    item("&Column", "", "table.deleteColumn"),
+                    item("&Row", "", "table.deleteRow"),
+                    item("C&ell", "", "table.deleteCells"),
+                ],
+            ),
+            sub(
+                "Sele&ct",
+                &[
+                    item("&Table", "", "table.selectTable"),
+                    item("&Column", "", "table.selectColumn"),
+                    item("&Row", "", "table.selectRow"),
+                    item("C&ell", "", "table.selectCell"),
+                ],
+            ),
             LINE,
-            item("Insert Row &Above", "", "table.insertRowAbove"),
-            item("Insert Row &Below", "", "table.insertRowBelow"),
-            item("Insert Column &Left", "", "table.insertColumnLeft"),
-            item("Insert Column Ri&ght", "", "table.insertColumnRight"),
-            item("&Delete Row", "", "table.deleteRow"),
-            item("Delete &Column", "", "table.deleteColumn"),
-            item("Delete Tabl&e", "", "table.deleteTable"),
-            LINE,
-            item("Select Ro&w", "", "table.selectRow"),
-            item("Select Col&umn", "", "table.selectColumn"),
-            item("Selec&t Table", "", "table.selectTable"),
             item("&Merge Cells", "", "table.merge"),
             item("S&plit Cells...", "", "ui:splitCells"),
+            item("Split Ta&ble", "", "table.splitTable"),
             LINE,
-            item("&Sort Ascending", "", "table.sort"),
+            sub(
+                "&AutoFit",
+                &[
+                    item("Fit to &Contents", "", r#"table.autofit {"mode":"contents"}"#),
+                    item("Fit to &Window", "", r#"table.autofit {"mode":"window"}"#),
+                    item("Fi&xed Width", "", r#"table.autofit {"mode":"fixed"}"#),
+                    LINE,
+                    item("Even &Rows", "", "table.distributeRows"),
+                    item("Even Colu&mns", "", "table.distributeColumns"),
+                ],
+            ),
             item("&Heading Row Repeats", "", "table.repeatHeader"),
+            LINE,
+            sub(
+                "Con&vert",
+                &[
+                    item("Te&xt to Table", "", r#"table.fromText {"separator":"tab"}"#),
+                    item("Ta&ble to Text", "", r#"table.toText {"separator":"tab"}"#),
+                ],
+            ),
+            sub("&Sort", &[item("&Ascending", "", "table.sort"), item("&Descending", "", r#"table.sort {"descending":true}"#)]),
+            item("F&ormula...", "", "ui:formula"),
+            LINE,
             item("Table P&roperties...", "", "ui:tableProperties"),
         ],
     },
@@ -351,6 +435,17 @@ pub(super) const BARS: [&[Tool]; 4] = [
     ],
 ];
 
+/// The drawing on the toolbar button that does the same, and whether it is mirrored.
+pub(super) fn icon(act: &str) -> Option<(&'static Icon, bool)> {
+    if act == "ui:count" {
+        return Some((&icons::COUNT, false));
+    }
+    BARS.iter().copied().flatten().find_map(|tool| match tool {
+        Tool::Button { icon, mirror, act: a, .. } if *a == act => Some((*icon, *mirror)),
+        _ => None,
+    })
+}
+
 /// Command and parameters of an engine action.
 pub(super) fn parse(act: &str) -> (&str, serde_json::Value) {
     let (id, json) = act.split_once(' ').unwrap_or((act, "{}"));
@@ -367,6 +462,11 @@ mod tests {
     use super::{BARS, CONTEXT, EQUATION_CONTEXT, MENUS, OBJECT_CONTEXT, Tool, access, parse};
     use crate::lang::tests::indonesian;
 
+    /// A menu and the menus under it.
+    fn menus(items: &[super::Item]) -> Vec<&[super::Item]> {
+        std::iter::once(items).chain(items.iter().flat_map(|i| menus(i.items))).filter(|m| !m.is_empty()).collect()
+    }
+
     #[test]
     fn indonesian_menus_are_whole_and_their_access_keys_unique() {
         let words = indonesian();
@@ -377,7 +477,11 @@ mod tests {
                 assert_eq!(access(labels.iter().copied(), key), Some(i), "{label}");
             }
         };
-        let labels = |items: &[super::Item]| unique(items.iter().filter(|i| !i.label.is_empty()).map(|i| word(i.label)).collect());
+        let labels = |items: &[super::Item]| {
+            for items in menus(items) {
+                unique(items.iter().filter(|i| !i.label.is_empty()).map(|i| word(i.label)).collect());
+            }
+        };
         unique(MENUS.iter().map(|m| word(m.title)).collect());
         MENUS.iter().for_each(|m| labels(m.items));
         labels(CONTEXT);
@@ -396,11 +500,12 @@ mod tests {
                 assert!(session.registry.get(parse(act).0).is_some(), "{act}");
             }
         };
-        for menu in &MENUS {
-            for (i, item) in menu.items.iter().enumerate().filter(|(_, i)| !i.label.is_empty()) {
+        for items in MENUS.iter().flat_map(|m| menus(m.items)) {
+            for (i, item) in items.iter().enumerate().filter(|(_, i)| !i.label.is_empty()) {
                 known(item.act);
+                assert_eq!(item.act.is_empty(), !item.items.is_empty(), "{} does nothing", item.label);
                 let key = item.label.split_once('&').and_then(|(_, r)| r.chars().next()).unwrap_or_else(|| panic!("no key: {}", item.label));
-                assert_eq!(access(menu.items.iter().map(|i| i.label), key), Some(i), "{}", item.label);
+                assert_eq!(access(items.iter().map(|i| i.label), key), Some(i), "{}", item.label);
             }
         }
         for tool in BARS.iter().copied().flatten() {

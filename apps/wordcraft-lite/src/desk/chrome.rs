@@ -1,8 +1,9 @@
 //! Everything around the page: menus, toolbars, ruler, scroll bars and the status bar.
 use serde_json::json;
 use wordcraft_doc::StoryRef;
+use wordcraft_layout::ViewMode;
 
-use super::canvas::{Canvas, DARK, FACE, INK, LIGHT, R, SELECT, SHADE};
+use super::canvas::{CHECKED, Canvas, DARK, FACE, HOT, INK, LIGHT, MENU, PRESSED, R, RULE, SELECT, SHADE};
 use crate::lang::{fill, tr};
 
 use super::colors::Colors;
@@ -18,7 +19,9 @@ const RULER_H: i32 = 20;
 const STATUS_H: i32 = 22;
 const SCROLL: i32 = 16;
 const ITEM_H: i32 = 20;
-const LINE_ITEM_H: i32 = 8;
+const LINE_ITEM_H: i32 = 5;
+/// The strip of icons and ticks at the left of a menu.
+const STRIP: i32 = 24;
 /// Widths of the status bar's boxes: page, count, height, line, tracking, overtype, message.
 const CELLS: [i32; 7] = [112, 54, 78, 112, 38, 38, 0];
 /// Toolbars over the page.
@@ -34,16 +37,35 @@ pub(super) struct Entry {
     act: String,
     gray: bool,
     ticked: bool,
+    items: &'static [Item],
 }
 
 impl Entry {
     pub fn new(label: &str, act: String) -> Self {
-        Self { label: label.to_owned(), keys: "", act, gray: false, ticked: false }
+        Self { label: label.to_owned(), keys: "", act, gray: false, ticked: false, items: &[] }
+    }
+}
+
+/// One menu of those open: the first, and the menus opened from it.
+pub(super) struct Level {
+    entries: Vec<Entry>,
+    sel: Option<usize>,
+    r: R,
+}
+
+impl Level {
+    fn row(&self, i: usize) -> R {
+        let y = self.r.y + 2 + self.entries[..i].iter().map(entry_h).sum::<i32>();
+        R::new(self.r.x + 2, y, self.r.w - 4, entry_h(&self.entries[i]))
+    }
+
+    fn at(&self, x: i32, y: i32) -> Option<usize> {
+        (0..self.entries.len()).find(|i| !self.entries[*i].label.is_empty() && self.row(*i).has(x, y))
     }
 }
 
 pub(super) enum Popup {
-    Menu { index: Option<usize>, entries: Vec<Entry>, sel: Option<usize>, r: R },
+    Menu { index: Option<usize>, levels: Vec<Level> },
     List { act: &'static str, list: List },
     Colors(Box<Colors>),
     Board(Board),
@@ -52,7 +74,7 @@ pub(super) enum Popup {
 impl Popup {
     pub fn area(&self) -> R {
         match self {
-            Self::Menu { r, .. } => *r,
+            Self::Menu { levels, .. } => levels.iter().fold(R::default(), |all, l| if all.empty() { l.r } else { all.join(l.r) }),
             Self::List { list, .. } => list.r,
             Self::Colors(colors) => colors.r,
             Self::Board(board) => board.r,
@@ -113,7 +135,7 @@ fn step(entries: &[Entry], from: Option<usize>, back: bool) -> Option<usize> {
 
 impl App {
     fn top(&self) -> i32 {
-        MENU_H + BAR_H * UPPER as i32
+        MENU_H + BAR_H * self.bars.iter().filter(|b| **b).count() as i32
     }
 
     /// Show the Equation toolbar while an equation is edited, or else the Drawing toolbar.
@@ -165,12 +187,17 @@ impl App {
 
     fn tool_rect(&self, bar: usize, index: usize) -> R {
         let x = 4 + BARS[bar][..index].iter().map(tool_width).sum::<i32>();
-        let y = if bar >= UPPER { self.foot().y } else { MENU_H + bar as i32 * BAR_H };
+        let y = if bar >= UPPER { self.foot().y } else { MENU_H + self.bars[..bar].iter().filter(|b| **b).count() as i32 * BAR_H };
         R::new(x, y + 1, tool_width(&BARS[bar][index]), BAR_H - 2)
     }
 
     fn tools(&self) -> impl Iterator<Item = (usize, usize, &'static Tool)> + use<> {
-        (0..UPPER).chain(self.foot).map(|b| (b, BARS[b])).flat_map(|(b, bar)| bar.iter().enumerate().map(move |(i, t)| (b, i, t)))
+        let bars = self.bars;
+        (0..UPPER)
+            .filter(move |b| bars[*b])
+            .chain(self.foot)
+            .map(|b| (b, BARS[b]))
+            .flat_map(|(b, bar)| bar.iter().enumerate().map(move |(i, t)| (b, i, t)))
     }
 
     pub(super) fn tool_at(&self, x: i32, y: i32) -> Option<(usize, usize)> {
@@ -180,6 +207,37 @@ impl App {
     pub(super) fn find_tool(&self, name: &str) -> Option<((usize, usize), R)> {
         let wanted = |t: &Tool| t.act().and_then(|a| a.strip_prefix("ui:")) == Some(name);
         self.tools().find(|(_, _, t)| wanted(t)).map(|(b, i, _)| ((b, i), self.tool_rect(b, i)))
+    }
+
+    /// Light up the menu title under the pointer.
+    pub(super) fn point_at_title(&mut self, x: i32, y: i32) {
+        let title = if y < MENU_H { self.title_at(x, y) } else { None };
+        if title == self.title {
+            return;
+        }
+        for i in [self.title, title].into_iter().flatten() {
+            let r = self.title_rect(i);
+            self.mark(r);
+        }
+        self.title = title;
+    }
+
+    fn title_at(&mut self, x: i32, y: i32) -> Option<usize> {
+        (0..MENUS.len()).find(|i| self.title_rect(*i).has(x, y))
+    }
+
+    /// Show or hide a toolbar over the page.
+    pub(super) fn toggle_bar(&mut self, bar: usize) {
+        self.bars[bar] = !self.bars[bar];
+        self.tool = None;
+        self.arrange();
+    }
+
+    /// Light up the first toolbar control for the keyboard.
+    pub(super) fn enter_bars(&mut self) {
+        let first = self.tools().next().map(|t| (t.0, t.1));
+        self.on_bar = first.is_some();
+        self.point_at(first);
     }
 
     /// Light up the toolbar control under the pointer or keyboard.
@@ -222,6 +280,13 @@ impl App {
     pub(super) fn entries(&self, items: &[Item]) -> Vec<Entry> {
         let ticked = |act: &str| match act {
             "view.marks" => self.s.view.marks,
+            "view.draft" => self.s.view.mode == ViewMode::Draft,
+            "view.printLayout" => self.s.view.mode == ViewMode::Print,
+            "view.outline" => self.s.view.mode == ViewMode::Outline,
+            "view.fieldCodes" => self.s.view.field_codes,
+            "review.markup" => self.s.view.show_markup,
+            "ui:standardBar" => self.bars[0],
+            "ui:formattingBar" => self.bars[1],
             "ui:ruler" => self.s.view.ruler,
             "ui:drawing" => self.drawing,
             "equation.display" => wordcraft_engine::cmd::equation::at_caret(&self.s).is_some_and(|e| e.0),
@@ -229,18 +294,20 @@ impl App {
             "review.trackChanges" => self.s.doc.settings.track_changes,
             _ => false,
         };
+        let gray = |act: &str| match act {
+            "ui:object" => self.object_rect().is_none() && !self.in_text_box(),
+            "ui:splitCells" | "ui:tableProperties" | "ui:formula" => self.s.why_disabled("table.selectTable").is_some(),
+            act => !act.is_empty() && !act.starts_with("ui:") && self.s.why_disabled(menu::parse(act).0).is_some(),
+        };
         items
             .iter()
             .map(|i| Entry {
                 label: tr(i.label).to_owned(),
                 keys: i.keys,
                 act: i.act.to_owned(),
-                gray: match i.act {
-                    "ui:object" => self.object_rect().is_none() && !self.in_text_box(),
-                    "ui:splitCells" | "ui:tableProperties" => self.s.why_disabled("table.selectTable").is_some(),
-                    act => !act.is_empty() && !act.starts_with("ui:") && self.s.why_disabled(menu::parse(act).0).is_some(),
-                },
+                gray: if i.items.is_empty() { gray(i.act) } else { i.items.iter().all(|i| i.label.is_empty() || gray(i.act)) },
                 ticked: ticked(i.act),
+                items: i.items,
             })
             .collect()
     }
@@ -269,11 +336,13 @@ impl App {
                     act: format!("ui:window{}", d.id),
                     gray: false,
                     ticked: d.active,
+                    items: &[],
                 });
             }
         }
+        self.title = None;
         let title = self.title_rect(index);
-        self.show_menu(Some(index), entries, title.x, title.bottom());
+        self.show_menu(Some(index), entries, title.x, title.bottom() - 1);
         self.mark(title);
     }
 
@@ -287,15 +356,51 @@ impl App {
     }
 
     fn show_menu(&mut self, index: Option<usize>, entries: Vec<Entry>, x: i32, y: i32) {
-        let mut w = 120;
-        for e in &entries {
-            w = w.max(self.c.width(&e.label, false) + self.c.width(e.keys, false) + 64);
-        }
-        let h = entries.iter().map(entry_h).sum::<i32>() + 6;
+        let (w, h) = self.menu_size(&entries);
         let r = R::new(x.min(self.c.w - w).max(0), y.min(self.c.h - h).max(0), w, h);
         self.mark(r);
         let sel = step(&entries, None, false);
-        self.popup = Some(Popup::Menu { index, entries, sel, r });
+        self.popup = Some(Popup::Menu { index, levels: vec![Level { entries, sel, r }] });
+    }
+
+    fn menu_size(&mut self, entries: &[Entry]) -> (i32, i32) {
+        let mut w = 120;
+        for e in entries {
+            w = w.max(self.c.width(&e.label.replace('&', ""), false) + self.c.width(e.keys, false) + STRIP + 48);
+        }
+        (w, entries.iter().map(entry_h).sum::<i32>() + 4)
+    }
+
+    /// Open the menu under entry `i` of the last open menu, to its right if there is room.
+    fn open_under(&mut self, i: usize, keyboard: bool) {
+        let Some(Popup::Menu { levels, .. }) = &mut self.popup else { return };
+        let Some(level) = levels.last_mut() else { return };
+        let items = level.entries[i].items;
+        if items.is_empty() || level.entries[i].gray {
+            return;
+        }
+        level.sel = Some(i);
+        let (from, row) = (level.r, level.row(i));
+        let entries = self.entries(items);
+        let (w, h) = self.menu_size(&entries);
+        let right = from.right() - 2;
+        let x = if right + w <= self.c.w { right } else { (from.x + 2 - w).max(0) };
+        let r = R::new(x, (row.y - 2).min(self.c.h - h).max(0), w, h);
+        let sel = if keyboard { step(&entries, None, false) } else { None };
+        if let Some(Popup::Menu { levels, .. }) = &mut self.popup {
+            levels.push(Level { entries, sel, r });
+        }
+        self.mark(from.join(r));
+    }
+
+    /// Close the menus opened after the first `keep`.
+    fn close_under(&mut self, keep: usize) {
+        let Some(popup) = &mut self.popup else { return };
+        let area = popup.area();
+        if let Popup::Menu { levels, .. } = popup {
+            levels.truncate(keep.max(1));
+        }
+        self.mark(area);
     }
 
     pub(super) fn close_popup(&mut self) {
@@ -309,8 +414,12 @@ impl App {
     }
 
     fn pick(&mut self, i: usize) -> Result<()> {
-        let Some(Popup::Menu { entries, .. }) = &self.popup else { return Ok(()) };
-        let Some(e) = entries.get(i).filter(|e| !e.label.is_empty() && !e.gray) else { return Ok(()) };
+        let Some(Popup::Menu { levels, .. }) = &self.popup else { return Ok(()) };
+        let Some(e) = levels.last().and_then(|l| l.entries.get(i)).filter(|e| !e.label.is_empty() && !e.gray) else { return Ok(()) };
+        if !e.items.is_empty() {
+            self.open_under(i, true);
+            return Ok(());
+        }
         let act = e.act.clone();
         if let Some(id) = act.strip_prefix("ui:window").and_then(|id| id.parse().ok()) {
             self.close_popup();
@@ -326,6 +435,11 @@ impl App {
 
     pub(super) fn popup_key(&mut self, key: u32, typed: Option<char>) -> Result<()> {
         if self.colors_key(key)? || self.board_key(key)? {
+            return Ok(());
+        }
+        let depth = if let Some(Popup::Menu { levels, .. }) = &self.popup { levels.len() } else { 0 };
+        if depth > 1 && matches!(key, form::ESCAPE | form::LEFT) {
+            self.close_under(depth - 1);
             return Ok(());
         }
         if matches!(key, form::ESCAPE | 0xffc7) {
@@ -349,39 +463,46 @@ impl App {
                     typed.into_iter().for_each(|c| list.jump(c));
                 }
             }
-            Popup::Menu { index, entries, sel, .. } => match (key, *index) {
-                (form::UP, _) => *sel = step(entries, *sel, true),
-                (form::DOWN, _) => *sel = step(entries, *sel, false),
-                (form::LEFT, Some(i)) => self.open_menu((i + MENUS.len() - 1) % MENUS.len()),
-                (form::RIGHT, Some(i)) => self.open_menu((i + 1) % MENUS.len()),
-                _ => {
-                    let hit = if enter { *sel } else { typed.and_then(|c| menu::access(entries.iter().map(|e| e.label.as_str()), c)) };
-                    if let Some(i) = hit {
-                        return self.pick(i);
+            Popup::Menu { index, levels } => {
+                let Some(Level { entries, sel, .. }) = levels.last_mut() else { return Ok(()) };
+                let under = sel.filter(|i| !entries[*i].items.is_empty() && !entries[*i].gray);
+                match (key, *index) {
+                    (form::UP, _) => *sel = step(entries, *sel, true),
+                    (form::DOWN, _) => *sel = step(entries, *sel, false),
+                    (form::RIGHT, index) => match (under, index) {
+                        (Some(i), _) => self.open_under(i, true),
+                        (None, Some(i)) => self.open_menu((i + 1) % MENUS.len()),
+                        _ => {}
+                    },
+                    (form::LEFT, Some(i)) => self.open_menu((i + MENUS.len() - 1) % MENUS.len()),
+                    _ => {
+                        let hit = if enter { *sel } else { typed.and_then(|c| menu::access(entries.iter().map(|e| e.label.as_str()), c)) };
+                        if let Some(i) = hit {
+                            return self.pick(i);
+                        }
                     }
                 }
-            },
+            }
             Popup::Colors(_) | Popup::Board(_) => {}
         }
         self.mark(area);
         Ok(())
     }
 
-    fn entry_at(&self, x: i32, y: i32) -> Option<usize> {
-        let Some(Popup::Menu { entries, r, .. }) = &self.popup else { return None };
-        let mut top = r.y + 3;
-        entries.iter().position(|e| {
-            let row = R::new(r.x, top, r.w, entry_h(e));
-            top += row.h;
-            !e.label.is_empty() && row.has(x, y)
-        })
+    /// The open menu under the pointer, and its entry there.
+    fn entry_at(&self, x: i32, y: i32) -> Option<(usize, Option<usize>)> {
+        let Some(Popup::Menu { levels, .. }) = &self.popup else { return None };
+        let depth = levels.iter().rposition(|l| l.r.has(x, y))?;
+        Some((depth, levels[depth].at(x, y)))
     }
 
     pub(super) fn popup_press(&mut self, x: i32, y: i32) -> Result<()> {
         if self.colors_press(x, y) || self.board_press(x, y)? {
             return Ok(());
         }
-        if let Some(i) = self.entry_at(x, y) {
+        if let Some((depth, i)) = self.entry_at(x, y) {
+            let Some(i) = i else { return Ok(()) };
+            self.close_under(depth + 1);
             return self.pick(i);
         }
         match &mut self.popup {
@@ -394,11 +515,10 @@ impl App {
                     None => Ok(()),
                 }
             }
-            Some(Popup::Menu { r, .. }) if r.has(x, y) => Ok(()),
             Some(Popup::Menu { index, .. }) => {
                 let from = *index;
                 self.close_popup();
-                match (0..MENUS.len()).find(|i| self.title_rect(*i).has(x, y)) {
+                match self.title_at(x, y) {
                     Some(i) if Some(i) != from => self.open_menu(i),
                     _ => {}
                 }
@@ -415,14 +535,18 @@ impl App {
         if self.colors_motion(x, y) || self.board_motion(x, y) {
             return;
         }
-        let hit = self.entry_at(x, y);
-        let over = if y < MENU_H { (0..MENUS.len()).find(|i| self.title_rect(*i).has(x, y)) } else { None };
-        let Some(Popup::Menu { index: Some(_) | None, sel, r, .. }) = &mut self.popup else { return };
-        if hit.is_some() && hit != *sel {
-            *sel = hit;
-            let r = *r;
-            self.mark(r);
+        if let Some((depth, Some(i))) = self.entry_at(x, y) {
+            let Some(Popup::Menu { levels, .. }) = &mut self.popup else { return };
+            if levels[depth].sel != Some(i) {
+                levels[depth].sel = Some(i);
+                self.close_under(depth + 1);
+                self.open_under(i, false);
+            } else if levels.len() == depth + 1 {
+                self.open_under(i, false);
+            }
+            return;
         }
+        let over = if y < MENU_H { self.title_at(x, y) } else { None };
         if let (Some(i), Some(Popup::Menu { index: Some(now), .. })) = (over, &self.popup)
             && i != *now
         {
@@ -433,7 +557,7 @@ impl App {
     // ---- Pointer on the bars ----
 
     pub(super) fn click_chrome(&mut self, x: i32, y: i32) -> Result<()> {
-        if let Some(i) = (0..MENUS.len()).find(|i| self.title_rect(*i).has(x, y)) {
+        if let Some(i) = self.title_at(x, y) {
             self.open_menu(i);
             return Ok(());
         }
@@ -716,7 +840,15 @@ impl App {
             Some(Popup::Colors(colors)) if touches(colors.r) => colors.draw(&mut self.c),
             Some(Popup::Board(board)) if touches(board.r) => board.draw(&mut self.c),
             Some(Popup::List { list, .. }) if touches(list.r) => list.draw(&mut self.c),
-            Some(Popup::Menu { entries, sel, r, .. }) if touches(*r) => draw_menu(&mut self.c, entries, *sel, *r),
+            Some(Popup::Menu { index, levels }) => {
+                levels.iter().filter(|l| touches(l.r)).for_each(|l| draw_menu(&mut self.c, l));
+                let (index, first) = (*index, levels.first().map_or(R::default(), |l| l.r));
+                if let Some(i) = index {
+                    // The title and its menu are one shape.
+                    let title = self.title_rect(i);
+                    self.c.fill(R::new(title.x + 1, title.bottom() - 1, title.w - 2, 1).cut(first), MENU);
+                }
+            }
             _ => {}
         }
     }
@@ -731,19 +863,22 @@ impl App {
         };
         for (i, m) in MENUS.iter().enumerate() {
             let r = self.title_rect(i);
-            let ink = if open == Some(i) {
-                self.c.fill(r, SELECT);
-                LIGHT
-            } else {
-                INK
-            };
-            self.c.access(r.x + 7, r.y + 1, tr(m.title), ink);
+            if open == Some(i) {
+                self.c.fill(r, MENU);
+                self.c.edge(r, SHADE, SHADE);
+            } else if open.is_none() && self.title == Some(i) {
+                self.c.lit(r, HOT);
+            }
+            self.c.access(r.x + 7, r.y + 1, tr(m.title), INK);
         }
-        for b in 0..UPPER as i32 {
-            self.c.fill(R::new(0, MENU_H + b * BAR_H - 1, w, 1), SHADE);
-            self.c.fill(R::new(0, MENU_H + b * BAR_H, w, 1), LIGHT);
+        let mut bars: Vec<i32> = (0..self.top() / BAR_H).map(|b| MENU_H + b * BAR_H).collect();
+        bars.extend(self.foot.map(|_| self.foot().y));
+        for y in bars {
+            for dot in 0..8 {
+                self.c.fill(R::new(1, y + 5 + dot * 2, 2, 1), SHADE);
+            }
         }
-        self.c.fill(R { h: self.foot().h.min(1), ..self.foot() }, LIGHT);
+        self.c.fill(R { h: self.foot().h.min(1), ..self.foot() }, RULE);
         for (b, i, tool) in self.tools() {
             let r = self.tool_rect(b, i);
             let face = self.faces.get(b).and_then(|f| f.get(i)).cloned().unwrap_or_default();
@@ -811,7 +946,6 @@ impl App {
     fn draw_status(&mut self) {
         let r = self.status_rect();
         self.c.fill(r, FACE);
-        self.c.fill(R::new(0, r.y, r.w, 1), LIGHT);
         let gray = |on: bool| if on { INK } else { 0xa0a0a0 };
         let [page, of, at, line] = &self.status.cells;
         let texts = [
@@ -826,7 +960,7 @@ impl App {
         for (i, (text, ink)) in texts.into_iter().enumerate() {
             let b = self.cell_rect(i);
             if !self.c.clipped(b).empty() {
-                self.c.edge(b, SHADE, LIGHT);
+                self.c.edge(b, RULE, RULE);
                 self.c.text_in(R::new(b.x + 5, b.y, b.w - 7, b.h), text, ink);
             }
         }
@@ -835,63 +969,66 @@ impl App {
 
 fn draw_tool(c: &mut Canvas, tool: &Tool, r: R, face: &Face, hot: bool) {
     match tool {
-        Tool::Gap => {
-            c.fill(R::new(r.x + 3, r.y + 3, 1, r.h - 6), SHADE);
-            c.fill(R::new(r.x + 4, r.y + 3, 1, r.h - 6), LIGHT);
-        }
+        Tool::Gap => c.fill(R::new(r.x + 3, r.y + 3, 1, r.h - 6), RULE),
         Tool::Sample { .. } => {
             if hot {
-                c.edge(r, LIGHT, SHADE);
+                c.lit(r, HOT);
             }
         }
         Tool::Button { icon, mirror, .. } => {
-            if face.down {
-                c.fill(r, 0xe8e6e0);
-                c.edge(r, SHADE, LIGHT);
-            } else if hot {
-                c.edge(r, LIGHT, SHADE);
+            match (face.down, hot) {
+                (true, true) => c.lit(r, PRESSED),
+                (true, false) => c.lit(r, CHECKED),
+                (false, true) => c.lit(r, HOT),
+                (false, false) => {}
             }
             c.icon(r.x + 4, r.y + 4, icon, *mirror, face.gray);
         }
         Tool::Combo { .. } => {
             let b = R::new(r.x, r.y + 1, r.w - 4, r.h - 2);
-            c.sunken(b, LIGHT);
-            c.text_in(R::new(b.x + 5, b.y, b.w - 24, b.h), &face.text, INK);
-            let arrow = R::new(b.right() - 17, b.y + 2, 15, b.h - 4);
-            c.raised(arrow);
+            let line = if hot { SELECT } else { RULE };
+            c.fill(b, LIGHT);
+            c.text_in(R::new(b.x + 5, b.y, b.w - 21, b.h), &face.text, INK);
+            let arrow = R::new(b.right() - 14, b.y, 14, b.h);
+            c.fill(arrow, if hot { HOT } else { FACE });
+            c.edge(arrow, line, line);
             c.arrow(arrow.x + 7, arrow.y + arrow.h / 2, 1, INK);
-            if hot {
-                c.edge(b, SELECT, SELECT);
-            }
+            c.edge(b, line, line);
         }
     }
 }
 
-fn draw_menu(c: &mut Canvas, entries: &[Entry], sel: Option<usize>, r: R) {
-    c.raised(r);
-    let mut y = r.y + 3;
-    for (i, e) in entries.iter().enumerate() {
-        let row = R::new(r.x + 3, y, r.w - 6, entry_h(e));
-        y += row.h;
+fn draw_menu(c: &mut Canvas, level: &Level) {
+    let r = level.r;
+    c.fill(r, MENU);
+    c.fill(R::new(r.x, r.y, STRIP, r.h), FACE);
+    c.edge(r, SHADE, SHADE);
+    for (i, e) in level.entries.iter().enumerate() {
+        let row = level.row(i);
+        let text = r.x + STRIP + 7;
         if e.label.is_empty() {
-            c.fill(R::new(row.x, row.y + 3, row.w, 1), SHADE);
-            c.fill(R::new(row.x, row.y + 4, row.w, 1), LIGHT);
+            c.fill(R::new(text, row.y + 2, r.right() - 1 - text, 1), RULE);
             continue;
         }
-        let chosen = sel == Some(i);
-        if chosen {
-            c.fill(row, SELECT);
+        if level.sel == Some(i) {
+            if e.gray { c.edge(row, SELECT, SELECT) } else { c.lit(row, HOT) }
         }
-        let ink = match (e.gray, chosen) {
-            (true, _) => SHADE,
-            (_, true) => LIGHT,
-            _ => INK,
-        };
+        let ink = if e.gray { SHADE } else { INK };
+        let icon = menu::icon(&e.act);
         if e.ticked {
-            c.fill(R::new(row.x + 7, row.y + 7, 6, 6), ink);
+            c.lit(R::new(row.x + 1, row.y + 1, 18, 18), CHECKED);
         }
-        c.access(row.x + 22, row.y + 1, &e.label, ink);
-        let w = c.width(e.keys, false);
-        c.text(row.right() - w - 10, row.y + 1, e.keys, ink);
+        match icon {
+            Some((icon, mirror)) => c.icon(row.x + 2, row.y + 2, icon, mirror, e.gray),
+            None if e.ticked => c.tick(row.x + 6, row.y + 6, ink),
+            None => {}
+        }
+        c.access(text, row.y + 1, &e.label, ink);
+        if e.items.is_empty() {
+            let w = c.width(e.keys, false);
+            c.text(row.right() - w - 12, row.y + 1, e.keys, ink);
+        } else {
+            c.arrow(row.right() - 9, row.y + row.h / 2, 2, ink);
+        }
     }
 }

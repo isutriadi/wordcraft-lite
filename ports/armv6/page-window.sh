@@ -25,8 +25,8 @@ xdotool type --delay 8 'Baris kedux'
 xdotool key BackSpace
 xdotool type 'a'
 xdotool key Return
-# Tabel > Sisipkan tabel, three columns.
-xdotool key alt+e Return
+# Tabel > Sisipkan > Tabel, three columns.
+xdotool key alt+e Return Return
 xdotool type '3'
 xdotool key Return
 xdotool type 'Nama'

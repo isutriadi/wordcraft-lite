@@ -26,13 +26,13 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | File | 14 | 10 | 2 | 2 | 9 |
 | Edit | 9 | 8 | 1 | 0 | 7 |
 | View | 11 | 8 | 1 | 2 | 8 |
-| Insert | 12 | 8 | 3 | 1 | 5 |
+| Insert | 13 | 9 | 3 | 1 | 5 |
 | Format | 13 | 12 | 1 | 0 | 8 |
 | Tools | 8 | 2 | 2 | 4 | 0 |
-| Table | 9 | 6 | 2 | 1 | 7 |
+| Table | 9 | 8 | 1 | 0 | 7 |
 | Window | 3 | 1 | 0 | 2 | 0 |
 | Help | 2 | 1 | 1 | 0 | 0 |
-| **Total** | 81 | 56 | 13 | 12 | 44 |
+| **Total** | 82 | 59 | 12 | 11 | 44 |
 
 ## File
 
@@ -71,7 +71,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
-| VIEW-01 | Bilah menu klasik | Ada | P1 | Kesembilan menu dapat dibuka dan urutannya mengikuti acuan. |
+| VIEW-01 | Bilah menu klasik | Ada | P1 | Kesembilan menu, isinya dan submenunya mengikuti urutan acuan, dan hanya memuat perintah yang bekerja. |
 | VIEW-02 | Toolbar standar | Ada | P1 | Dua puluh ikon berisi berkas, cetak, ejaan, papan klip, urungkan, sisipan, cari dan zoom. |
 | VIEW-03 | Toolbar pemformatan | Ada | P1 | Gaya, huruf, ukuran, B/I/U, perataan, daftar, inden, sorotan dan warna. Tombol mengikuti posisi kursor. |
 | VIEW-04 | Penggaris horizontal | Ada | P1 | Skala sentimeter kertas. Seret penanda inden atau klik untuk memasang tab. |
@@ -89,15 +89,15 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 |---|---|---|---|---|
 | INSERT-01 | Simbol | Ada | P2 | Insert → Symbol berisi 60-an simbol. |
 | INSERT-02 | Pemisah halaman | Ada | P1 | Ctrl+Enter. |
-| INSERT-03 | Pemisah bagian | Ada | P1 | Insert → Section Break. Ubah orientasi di bagian kedua saja. |
+| INSERT-03 | Pemisah bagian | Ada | P1 | Insert → Break: halaman berikutnya, halaman sama, genap atau ganjil. Ubah orientasi di bagian kedua saja. |
 | INSERT-04 | Nomor halaman | Terbatas | P1 | Atas atau bawah, tiga perataan, dan Page X of Y. Belum ada pengaturan nomor awal. |
 | INSERT-05 | Header dan footer | Ada | P1 | Klik dua kali di atas atau di bawah badan halaman. Halaman pertama serta ganjil-genap berbeda di Page Setup. |
 | INSERT-06 | Gambar dari berkas | Terbatas | P1 | PNG, JPG, GIF, BMP dan SVG. Tarik sudut untuk mengubah ukuran, tarik badannya untuk memindahkan. Belum dapat dipotong. |
 | INSERT-07 | Kotak teks dan bentuk | Terbatas | P2 | Bilah gambar bentuk berisi 17 pilihan. Bentuk dapat digambar, ditarik, diputar dan diwarnai. Belum dapat dikelompokkan. |
 | INSERT-08 | Tautan dan penanda | Ada | P2 | Insert → Hyperlink dan Bookmark. |
 | INSERT-09 | Tanggal, waktu dan field | Ada | P2 | Insert → Date and Time, tetap atau diperbarui sendiri. |
-| INSERT-10 | Catatan kaki dan akhir | Ada | P2 | Insert → Footnote dan Endnote. |
-| INSERT-11 | Daftar isi otomatis | Ada | P2 | Insert → Table of Contents. F9 memperbarui. |
+| INSERT-10 | Catatan kaki dan akhir | Ada | P2 | Insert → Reference → Footnote dan Endnote. |
+| INSERT-11 | Daftar isi otomatis | Ada | P2 | Insert → Reference → Table of Contents. F9 memperbarui. |
 | INSERT-12 | Keterangan dan rujukan silang | Belum | P2 | Sisipkan tabel baru dan perbarui rujukan. |
 | INSERT-13 | Persamaan | Ada | P2 | Insert → Equation dengan galeri struktur, simbol dan 14 rumus. Buka ulang DOCX lalu sunting pecahannya. Bagian rumus belum dapat dipilih. |
 
@@ -128,7 +128,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | TOOLS-03 | Koreksi otomatis | Ada | P2 | Tools → AutoCorrect. Daftar ejaan bahasa Inggris mati di luar lokal Inggris. |
 | TOOLS-04 | Surat massal | Belum | P2 | Gabungkan satu templat dengan tiga data penerima. |
 | TOOLS-05 | Amplop dan label | Belum | P3 | Periksa posisi alamat dan tata letak label. |
-| TOOLS-06 | Komentar dan pelacakan perubahan | Terbatas | P2 | Lacak, terima dan tolak perubahan. Komentar dapat dibuat, isinya belum dapat dibaca di jendela. |
+| TOOLS-06 | Komentar dan pelacakan perubahan | Terbatas | P2 | Lacak, terima dan tolak perubahan, satu per satu atau semua. View → Markup menyembunyikan tandanya. Komentar dapat dibuat, isinya belum dapat dibaca di jendela. |
 | TOOLS-07 | Bandingkan dokumen | Belum | P3 | Buka dua versi, periksa beda dan pertahankan sumber. |
 | TOOLS-08 | Makro | Belum | P3 | Evaluasi kebutuhan otomasi secara terpisah. Jangan mengeksekusi makro dari dokumen uji. |
 
@@ -136,15 +136,15 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
-| TABLE-01 | Buat tabel dengan sel | Ada | P1 | Table → Insert Table. Tab pindah sel. |
+| TABLE-01 | Buat tabel dengan sel | Ada | P1 | Table → Insert → Table. Tab pindah sel. |
 | TABLE-02 | Tambah dan hapus baris atau kolom | Ada | P1 | Menu Table. |
 | TABLE-03 | Gabung dan pecah sel | Ada | P1 | Merge Cells dan Split Cells. |
 | TABLE-04 | Lebar kolom dan tinggi baris | Ada | P1 | Table Properties. Belum dapat diseret dengan tetikus. |
 | TABLE-05 | Garis dan warna sel | Terbatas | P1 | Lewat Borders and Shading pada sel yang dipilih. |
 | TABLE-06 | Kepala tabel berulang | Ada | P1 | Heading Row Repeats. |
 | TABLE-07 | Baris lintas halaman | Ada | P1 | Table Properties → Row may break. |
-| TABLE-08 | Urutkan dan hitung | Terbatas | P2 | Sort Ascending. Belum ada penjumlahan. |
-| TABLE-09 | Konversi teks dan tabel | Belum | P2 | Ubah teks bertab menjadi sel nyata lalu kembalikan ke teks. |
+| TABLE-08 | Urutkan dan hitung | Ada | P2 | Table → Sort menurut kolom pertama. Table → Formula, misalnya =SUM(ABOVE). |
+| TABLE-09 | Konversi teks dan tabel | Ada | P2 | Table → Convert mengubah teks bertab menjadi sel dan sebaliknya. |
 
 ## Window
 

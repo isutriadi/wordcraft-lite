@@ -15,6 +15,13 @@ pub(super) const SHADE: u32 = 0x808080;
 pub(super) const DARK: u32 = 0x404040;
 pub(super) const INK: u32 = 0x000000;
 pub(super) const SELECT: u32 = 0x0a246a;
+/// Flat lines between and around controls.
+pub(super) const RULE: u32 = 0xa8a49a;
+pub(super) const MENU: u32 = 0xfaf9f7;
+/// Tints of `SELECT`: under the pointer, switched on, and both.
+pub(super) const HOT: u32 = blend(LIGHT, SELECT, 60);
+pub(super) const CHECKED: u32 = blend(LIGHT, SELECT, 32);
+pub(super) const PRESSED: u32 = blend(LIGHT, SELECT, 104);
 const CACHED_LABELS: usize = 512;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -134,13 +141,13 @@ fn raster(face: &FontFace, text: &str) -> Label {
     Label { w, h: LABEL_H, advance: pen, alpha: rgba.as_chunks::<4>().0.iter().map(|p| p[3]).collect() }
 }
 
-fn blend(under: u32, over: u32, alpha: u8) -> u32 {
-    let a = u32::from(alpha);
-    let mix = |shift: u32| {
+const fn blend(under: u32, over: u32, alpha: u8) -> u32 {
+    const fn mix(under: u32, over: u32, a: u32, shift: u32) -> u32 {
         let (u, o) = ((under >> shift) & 255, (over >> shift) & 255);
         ((u * (255 - a) + o * a + 127) / 255) << shift
-    };
-    mix(16) | mix(8) | mix(0)
+    }
+    let a = alpha as u32;
+    mix(under, over, a, 16) | mix(under, over, a, 8) | mix(under, over, a, 0)
 }
 
 pub(super) struct Canvas {
@@ -239,23 +246,29 @@ impl Canvas {
         self.fill(R::new(r.right() - 1, r.y, 1, r.h), bottom);
     }
 
+    /// The box of a control that is under the pointer or switched on.
+    pub fn lit(&mut self, r: R, color: u32) {
+        self.fill(r, color);
+        self.edge(r, SELECT, SELECT);
+    }
+
     pub fn raised(&mut self, r: R) {
         self.fill(r, FACE);
-        self.edge(r, LIGHT, DARK);
-        self.edge(r.inset(1), FACE, SHADE);
+        self.edge(r, SHADE, SHADE);
     }
 
     pub fn sunken(&mut self, r: R, color: u32) {
         self.fill(r, color);
-        self.edge(r, SHADE, LIGHT);
-        self.edge(r.inset(1), DARK, FACE);
+        self.edge(r, SHADE, SHADE);
     }
 
     pub fn button(&mut self, r: R, label: &str, focused: bool, down: bool) {
         if down {
-            self.sunken(r, FACE)
+            self.lit(r, PRESSED);
+        } else if focused {
+            self.lit(r, HOT);
         } else {
-            self.raised(r)
+            self.sunken(r, MENU);
         }
         let x = r.x + (r.w - self.width(label, false)) / 2 + i32::from(down);
         self.text(x, r.y + (r.h - LABEL_H) / 2 + i32::from(down), label, INK);
@@ -326,6 +339,12 @@ impl Canvas {
                 self.fill(R::new(x + left as i32, y + row as i32, width as i32, 1), ink);
             }
         });
+    }
+
+    pub fn tick(&mut self, x: i32, y: i32, color: u32) {
+        for i in 0..7 {
+            self.fill(R::new(x + i, y + if i < 3 { 2 + i } else { 6 - i }, 1, 3), color);
+        }
     }
 
     /// Small triangle pointing down (`dir` 1), up (-1), right (2) or left (-2).
