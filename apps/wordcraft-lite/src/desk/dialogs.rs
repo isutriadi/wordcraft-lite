@@ -183,8 +183,20 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
                 Field::choice("align", "Alignment", strings(&["Left", "Center", "Right"]), "Right"),
                 Field::check("total", "Page X of Y", false),
             ];
-            Form::new("pageNumbers", "Page Numbers", fields, &OK)
+            Form::new("pageNumbers", "Page Numbers", fields, &["OK", "Cancel", "Format..."])
         }
+        "pageFormat" => {
+            let v = s.run("layout.section", &json!({})).unwrap_or_default();
+            let now = NUMBER_FORMATS.iter().find(|f| v["pageNumFormat"] == f.1).map_or(NUMBER_FORMATS[0].0, |f| f.0);
+            let start = v["pageNumStart"].as_u64().map(|n| n.to_string()).unwrap_or_default();
+            let fields = vec![
+                Field::choice("format", "Number format", NUMBER_FORMATS.map(|f| f.0.to_owned()).into(), now),
+                Field::text("start", "Start at", start),
+                Field::note(tr("Empty: continue from the section before.")),
+            ];
+            Form::new("pageFormat", "Page Number Format", fields, &OK)
+        }
+        "lists" => lists(s),
         "date" => {
             let fields = vec![Field::choice("format", "Format", strings(&DATES), DATES[0]), Field::check("update", "Update itself", false)];
             Form::new("date", "Date and Time", fields, &OK)
@@ -279,6 +291,70 @@ const AUTOCORRECT: [(&str, &str); 8] = [
 ];
 
 /// Character switches: label, state key and command.
+/// The ways to number pages: how a dialog shows each, and the engine's name.
+const NUMBER_FORMATS: [(&str, &str); 5] =
+    [("1, 2, 3", "decimal"), ("i, ii, iii", "lowerRoman"), ("I, II, III", "upperRoman"), ("a, b, c", "lowerLetter"), ("A, B, C", "upperLetter")];
+
+/// The list styles of the dialog: how it shows each, and the command and kind that make it.
+const LISTS: [(&str, &str, &str); 14] = [
+    ("Unchanged", "", ""),
+    ("No list", "para.numbering", ""),
+    ("•  •  •", "para.bullets", "bullet"),
+    ("○  ○  ○", "para.bullets", "○"),
+    ("■  ■  ■", "para.bullets", "■"),
+    ("–  –  –", "para.bullets", "–"),
+    ("✓  ✓  ✓", "para.bullets", "✓"),
+    ("1.  2.  3.", "para.numbering", "numbered"),
+    ("1)  2)  3)", "para.numbering", "numberedParen"),
+    ("a.  b.  c.", "para.numbering", "lowerLetterDot"),
+    ("a)  b)  c)", "para.numbering", "lowerLetter"),
+    ("A.  B.  C.", "para.numbering", "upperLetter"),
+    ("i.  ii.  iii.", "para.numbering", "lowerRoman"),
+    ("1.  1.1.  1.1.1.", "para.numbering", "legal"),
+];
+
+const LEVELS: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+/// The list level of the paragraph with the cursor, if it is in a list.
+fn list_level(s: &Session) -> Option<u8> {
+    let props = s.doc.styles.resolve_para(&s.doc.para_at(&s.sel.focus)?.props);
+    props.numbering.filter(|n| n.num != 0).map(|n| n.level)
+}
+
+fn lists(s: &Session) -> Form {
+    let level = usize::from(list_level(s).unwrap_or(0)).min(LEVELS.len() - 1);
+    let fields = vec![
+        Field::choice("kind", "Style", LISTS.map(|l| l.0.to_owned()).into(), LISTS[0].0),
+        Field::choice("level", "Level", strings(&LEVELS), LEVELS[level]),
+        Field::text("start", "Start at", ""),
+        Field::note(tr("Empty: the numbers go on as they are.")),
+    ];
+    Form::new("lists", "Bullets and Numbering", fields, &["OK", "Cancel"])
+}
+
+fn apply_lists(s: &mut Session, f: &Form) -> Reply<()> {
+    if let Some((_, command, kind)) = LISTS.iter().find(|l| l.0 == f.get("kind") && !l.1.is_empty()) {
+        if kind.is_empty() {
+            run(s, command, &json!({"off": true}))?;
+        } else {
+            let (listed, mark) = (list_level(s).is_some(), s.undo_mark());
+            run(s, command, &json!({"kind": kind}))?;
+            // Asked for the style they already have, the engine takes paragraphs out of the list.
+            if listed && list_level(s).is_none() {
+                s.revert_since(mark);
+            }
+        }
+    }
+    let level = f.get("level").parse::<u8>().unwrap_or(1).saturating_sub(1);
+    if list_level(s).is_some_and(|now| now != level) {
+        run(s, "para.listLevel", &json!({"level": level}))?;
+    }
+    if !f.get("start").trim().is_empty() {
+        run(s, "para.setNumberingValue", &json!({"value": whole(f, "start")?}))?;
+    }
+    Ok(())
+}
+
 const EFFECTS: [(&str, &str, &str); 9] = [
     ("Bold", "bold", "format.bold"),
     ("Italic", "italic", "format.italic"),
@@ -456,6 +532,18 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
                 params["format"] = json!("x of y");
             }
             run(s, "insert.pageNumber", &params)?;
+        }
+        "pageFormat" => {
+            let value = NUMBER_FORMATS.iter().find(|n| n.0 == f.get("format")).map_or("decimal", |n| n.1);
+            let start = if f.get("start").trim().is_empty() { Value::Null } else { json!(whole(f, "start")?) };
+            run(s, "layout.pageNumberFormat", &json!({"format": value, "start": start}))?;
+        }
+        "lists" => apply_lists(s, f)?,
+        "replyComment" => {
+            run(s, "review.reply", &json!({"id": f.tag, "text": f.get("text")}))?;
+        }
+        "editComment" => {
+            run(s, "review.editComment", &json!({"id": f.tag, "text": f.get("text")}))?;
         }
         "date" => {
             run(s, "insert.dateTime", &json!({"format": f.get("format"), "update": f.on("update")}))?;
@@ -731,7 +819,7 @@ mod tests {
     use super::{Next, Session, build, json, selected_or_text_box, submit};
     use crate::desk::form::Form;
 
-    const DIALOGS: [&str; 20] = [
+    const DIALOGS: [&str; 22] = [
         "font",
         "paragraph",
         "pageSetup",
@@ -745,6 +833,8 @@ mod tests {
         "footnote",
         "endnote",
         "comment",
+        "pageFormat",
+        "lists",
         "link",
         "properties",
         "count",
@@ -762,6 +852,44 @@ mod tests {
 
     fn set(f: &mut Form, id: &str, value: &str) {
         f.field(id).unwrap().text = value.to_owned();
+    }
+
+    #[test]
+    fn a_list_style_is_given_kept_and_restarted() {
+        let mut s = session("satu");
+        s.run("text.insert", &json!({"text": "\ndua"})).unwrap();
+        let apply = |s: &mut Session, kind: &str, level: &str, start: &str| {
+            let mut f = build(s, "lists").unwrap();
+            set(&mut f, "kind", kind);
+            set(&mut f, "level", level);
+            set(&mut f, "start", start);
+            submit(s, &f, 0).unwrap();
+        };
+        let number = |s: &Session| s.doc.para_at(&s.sel.focus).unwrap().props.numbering.filter(|n| n.num != 0);
+        apply(&mut s, "a)  b)  c)", "1", "");
+        assert_eq!(number(&s).unwrap().level, 0);
+        // The same style again keeps the list, and the level and start apply to it.
+        let first = number(&s).unwrap();
+        apply(&mut s, "a)  b)  c)", "2", "");
+        assert_eq!(number(&s).map(|n| (n.num, n.level)), Some((first.num, 1)));
+        apply(&mut s, "Unchanged", "2", "5");
+        assert_ne!(number(&s).unwrap().num, first.num);
+        apply(&mut s, "No list", "1", "");
+        assert_eq!(number(&s), None);
+    }
+
+    #[test]
+    fn page_numbers_take_a_form_and_a_start() {
+        let mut s = session("Surat");
+        let mut f = build(&mut s, "pageFormat").unwrap();
+        set(&mut f, "format", "i, ii, iii");
+        set(&mut f, "start", "3");
+        submit(&mut s, &f, 0).unwrap();
+        let mut again = build(&mut s, "pageFormat").unwrap();
+        assert_eq!((again.get("format"), again.get("start")), ("i, ii, iii".into(), "3".into()));
+        set(&mut again, "start", "");
+        submit(&mut s, &again, 0).unwrap();
+        assert!(build(&mut s, "pageFormat").unwrap().get("start").is_empty());
     }
 
     #[test]

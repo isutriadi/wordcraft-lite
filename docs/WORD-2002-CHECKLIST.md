@@ -91,7 +91,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | INSERT-01 | Simbol | Ada | P2 | Insert → Symbol berisi 60-an simbol. |
 | INSERT-02 | Pemisah halaman | Ada | P1 | Ctrl+Enter. |
 | INSERT-03 | Pemisah bagian | Ada | P1 | Insert → Break: halaman berikutnya, halaman sama, genap atau ganjil. Ubah orientasi di bagian kedua saja. |
-| INSERT-04 | Nomor halaman | Terbatas | P1 | Atas atau bawah, tiga perataan, dan Page X of Y. Belum ada pengaturan nomor awal. |
+| INSERT-04 | Nomor halaman | Ada | P1 | Atas atau bawah, tiga perataan, dan Page X of Y. Insert → Page Number Format mengatur angka awal dan bentuk angka (1, i, I, a, A). |
 | INSERT-05 | Header dan footer | Ada | P1 | Klik dua kali di atas atau di bawah badan halaman. Halaman pertama serta ganjil-genap berbeda di Page Setup. |
 | INSERT-06 | Gambar dari berkas | Terbatas | P1 | PNG, JPG, GIF, BMP dan SVG. Tarik sudut untuk mengubah ukuran, tarik badannya untuk memindahkan. Belum dapat dipotong. |
 | INSERT-07 | Kotak teks dan bentuk | Terbatas | P2 | Bilah gambar bentuk berisi 17 pilihan. Bentuk dapat digambar, ditarik, diputar dan diwarnai. Belum dapat dikelompokkan. |
@@ -114,7 +114,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | FORMAT-06 | Inden baris pertama dan gantung | Ada | P1 | Ctrl+Shift+P membuka Paragraph. Uji inden kiri, kanan, baris pertama dan gantung pada paragraf panjang serta setelah buka ulang DOCX. |
 | FORMAT-07 | Spasi baris dan paragraf | Ada | P1 | Spasi tunggal, 1,5 dan ganda serta Before dan After dalam poin. Uji Undo dan penyimpanan ulang DOCX. |
 | FORMAT-08 | Tab dan titik pemandu | Ada | P1 | Format → Tabs atau penggaris: kiri, tengah, kanan, desimal dan batang dengan garis pengisi, serta jarak bawaan. Tersimpan di DOCX. ODT tidak menyimpan tab batang. RTF menyimpannya mulai v0.20.1. |
-| FORMAT-09 | Daftar butir dan penomoran | Ada | P1 | Enter meneruskan nomor, Tab mengubah tingkat. |
+| FORMAT-09 | Daftar butir dan penomoran | Ada | P1 | Enter meneruskan nomor, Tab mengubah tingkat. Format → Bullets and Numbering memilih gaya butir atau nomor, tingkat, dan angka awal. |
 | FORMAT-10 | Gaya paragraf dan karakter | Terbatas | P1 | Gaya dapat diterapkan, dibuat dari teks, disamakan dengan teks dan dihapus di panel tugas. Belum ada dialog untuk setiap sifat gaya. |
 | FORMAT-11 | Kolom teks | Ada | P2 | Format → Columns dengan jarak dan garis pemisah. |
 | FORMAT-12 | Garis tepi dan arsiran | Ada | P2 | Format → Borders and Shading untuk paragraf. |
@@ -129,7 +129,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | TOOLS-03 | Koreksi otomatis | Ada | P2 | Tools → AutoCorrect. Daftar ejaan bahasa Inggris mati di luar lokal Inggris. |
 | TOOLS-04 | Surat massal | Belum | P2 | Gabungkan satu templat dengan tiga data penerima. |
 | TOOLS-05 | Amplop dan label | Belum | P3 | Periksa posisi alamat dan tata letak label. |
-| TOOLS-06 | Komentar dan pelacakan perubahan | Terbatas | P2 | Lacak, terima dan tolak perubahan, satu per satu atau semua. View → Markup menyembunyikan tandanya. Komentar dapat dibuat, isinya belum dapat dibaca di jendela. |
+| TOOLS-06 | Komentar dan pelacakan perubahan | Terbatas | P2 | Lacak, terima dan tolak perubahan, satu per satu atau semua. View → Markup menyembunyikan tandanya. Komentar dibaca, dibalas, diubah, dihapus dan ditandai selesai di panel tugas. Belum ada balon komentar di halaman. |
 | TOOLS-07 | Bandingkan dokumen | Belum | P3 | Buka dua versi, periksa beda dan pertahankan sumber. |
 | TOOLS-08 | Makro | Belum | P3 | Evaluasi kebutuhan otomasi secara terpisah. Jangan mengeksekusi makro dari dokumen uji. |
 

@@ -1,14 +1,15 @@
 //! The task pane at the right of the page: new documents, styles, and what was copied.
 use std::path::PathBuf;
 
-use serde_json::json;
+use serde_json::{Value, json};
 use wordcraft_doc::styles::StyleKind;
 use wordcraft_engine::Session;
 use wordcraft_engine::cmd::edit::CLIP_MAX_ITEMS;
 
 use super::canvas::{CHECKED, FACE, HOT, INK, LIGHT, MENU, R, RULE, SELECT, SHADE};
 use super::form;
-use super::menu::{CLIP_CONTEXT, Item, STYLE_CONTEXT, TASK_MENU};
+use super::form::{Field, Form};
+use super::menu::{CLIP_CONTEXT, COMMENT_CONTEXT, Item, STYLE_CONTEXT, TASK_MENU};
 use super::{App, dialogs};
 use crate::Result;
 use crate::icons::{self, Icon};
@@ -23,6 +24,9 @@ const STRIP: i32 = 14;
 const MORE: i32 = 18;
 /// Characters on one of the two lines that show a copied text.
 const CLIP_LINE: usize = 26;
+const COMMENT_LINE: usize = 24;
+/// Lines of a comment shown, its author included.
+const COMMENT_LINES: usize = 9;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(super) enum Task {
@@ -30,13 +34,15 @@ pub(super) enum Task {
     New,
     Styles,
     Clipboard,
+    Comments,
 }
 
 /// The panes, their titles, and the actions that show them.
-pub(super) const TASKS: [(Task, &str, &str); 3] = [
+pub(super) const TASKS: [(Task, &str, &str); 4] = [
     (Task::New, "New Document", "ui:pane:new"),
     (Task::Styles, "Styles and Formatting", "ui:pane:styles"),
     (Task::Clipboard, "Clipboard", "ui:pane:clipboard"),
+    (Task::Comments, "Comments", "ui:pane:comments"),
 ];
 
 #[derive(Clone, PartialEq)]
@@ -48,6 +54,13 @@ enum Look {
     Style(bool, bool),
     /// A copied text on two lines.
     Clip,
+    /// A comment: its number, whether it answers another, and whether it is done. The text is
+    /// the author and the lines of what they wrote.
+    Comment {
+        id: u32,
+        reply: bool,
+        done: bool,
+    },
 }
 
 #[derive(Clone, PartialEq)]
@@ -72,6 +85,7 @@ impl Row {
         match self.look {
             Look::Head => 26,
             Look::Clip => 38,
+            Look::Comment { .. } => 6 + 17 * self.text.lines().count() as i32,
             _ => 20,
         }
     }
@@ -80,6 +94,7 @@ impl Row {
         match self.look {
             Look::Style(..) => Some(STYLE_CONTEXT),
             Look::Clip => Some(CLIP_CONTEXT),
+            Look::Comment { .. } => Some(COMMENT_CONTEXT),
             _ => None,
         }
     }
@@ -99,10 +114,12 @@ pub(super) struct Pane {
     pub keyed: bool,
     /// The row whose menu is open.
     picked: Option<Row>,
+    /// The comments of the document, as the engine lists them.
+    comments: Value,
 }
 
 /// What the pane for `task` lists.
-fn rows(s: &Session, task: Task, all: bool, recent: &[PathBuf], current: &str) -> Vec<Row> {
+fn rows(s: &Session, task: Task, all: bool, recent: &[PathBuf], current: &str, comments: &Value) -> Vec<Row> {
     let mut rows = Vec::new();
     match task {
         Task::New => {
@@ -149,6 +166,24 @@ fn rows(s: &Session, task: Task, all: bool, recent: &[PathBuf], current: &str) -
                 Row { look: Look::Clip, text, word, act: format!("edit.pasteClipboardItem {}", json!({"index": i})) }
             }));
         }
+        Task::Comments => {
+            rows.push(Row::word(Look::Link(&icons::NEW), "New Comment...", "ui:comment"));
+            let list = comments.as_array().map(Vec::as_slice).unwrap_or_default();
+            if list.is_empty() {
+                rows.push(Row::word(Look::Note, "No comments", ""));
+            }
+            rows.extend(list.iter().filter_map(|c| {
+                let id = u32::try_from(c["id"].as_u64()?).ok()?;
+                let (reply, done) = (c["parent"].is_u64(), c["resolved"] == true);
+                let author = c["author"].as_str().filter(|a| !a.is_empty()).unwrap_or("?");
+                let text = std::iter::once(author.to_owned()).chain(wrap(c["text"].as_str().unwrap_or_default(), COMMENT_LINE)).collect::<Vec<_>>();
+                let act = match &c["anchor"] {
+                    Value::Null => "ui:pane:none".to_owned(),
+                    at => format!("select.range {}", json!({"anchor": at, "focus": at})),
+                };
+                Some(Row { look: Look::Comment { id, reply, done }, text: text.join("\n"), word: false, act })
+            }));
+        }
     }
     rows
 }
@@ -158,6 +193,28 @@ fn two_lines(text: &str) -> (&str, &str) {
     let Some((cut, _)) = text.char_indices().nth(CLIP_LINE) else { return (text, "") };
     let at = text.match_indices(' ').map(|m| m.0).take_while(|a| *a <= cut).last().filter(|a| *a > 0).unwrap_or(cut);
     (&text[..at], text[at..].trim_start())
+}
+
+/// `text` in lines of at most `width` characters, broken between words where possible. A long
+/// text is cut off.
+fn wrap(text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
+    for mut rest in text.lines() {
+        while lines.len() < COMMENT_LINES - 1 {
+            let Some((cut, _)) = rest.char_indices().nth(width) else { break };
+            let at = rest.match_indices(' ').map(|m| m.0).take_while(|a| *a <= cut).last().filter(|a| *a > 0).unwrap_or(cut);
+            lines.push(rest[..at].to_owned());
+            rest = rest[at..].trim_start();
+        }
+        if lines.len() == COMMENT_LINES - 1 {
+            if let Some(last) = lines.last_mut() {
+                last.push('…');
+            }
+            break;
+        }
+        lines.push(rest.to_owned());
+    }
+    lines
 }
 
 /// The furthest row a list can start with, so that no room is left under it.
@@ -241,7 +298,10 @@ impl App {
         if !self.pane.open {
             return;
         }
-        let next = rows(&self.s, self.pane.task, self.pane.all, &self.keep.recent, self.style_name());
+        if self.pane.task == Task::Comments {
+            self.pane.comments = self.s.run("review.comments", &json!({})).unwrap_or_default();
+        }
+        let next = rows(&self.s, self.pane.task, self.pane.all, &self.keep.recent, self.style_name(), &self.pane.comments);
         if next != self.pane.rows {
             self.pane.rows = next;
             self.pane.at = self.pane.at.filter(|i| self.pane.rows.get(*i).is_some_and(|r| !r.act.is_empty()));
@@ -266,6 +326,19 @@ impl App {
             ("", _) => self.show_pane(if self.pane.open { None } else { Some(self.pane.task) }),
             ("all", _) => self.pane.all = !self.pane.all,
             ("apply", Some(row)) => return self.act(&row.act),
+            ("reply", Some(Row { look: Look::Comment { id, .. }, .. })) => self.write_comment("replyComment", "Reply", id, ""),
+            ("edit", Some(Row { look: Look::Comment { id, .. }, .. })) => {
+                let text = self.comment_text(id);
+                self.write_comment("editComment", "Edit Comment", id, &text);
+            }
+            ("done", Some(Row { look: Look::Comment { id, .. }, .. })) => {
+                self.command("review.resolveComment", &json!({"id": id}))?;
+                self.follow = false;
+            }
+            ("deleteComment", Some(Row { look: Look::Comment { id, .. }, .. })) => {
+                self.command("review.deleteComment", &json!({"id": id}))?;
+                self.follow = false;
+            }
             ("match", Some(row)) => {
                 self.command("styles.updateToMatch", &json!({"style": row.text}))?;
                 self.follow = false;
@@ -281,6 +354,22 @@ impl App {
             _ => {}
         }
         Ok(())
+    }
+
+    fn comment_text(&self, id: u32) -> String {
+        let list = self.pane.comments.as_array().map(Vec::as_slice).unwrap_or_default();
+        list.iter().find(|c| c["id"] == id).and_then(|c| c["text"].as_str()).unwrap_or_default().trim_end_matches('\n').to_owned()
+    }
+
+    /// The dialog that changes a comment holds one line: it would join the lines of more.
+    pub(super) fn comment_has_lines(&self) -> bool {
+        matches!(&self.pane.picked, Some(Row { look: Look::Comment { id, .. }, .. }) if self.comment_text(*id).contains('\n'))
+    }
+
+    fn write_comment(&mut self, name: &'static str, title: &str, id: u32, text: &str) {
+        let mut form = Form::new(name, title, vec![Field::text("text", "Comment", text)], &["OK", "Cancel"]);
+        form.tag = id;
+        self.show(form);
     }
 
     fn show_pane(&mut self, task: Option<Task>) {
@@ -506,6 +595,25 @@ impl App {
                     self.c.text(b.right() - 14, b.y, if *letters { "a" } else { "¶" }, SHADE);
                 }
             }
+            Look::Comment { reply, done, .. } => {
+                let b = if *reply { R::new(b.x + 10, b.y, b.w - 10, b.h) } else { b };
+                self.c.fill(b, LIGHT);
+                if hot {
+                    self.c.lit(b, HOT)
+                } else {
+                    self.c.edge(b, RULE, RULE)
+                }
+                let mut lines = text.lines();
+                let author = lines.next().unwrap_or_default();
+                let author = if *done { fill(tr("{0} (done)"), &[author]) } else { author.to_owned() };
+                let room = |y: i32| R::new(b.x + 5, y, b.w - 8 - more, 17);
+                let old = self.c.clip(self.c.clipped(room(b.y + 2)));
+                self.c.styled(b.x + 5, b.y + 2, &author, if *done { SHADE } else { INK }, true);
+                self.c.clip(old);
+                for (i, line) in lines.enumerate() {
+                    self.c.text_in(room(b.y + 2 + 17 * (i as i32 + 1)), line, if *done { SHADE } else { INK });
+                }
+            }
             Look::Clip => {
                 self.c.fill(b, LIGHT);
                 if hot {
@@ -546,6 +654,12 @@ mod tests {
     use super::*;
     use crate::desk::canvas::Canvas;
 
+    fn comments(s: &Session) -> Value {
+        // Listing is a pure command, but running one takes the session to write.
+        let mut s = Session::new(s.doc.clone());
+        s.run("review.comments", &json!({})).unwrap()
+    }
+
     fn session() -> Session {
         let mut s = Session::new(wordcraft_doc::Document::new());
         s.run("text.insert", &json!({"text": "Surat undangan"})).unwrap();
@@ -553,7 +667,7 @@ mod tests {
     }
 
     fn acts(s: &Session, task: Task, all: bool) -> Vec<String> {
-        rows(s, task, all, &["/a/surat.docx".into()], "Normal").into_iter().map(|r| r.act).filter(|a| !a.is_empty()).collect()
+        rows(s, task, all, &["/a/surat.docx".into()], "Normal", &comments(s)).into_iter().map(|r| r.act).filter(|a| !a.is_empty()).collect()
     }
 
     #[test]
@@ -572,6 +686,32 @@ mod tests {
                 s.run(id, &params).unwrap_or_else(|e| panic!("{act}: {e}"));
             }
         }
+    }
+
+    #[test]
+    fn comments_are_listed_with_their_replies_and_lead_to_their_place() {
+        let mut s = session();
+        s.run("select.all", &json!({})).unwrap();
+        s.run("review.newComment", &json!({"text": "Cek tanggalnya"})).unwrap();
+        let id = comments(&s)[0]["id"].clone();
+        s.run("review.reply", &json!({"id": id, "text": "Sudah"})).unwrap();
+        s.run("review.resolveComment", &json!({"id": id})).unwrap();
+        let shown: Vec<_> =
+            rows(&s, Task::Comments, false, &[], "", &comments(&s)).into_iter().filter(|r| matches!(r.look, Look::Comment { .. })).collect();
+        assert!(matches!(shown[0].look, Look::Comment { reply: false, done: true, .. }), "{}", shown[0].text);
+        assert!(shown[0].text.ends_with("Cek tanggalnya") && matches!(shown[1].look, Look::Comment { reply: true, .. }));
+        let (command, params) = crate::desk::menu::parse(&shown[0].act);
+        s.run("select.collapse", &json!({})).ok();
+        s.run(command, &params).unwrap();
+    }
+
+    #[test]
+    fn a_long_comment_is_broken_and_cut() {
+        let lines = wrap("satu dua tiga empat\nlima", 10);
+        assert_eq!(lines, ["satu dua", "tiga empat", "lima"]);
+        let long = wrap(&"kata ".repeat(200), 10);
+        assert_eq!(long.len(), COMMENT_LINES - 1);
+        assert!(long.iter().all(|l| l.chars().count() <= 11) && long.last().unwrap().ends_with('…'));
     }
 
     #[test]
@@ -594,7 +734,7 @@ mod tests {
             for (task, title, _) in TASKS {
                 let shown = words.get(title).unwrap_or_else(|| panic!("not translated: {title}"));
                 assert!(c.width(shown, true) <= WIDTH - 2 * BAR - EDGE, "{shown}");
-                for row in rows(s, task, all, &[], "").iter().filter(|r| r.word) {
+                for row in rows(s, task, all, &[], "", &comments(s)).iter().filter(|r| r.word) {
                     let shown = words.get(row.text.as_str()).unwrap_or_else(|| panic!("not translated: {}", row.text));
                     assert!(c.width(shown, row.look == Look::Head) <= WIDTH - 38, "{shown}");
                 }

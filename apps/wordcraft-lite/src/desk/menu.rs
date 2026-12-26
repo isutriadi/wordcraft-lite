@@ -74,6 +74,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Outline", "", "view.outline"),
             LINE,
             item("T&ask Pane", "Ctrl+F1", "ui:pane"),
+            item("&Comments", "", "ui:pane:comments"),
             sub(
                 "&Toolbars",
                 &[item("&Standard", "", "ui:standardBar"), item("&Formatting", "", "ui:formattingBar"), item("&Drawing", "", "ui:drawing")],
@@ -112,6 +113,7 @@ pub(super) const MENUS: [Menu; 9] = [
                 ],
             ),
             item("Page N&umbers...", "", "ui:pageNumbers"),
+            item("Page Number Form&at...", "", "ui:pageFormat"),
             item("Date and &Time...", "", "ui:date"),
             item("&Symbol...", "", "ui:symbol"),
             item("Co&mment...", "", "ui:comment"),
@@ -137,6 +139,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Paragraph...", "", "ui:paragraph"),
             item("&Bullets", "", "para.bullets"),
             item("&Numbering", "", "para.numbering"),
+            item("B&ullets and Numbering...", "", "ui:lists"),
             item("Borders and S&hading...", "", "ui:borders"),
             LINE,
             item("&Columns...", "", "ui:columns"),
@@ -264,6 +267,7 @@ pub(super) const CONTEXT: &[Item] = &[
     item("Pa&ragraph...", "", "ui:paragraph"),
     item("&Bullets", "", "para.bullets"),
     item("&Numbering", "", "para.numbering"),
+    item("B&ullets and Numbering...", "", "ui:lists"),
 ];
 
 /// The same for a picture, shape or text box.
@@ -278,8 +282,21 @@ pub(super) const OBJECT_CONTEXT: &[Item] = &[
 ];
 
 /// The panes, under the title of the one that shows.
-pub(super) const TASK_MENU: &[Item] =
-    &[item("&New Document", "", "ui:pane:new"), item("&Styles and Formatting", "", "ui:pane:styles"), item("&Clipboard", "", "ui:pane:clipboard")];
+pub(super) const TASK_MENU: &[Item] = &[
+    item("&New Document", "", "ui:pane:new"),
+    item("&Styles and Formatting", "", "ui:pane:styles"),
+    item("&Clipboard", "", "ui:pane:clipboard"),
+    item("C&omments", "", "ui:pane:comments"),
+];
+
+/// The menu of a comment in the task pane.
+pub(super) const COMMENT_CONTEXT: &[Item] = &[
+    item("&Reply...", "", "ui:pane:reply"),
+    item("&Edit...", "", "ui:pane:edit"),
+    item("Mark &Done or Reopen", "", "ui:pane:done"),
+    LINE,
+    item("De&lete", "", "ui:pane:deleteComment"),
+];
 
 /// The menu of a style in the task pane.
 pub(super) const STYLE_CONTEXT: &[Item] =
@@ -497,7 +514,10 @@ pub(super) fn access<'a>(mut labels: impl Iterator<Item = &'a str>, key: char) -
 
 #[cfg(test)]
 mod tests {
-    use super::{BARS, CLIP_CONTEXT, CONTEXT, EQUATION_CONTEXT, MENUS, OBJECT_CONTEXT, STOP_CONTEXT, STYLE_CONTEXT, TASK_MENU, Tool, access, parse};
+    use super::{
+        BARS, CLIP_CONTEXT, COMMENT_CONTEXT, CONTEXT, EQUATION_CONTEXT, MENUS, OBJECT_CONTEXT, STOP_CONTEXT, STYLE_CONTEXT, TASK_MENU, Tool, access,
+        parse,
+    };
     use crate::lang::tests::indonesian;
 
     /// A menu and the menus under it.
@@ -529,6 +549,7 @@ mod tests {
         labels(TASK_MENU);
         labels(STYLE_CONTEXT);
         labels(CLIP_CONTEXT);
+        labels(COMMENT_CONTEXT);
         for tool in BARS.iter().copied().flatten() {
             tool.tip().map(word);
         }

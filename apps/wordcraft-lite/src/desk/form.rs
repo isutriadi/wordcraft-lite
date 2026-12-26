@@ -301,6 +301,8 @@ pub(super) enum Reply {
 
 pub(super) struct Form {
     pub name: &'static str,
+    /// What the dialog is about, such as a comment's number.
+    pub tag: u32,
     title: String,
     pub fields: Vec<Field>,
     buttons: Vec<&'static str>,
@@ -316,6 +318,7 @@ impl Form {
     pub fn new(name: &'static str, title: impl Into<String>, fields: Vec<Field>, buttons: &[&'static str]) -> Self {
         let mut form = Self {
             name,
+            tag: 0,
             title: title.into(),
             fields,
             buttons: buttons.to_vec(),
@@ -368,9 +371,11 @@ impl Form {
                 _ => LABEL - 4,
             };
             all.push((f.label, room));
-            // Papers and dates are names that stay as they are.
+            // Papers and dates are names that stay as they are, and so are samples of a list,
+            // told by their double spaces.
             if f.list.words && !matches!(f.id, "paper" | "format") {
-                all.extend(f.list.items.iter().map(|i| (i.as_str(), if f.half { 80 } else { 260 })));
+                let words = f.list.items.iter().filter(|i| !i.contains("  ") && i.chars().any(char::is_alphabetic));
+                all.extend(words.map(|i| (i.as_str(), if f.half { 80 } else { 260 })));
             }
         }
         all.retain(|(text, _)| !text.is_empty());

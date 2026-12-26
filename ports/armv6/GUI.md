@@ -48,6 +48,8 @@ Pasang font bermetrik sama dengan Times New Roman, Arial dan Courier New. Di Alp
 - **Penggaris.** Seret segitiga atas untuk baris pertama dan segitiga bawah untuk inden kiri atau kanan. Klik di antara keduanya untuk memasang tab. Mulai v0.19.0 kotak di ujung kiri penggaris memilih jenis tab berikutnya: kiri, tengah, kanan, desimal atau batang (klik kanan untuk mundur). Klik penanda tab untuk mengubah jenis atau garis pengisinya (mulai v0.22.0 ditampilkan sebagai contoh karakternya; DOCX hanya menyimpan empat pengisi itu, jadi karakter lain belum bisa), seret untuk memindahkannya, tarik keluar dari penggaris untuk menghapusnya, atau klik ganda untuk membuka Format → Tabs. Dialog itu memuat daftar tab paragraf dan jarak tab bawaan, dan juga terbuka dari tombol Tabs... di dialog Paragraph.
 - **Penggaris kiri.** Mulai v0.20.0 tampilan halaman punya penggaris vertikal. Seret batas abu-abu dan putih untuk mengubah margin atas atau bawah, atau klik ganda untuk membuka Page Setup. View → Ruler menampilkan atau menyembunyikan kedua penggaris.
 - **Panel tugas.** Mulai v0.21.0 View → Task Pane atau Ctrl+F1 membuka panel di kanan halaman. Klik judulnya untuk berganti antara Dokumen baru, Gaya dan format, dan Papan klip. Panel tertutup saat WordCraft dibuka, agar halaman mendapat ruang.
+- **Komentar.** Mulai v0.23.0 panel tugas punya halaman Komentar (View → Comments). Insert → Comment atau Ctrl+Alt+M membuat komentar dan membuka panel. Klik komentar untuk melompat ke teksnya; klik kanan atau Shift+F10 untuk membalas, mengubah, menandai selesai atau menghapus.
+- **Nomor halaman dan daftar.** Mulai v0.23.0 Insert → Page Number Format mengatur bentuk angka dan angka awal, dan Format → Bullets and Numbering memilih gaya butir atau nomor, tingkat, dan angka awal daftar.
   - *Dokumen baru* juga terbuka dari File → New: dokumen kosong, dokumen baru dari isi berkas lain (termasuk templat DOTX, DOT dan OTT) dan berkas terakhir. Ctrl+N langsung membuat dokumen kosong.
   - *Gaya dan format* juga terbuka dari Format → Styles and Formatting. Klik gaya untuk menerapkannya. Klik kanan atau panah di ujung gaya untuk menyamakan gaya dengan teks di kursor atau menghapus gaya buatan sendiri. New Style membuat gaya dari format teks di kursor. ¶ menandai gaya paragraf dan a gaya karakter.
   - *Papan klip* juga terbuka dari Edit → Clipboard. Isinya sampai 24 teks, tabel atau objek yang disalin di WordCraft sejak dibuka, paling banyak 24 MiB. Klik untuk menempel. Salinan dari aplikasi lain tidak masuk daftar.
@@ -58,7 +60,7 @@ Pasang font bermetrik sama dengan Times New Roman, Arial dan Courier New. Di Alp
 Batas saat ini:
 
 - Pemeriksaan ejaan hanya memuat kamus bahasa Inggris dan berjalan saat diminta.
-- Komentar dapat ditambahkan, tetapi isinya belum dapat dibaca di jendela.
+- Komentar belum tampil sebagai balon di halaman; isinya dibaca di panel tugas. Dialog ubah komentar hanya untuk komentar satu paragraf.
 - Memutar objek memakai tombol putar 90 derajat atau isian derajat di Format → Object, belum dengan menarik.
 - Memotong gambar, mengelompokkan objek dan teks di dalam bentuk selain kotak teks belum tersedia di jendela.
 - Bagian rumus belum dapat dipilih dengan menyeret, dan petunjuk di dalam rumus kosong ("Type an equation") masih berbahasa Inggris.

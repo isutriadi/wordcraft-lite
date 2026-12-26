@@ -6262,6 +6262,14 @@ fn replace_all_is_tracked() {
 }
 
 #[test]
+fn a_new_comment_leaves_the_same_text_selected() {
+    let mut s = Session::new(wordcraft_doc::Document::from_text("Surat undangan rapat"));
+    s.run("select.all", &json!({})).unwrap();
+    s.run("review.newComment", &json!({"text": "cek"})).unwrap();
+    assert_eq!(s.selected_text(), "Surat undangan rapat");
+}
+
+#[test]
 fn comments() {
     let mut s = s();
     run(&mut s, "text.insert", json!({"text": "Some text here"}));

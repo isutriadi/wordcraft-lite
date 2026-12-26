@@ -53,7 +53,7 @@ const CTRL: u8 = 2;
 const ALT: u8 = 4;
 
 /// Keys with a window action. The engine's own shortcuts cover the rest.
-const KEYS: [(&str, &str); 25] = [
+const KEYS: [(&str, &str); 26] = [
     ("Mod+N", "ui:new"),
     ("Mod+O", "ui:open"),
     ("Mod+S", "ui:save"),
@@ -69,6 +69,7 @@ const KEYS: [(&str, &str); 25] = [
     ("F5", "ui:goto"),
     ("Mod+K", "ui:link"),
     ("Mod+D", "ui:font"),
+    ("Mod+Alt+M", "ui:comment"),
     ("Mod+V", "ui:paste"),
     ("Shift+Insert", "ui:paste"),
     ("Mod+Shift+V", "ui:pasteText"),
@@ -1019,6 +1020,10 @@ impl App {
                 _ => self.say("Enter 25 to 400"),
             },
             // The paragraph's settings, then its tab stops.
+            "pageNumbers" if button == 2 => {
+                self.hide();
+                self.window_action("pageFormat")?;
+            }
             "paragraph" if button == 2 => {
                 self.submit(0);
                 if self.form.is_none() {
@@ -1046,6 +1051,12 @@ impl App {
                     dialogs::proof(&mut self.s, false);
                 }
                 self.hide();
+                // A new comment shows nowhere on the page, only its range: list it.
+                if name == "comment"
+                    && let Err(e) = self.window_action("pane:comments")
+                {
+                    self.say(&e.to_string());
+                }
             }
             Ok(dialogs::Next::Stay(text)) => {
                 self.say(&text);
