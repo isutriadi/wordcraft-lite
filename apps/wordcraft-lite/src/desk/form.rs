@@ -232,6 +232,12 @@ impl Field {
         self.text = text;
     }
 
+    /// Take the choice called `name`.
+    pub fn choose(&mut self, name: &str) {
+        self.list.sel = self.list.items.iter().position(|i| i == name);
+        name.clone_into(&mut self.text);
+    }
+
     fn value(&self) -> String {
         match self.kind {
             Kind::Check(on) => on.to_string(),

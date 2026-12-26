@@ -75,7 +75,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | VIEW-01 | Bilah menu klasik | Ada | P1 | Kesembilan menu, isinya dan submenunya mengikuti urutan acuan, dan hanya memuat perintah yang bekerja. |
 | VIEW-02 | Toolbar standar | Ada | P1 | Dua puluh ikon berisi berkas, cetak, ejaan, papan klip, urungkan, sisipan, cari dan zoom. |
 | VIEW-03 | Toolbar pemformatan | Ada | P1 | Gaya, huruf, ukuran, B/I/U, perataan, daftar, inden, sorotan dan warna. Tombol mengikuti posisi kursor. |
-| VIEW-04 | Penggaris horizontal | Ada | P1 | Skala sentimeter kertas. Seret penanda inden atau klik untuk memasang tab. |
+| VIEW-04 | Penggaris horizontal | Ada | P1 | Skala sentimeter kertas. Seret penanda inden atau tab. Klik untuk memasang tab, klik penandanya untuk mengubah jenisnya. |
 | VIEW-05 | Penggaris vertikal | Belum | P3 | Ubah margin atas menggunakan penanda. |
 | VIEW-06 | Tampilan penyuntingan biasa | Ada | P1 | View → Draft dan View → Page Layout. |
 | VIEW-07 | Tampilan cetak per halaman | Ada | P1 | Halaman, kop, kaki, catatan kaki dan pemisah halaman tampil sesuai tata letak PDF. |
@@ -113,7 +113,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | FORMAT-05 | Perataan paragraf | Ada | P1 | Kiri, tengah, kanan dan rata kiri-kanan. |
 | FORMAT-06 | Inden baris pertama dan gantung | Ada | P1 | Ctrl+Shift+P membuka Paragraph. Uji inden kiri, kanan, baris pertama dan gantung pada paragraf panjang serta setelah buka ulang DOCX. |
 | FORMAT-07 | Spasi baris dan paragraf | Ada | P1 | Spasi tunggal, 1,5 dan ganda serta Before dan After dalam poin. Uji Undo dan penyimpanan ulang DOCX. |
-| FORMAT-08 | Tab dan titik pemandu | Ada | P1 | Format → Tabs, termasuk titik pemandu dan tab desimal. |
+| FORMAT-08 | Tab dan titik pemandu | Ada | P1 | Format → Tabs atau penggaris: kiri, tengah, kanan, desimal dan batang dengan garis pengisi, serta jarak bawaan. Tersimpan di DOCX. ODT tidak menyimpan tab batang, RTF belum menyimpan posisi tab. |
 | FORMAT-09 | Daftar butir dan penomoran | Ada | P1 | Enter meneruskan nomor, Tab mengubah tingkat. |
 | FORMAT-10 | Gaya paragraf dan karakter | Terbatas | P1 | Gaya dapat diterapkan. Definisi gaya belum dapat diubah lewat dialog. |
 | FORMAT-11 | Kolom teks | Ada | P2 | Format → Columns dengan jarak dan garis pemisah. |

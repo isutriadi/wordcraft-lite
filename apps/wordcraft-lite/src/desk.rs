@@ -13,6 +13,7 @@ mod keep;
 mod menu;
 mod objects;
 mod page;
+mod tabs;
 mod xwin;
 
 use std::collections::HashMap;
@@ -29,7 +30,7 @@ use keep::Keep;
 use objects::{Frame, Grip, Ink};
 use page::View;
 use serde_json::{Value, json};
-use wordcraft_doc::props::LineSpacing;
+use wordcraft_doc::props::{LineSpacing, TabAlign};
 use wordcraft_doc::{Document, StoryRef};
 use wordcraft_engine::Session;
 use wordcraft_engine::cmd::objects::selected_or_text_box;
@@ -93,6 +94,7 @@ enum Drag {
     Down(i32),
     Across(i32),
     Indent(Marker, i32),
+    Stop(tabs::Held),
     Object,
 }
 
@@ -122,6 +124,10 @@ struct App {
     follow: bool,
     faces: Vec<Vec<Face>>,
     ruler: Ruler,
+    /// The kind of tab stop a click on the ruler sets.
+    kind: TabAlign,
+    /// Position of the stop whose menu is open on the ruler.
+    stop: f32,
     status: Status,
     selected: Vec<R>,
     caret: R,
@@ -259,6 +265,8 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         follow: true,
         faces: Vec::new(),
         ruler: Ruler::default(),
+        kind: TabAlign::Left,
+        stop: 0.0,
         status: Status::default(),
         selected: Vec::new(),
         caret: R::default(),
@@ -586,6 +594,7 @@ impl App {
             }
             "save" => self.save(),
             "recover" => self.offer_copies(),
+            _ if name.starts_with("stop:") => return self.change_stop(&name[5..]),
             _ if name.starts_with("recent") => self.open_recent(name[6..].parse().unwrap_or(usize::MAX)),
             "close" | "exit" => {
                 self.then = if name == "close" { Then::Close } else { Then::Exit };
@@ -947,6 +956,9 @@ impl App {
                 {
                     f.set(picked);
                 }
+                if id == "stops" {
+                    tabs::picked(&self.s, &mut form);
+                }
                 self.form = Some(form);
                 return Ok(());
             }
@@ -993,14 +1005,24 @@ impl App {
                 }
                 _ => self.say("Enter 25 to 400"),
             },
+            // The paragraph's settings, then its tab stops.
+            "paragraph" if button == 2 => {
+                self.submit(0);
+                if self.form.is_none() {
+                    self.window_action("tabs")?;
+                }
+            }
             _ => self.submit(button),
         }
         Ok(())
     }
 
     fn submit(&mut self, button: usize) {
-        let Some(form) = self.form.take() else { return };
+        let Some(mut form) = self.form.take() else { return };
         let done = dialogs::submit(&mut self.s, &form, button);
+        if form.name == "tabs" && done.is_ok() {
+            tabs::after(&self.s, &mut form, button);
+        }
         let (name, area) = (form.name, form.extent());
         self.follow = true;
         self.form = Some(form);
@@ -1141,6 +1163,12 @@ impl App {
         let count = if again { n % 3 + 1 } else { 1 };
         self.click = (b.time, x, y, count);
         if self.popup.is_some() {
+            // The first click of a double click on a tab stop has opened its menu.
+            if count == 2 && self.is_stop_menu() && self.ruler_rect().has(x, y) {
+                self.close_popup();
+                self.open_stops(self.stop);
+                return Ok(());
+            }
             return self.popup_press(x, y);
         }
         if let Some(files) = &mut self.files {
@@ -1168,6 +1196,10 @@ impl App {
                 // Show the frame before the menu opens over it.
                 self.sync()?;
                 self.context(x, y);
+            } else if self.kind_rect().has(x, y) {
+                self.turn_kind(true);
+            } else if let Some(stop) = self.stop_at(x).filter(|_| self.ruler_rect().has(x, y)) {
+                self.stop_menu(stop.pos);
             }
             return Ok(());
         }
@@ -1276,6 +1308,7 @@ impl App {
                 self.drag = Some(Drag::Indent(marker, x));
                 self.touched = true;
             }
+            Some(Drag::Stop(held)) => self.drag_stop(held, x, y),
             None if self.popup.is_some() => self.popup_motion(x, y),
             None if self.files.is_some() => {
                 if let Some(files) = self.files.as_mut().filter(|_| dragged) {
@@ -1298,6 +1331,7 @@ impl App {
     fn release(&mut self, x: i32, y: i32, shift: bool) -> Result<()> {
         match self.drag.take() {
             Some(Drag::Indent(marker, at)) => self.set_indent(marker, at)?,
+            Some(Drag::Stop(held)) => self.drop_stop(held)?,
             Some(Drag::Object) => {
                 self.drag_object(x, y, shift);
                 self.drop_object();

@@ -82,11 +82,11 @@ fn strings(items: &[&str]) -> Vec<String> {
 }
 
 /// Centimetres shown for a length in points.
-fn cm(pt: &Value) -> f64 {
+pub(super) fn cm(pt: &Value) -> f64 {
     pt.as_f64().unwrap_or(0.0) * 2.54 / 72.0
 }
 
-fn pt(cm: f64) -> f64 {
+pub(super) fn pt(cm: f64) -> f64 {
     cm * 72.0 / 2.54
 }
 
@@ -171,14 +171,7 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             ];
             Form::new("columns", "Columns", fields, &OK)
         }
-        "tabs" => {
-            let fields = vec![
-                Field::text("pos", "Position (cm)", ""),
-                Field::choice("align", "Alignment", strings(&["Left", "Center", "Right", "Decimal"]), "Left"),
-                Field::choice("leader", "Leader", strings(&["None", "Dot", "Hyphen", "Underscore"]), "None"),
-            ];
-            Form::new("tabs", "Tabs", fields, &["Set", "Clear All", "Close"])
-        }
+        "tabs" => super::tabs::build(s),
         "style" => {
             let (items, now) = (styles(s), s.run("format.state", &json!({})).unwrap_or_default());
             let sel = items.iter().position(|i| now["styleName"] == i.as_str());
@@ -341,7 +334,7 @@ fn paragraph_form(s: &mut Session) -> Form {
         Field::check("pageBreakBefore", "Page break before", flag(&v["pageBreakBefore"])),
         Field::check("widowControl", "Widow control", flag(&v["widowControl"])),
     ];
-    Form::new("paragraph", "Paragraph", fields, &["OK", "Cancel"])
+    Form::new("paragraph", "Paragraph", fields, &["OK", "Cancel", "Tabs..."])
 }
 
 fn page_setup(s: &mut Session) -> Form {
@@ -419,7 +412,7 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
     match f.name {
         "find" => return find(s, f, button),
         "replace" => return replace(s, f, button),
-        "tabs" => return tabs(s, f, button),
+        "tabs" => return super::tabs::submit(s, f, button),
         "bookmark" => return bookmark(s, f, button),
         "spelling" => return respell(s, f, button),
         "object" if f.has_button(button, "Original Size") => {
@@ -702,21 +695,6 @@ fn replace(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
         2 => {
             let v = run(s, "edit.replaceAll", &query(f)?)?;
             Ok(Next::Stay(fill(tr("{0} replaced"), &[&v["replaced"].as_u64().unwrap_or(0).to_string()])))
-        }
-        _ => Ok(Next::Close),
-    }
-}
-
-fn tabs(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
-    match button {
-        0 => {
-            let stop = json!({"pos": pt(f.num("pos")?), "align": f.get("align").to_lowercase(), "leader": f.get("leader").to_lowercase()});
-            run(s, "para.tabs", &json!({"set": [stop]}))?;
-            Ok(Next::Stay(fill(tr("Tab stop set at {0} cm"), &[&f.get("pos")])))
-        }
-        1 => {
-            run(s, "para.tabs", &json!({"clearAll": true}))?;
-            Ok(Next::Stay("Tab stops cleared".into()))
         }
         _ => Ok(Next::Close),
     }
