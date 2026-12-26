@@ -14,7 +14,7 @@ T&able = Tab&el
 &Help = @menu.help
 
 # Berkas
-&New = @file.new B
+&New... = @file.new B
 &Open... = @file.open U
 &Close = @file.close T
 &Save = @file.save S
@@ -109,7 +109,7 @@ L&eader = &Garis pengisi
 Re&move Tab Stop = &Hapus tabulasi
 &Drop Cap = &Huruf awal besar
 Change Cas&e = &Ubah besar kecil huruf
-&Style... = &Gaya...
+&Styles and Formatting... = &Gaya dan format...
 Ob&ject... = Ob&jek...
 &Rotate = Puta&r
 C&opy Formatting = &Salin format
@@ -331,7 +331,8 @@ Copies = Salinan
 
 # Pintasan keyboard
 Keyboard Shortcuts = @help.shortcuts
-F10 or Alt+letter: menus.  F6: toolbars.  Tab: next field in a dialog. = F10 atau Alt+huruf: menu.  F6: bilah alat.  Tab: isian berikutnya.
+F10 or Alt+letter: menus.  F6: toolbars, then the task pane. = F10 atau Alt+huruf: menu.  F6: bilah alat, lalu panel tugas.
+Task pane (Ctrl+F1): arrows, Enter, Shift+F10 for a menu, Esc. = Panel tugas (Ctrl+F1): panah, Enter, Shift+F10 untuk menu, Esc.
 Ctrl+B, I, U: bold, italic, underline.  Ctrl+D: font. = Ctrl+B, I, U: tebal, miring, garis bawah.  Ctrl+D: font.
 Ctrl+L, E, R, J: align left, center, right, justify. = Ctrl+L, E, R, J: rata kiri, tengah, kanan, kiri-kanan.
 Ctrl+Alt+1, 2, 3: heading styles.  Ctrl+Shift+N: normal style. = Ctrl+Alt+1, 2, 3: gaya judul.  Ctrl+Shift+N: gaya normal.
@@ -635,3 +636,32 @@ Save the recovered document to keep it = Simpan dokumen yang dipulihkan agar tid
 Delete the copy of {0}? It cannot be brought back. = Hapus salinan {0}? Salinan ini tidak dapat dikembalikan.
 Recovery copy: {0} = Salinan pemulihan: {0}
 {0} is no longer there = {0} sudah tidak ada
+
+# Panel tugas
+Clip&board... = P&apan klip...
+T&ask Pane = Pa&nel tugas
+&New Document = &Dokumen baru
+&Styles and Formatting = &Gaya dan format
+&Clipboard = &Papan klip
+&Apply = &Terapkan
+Update to &Match the Text = &Samakan dengan teks
+New Document = Dokumen baru
+Styles and Formatting = Gaya dan format
+Clipboard = Papan klip
+New = Baru
+Blank Document = Dokumen kosong
+From Existing Document... = Dari dokumen lain...
+New From Existing Document = Baru dari dokumen lain
+Open a Document = Buka dokumen
+More Documents... = Dokumen lain...
+New Style = Gaya baru
+New Style... = Gaya baru...
+It takes the formatting of the text at the cursor. = Gaya ini mengambil format teks di posisi kursor.
+Clear Formatting = Hapus format
+Apply a Style = Terapkan gaya
+Show All Styles = Tampilkan semua gaya
+Show Fewer Styles = Ringkas daftar gaya
+Nothing copied yet = Belum ada yang disalin
+Paste All = Tempel semua
+{0} of {1} copied items = {0} dari {1} salinan
+(Picture or object) = (Gambar atau objek)

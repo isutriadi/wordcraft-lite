@@ -13,6 +13,7 @@ use crate::lang::{fill, tr};
 use super::form::{Field, Form, number};
 
 pub(super) const DOCUMENTS: [&str; 9] = ["docx", "doc", "odt", "rtf", "txt", "md", "html", "htm", "docm"];
+pub(super) const TEMPLATES: [&str; 3] = ["dotx", "dot", "ott"];
 /// Those Save As offers. DOC files are only read.
 pub(super) const SAVED: [&str; 7] = ["docx", "odt", "rtf", "txt", "md", "html", "docm"];
 pub(super) const PICTURES: [&str; 6] = ["png", "jpg", "jpeg", "gif", "bmp", "svg"];
@@ -172,10 +173,9 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             Form::new("columns", "Columns", fields, &OK)
         }
         "tabs" => super::tabs::build(s),
-        "style" => {
-            let (items, now) = (styles(s), s.run("format.state", &json!({})).unwrap_or_default());
-            let sel = items.iter().position(|i| now["styleName"] == i.as_str());
-            Form::new("style", "Style", vec![Field::list("style", items, sel, 10)], &["Apply", "Cancel"])
+        "newStyle" => {
+            let note = Field::note(tr("It takes the formatting of the text at the cursor."));
+            Form::new("newStyle", "New Style", vec![Field::text("name", "Name", ""), note], &OK)
         }
         "pageNumbers" => {
             let fields = vec![
@@ -243,7 +243,8 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
         }
         "keys" => {
             let rows = [
-                "F10 or Alt+letter: menus.  F6: toolbars.  Tab: next field in a dialog.",
+                "F10 or Alt+letter: menus.  F6: toolbars, then the task pane.",
+                "Task pane (Ctrl+F1): arrows, Enter, Shift+F10 for a menu, Esc.",
                 "Ctrl+B, I, U: bold, italic, underline.  Ctrl+D: font.",
                 "Ctrl+L, E, R, J: align left, center, right, justify.",
                 "Ctrl+Alt+1, 2, 3: heading styles.  Ctrl+Shift+N: normal style.",
@@ -445,8 +446,8 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
             let params = json!({"count": whole(f, "count")?, "space": pt(f.num("space")?), "separator": f.on("line")});
             run(s, "layout.columns", &params)?;
         }
-        "style" => {
-            run(s, "para.style", &json!({"style": f.get("style")}))?;
+        "newStyle" => {
+            run(s, "styles.create", &json!({"name": f.get("name")}))?;
         }
         "pageNumbers" => {
             let position = if f.get("position").starts_with("Top") { "top" } else { "bottom" };
@@ -730,7 +731,7 @@ mod tests {
     use super::{Next, Session, build, json, selected_or_text_box, submit};
     use crate::desk::form::Form;
 
-    const DIALOGS: [&str; 21] = [
+    const DIALOGS: [&str; 20] = [
         "font",
         "paragraph",
         "pageSetup",
@@ -738,7 +739,6 @@ mod tests {
         "table",
         "borders",
         "columns",
-        "style",
         "pageNumbers",
         "date",
         "symbol",
@@ -780,7 +780,7 @@ mod tests {
         let mut s = session("Surat uji");
         let mut forms: Vec<Form> = DIALOGS
             .iter()
-            .chain(&["find", "replace", "goto", "tabs", "splitCells", "formula", "bookmark"])
+            .chain(&["find", "replace", "goto", "tabs", "splitCells", "formula", "bookmark", "newStyle"])
             .map(|n| build(&mut s, n).unwrap())
             .collect();
         s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();

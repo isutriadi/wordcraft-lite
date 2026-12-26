@@ -39,7 +39,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
 | FILE-01 | Dokumen kosong | Ada | P1 | Ctrl+N membuka dokumen kosong di samping dokumen lain. |
-| FILE-02 | Dokumen dari templat DOT | Belum | P3 | Buat surat dari templat tanpa menimpa templat. |
+| FILE-02 | Dokumen dari templat DOT | Ada | P3 | File → New → From Existing Document membuka salinan tanpa nama dari DOTX, DOT, OTT atau dokumen biasa. Templat tidak tertimpa. |
 | FILE-03 | Buka DOC 97–2002 | Ada | P2 | Dibuka saja, lalu disimpan sebagai DOCX, ODT atau RTF. Bandingkan surat biner DOC berisi tabel dan kop. |
 | FILE-04 | Buka teks biasa | Ada | P1 | TXT dibuka lewat dialog Open. Uji CRLF dan karakter beraksen. |
 | FILE-05 | Buka RTF | Ada | P2 | Dibaca dan disimpan oleh mesin WordCraft. Periksa gaya, tab dan paragraf. Header dan footer belum ikut disimpan. |
@@ -81,7 +81,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | VIEW-07 | Tampilan cetak per halaman | Ada | P1 | Halaman, kop, kaki, catatan kaki dan pemisah halaman tampil sesuai tata letak PDF. |
 | VIEW-08 | Perbesaran tampilan | Ada | P1 | 25–400%, Fit Page Width dan Ctrl+roda tetikus. |
 | VIEW-09 | Bilah status | Ada | P1 | Halaman, bagian, posisi, baris, kolom, TRK dan OVR. |
-| VIEW-10 | Panel tugas | Belum | P3 | Buka panel gaya dan tutup kembali tanpa mengubah isi. |
+| VIEW-10 | Panel tugas | Ada | P3 | Ctrl+F1: dokumen baru, gaya dan format, serta papan klip. Tutup kembali tanpa mengubah isi. |
 | VIEW-11 | Peta dokumen dan kerangka | Terbatas | P2 | View → Outline. Belum ada peta dokumen. |
 
 ## Insert
@@ -115,7 +115,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | FORMAT-07 | Spasi baris dan paragraf | Ada | P1 | Spasi tunggal, 1,5 dan ganda serta Before dan After dalam poin. Uji Undo dan penyimpanan ulang DOCX. |
 | FORMAT-08 | Tab dan titik pemandu | Ada | P1 | Format → Tabs atau penggaris: kiri, tengah, kanan, desimal dan batang dengan garis pengisi, serta jarak bawaan. Tersimpan di DOCX. ODT tidak menyimpan tab batang. RTF menyimpannya mulai v0.20.1. |
 | FORMAT-09 | Daftar butir dan penomoran | Ada | P1 | Enter meneruskan nomor, Tab mengubah tingkat. |
-| FORMAT-10 | Gaya paragraf dan karakter | Terbatas | P1 | Gaya dapat diterapkan. Definisi gaya belum dapat diubah lewat dialog. |
+| FORMAT-10 | Gaya paragraf dan karakter | Terbatas | P1 | Gaya dapat diterapkan, dibuat dari teks, disamakan dengan teks dan dihapus di panel tugas. Belum ada dialog untuk setiap sifat gaya. |
 | FORMAT-11 | Kolom teks | Ada | P2 | Format → Columns dengan jarak dan garis pemisah. |
 | FORMAT-12 | Garis tepi dan arsiran | Ada | P2 | Format → Borders and Shading untuk paragraf. |
 | FORMAT-13 | Salin format | Ada | P2 | Ikon kuas atau Ctrl+Shift+C. |
