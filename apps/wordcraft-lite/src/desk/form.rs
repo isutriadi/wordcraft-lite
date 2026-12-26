@@ -156,6 +156,62 @@ pub(super) enum Kind {
     /// A grid of characters.
     Palette,
     Note,
+    /// A small table in each style of the list above, with the checked options.
+    Samples(Vec<Sample>),
+}
+
+/// How a table style looks, as far as a small drawing shows it. Colours are 0xRRGGBB.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Sample {
+    pub outer: Option<u32>,
+    pub rows: Option<u32>,
+    pub columns: Option<u32>,
+    pub fill: Option<u32>,
+    pub header: Option<u32>,
+    pub header_ink: Option<u32>,
+    pub band: Option<u32>,
+    pub bold_header: bool,
+    pub bold_first: bool,
+    pub bold_total: bool,
+    pub total: Option<u32>,
+}
+
+impl Sample {
+    fn draw(&self, c: &mut Canvas, r: R, on: [bool; 4]) {
+        let [heading, banded, first, total] = on;
+        let (cols, lines) = (4, 5);
+        let (w, h) = ((r.w - 1) / cols, (r.h - 1) / lines);
+        for row in 0..lines {
+            let (head, foot) = (heading && row == 0, total && row == lines - 1);
+            let band = banded && !head && !foot && (row - i32::from(heading)) % 2 == 0;
+            let fill = self.header.filter(|_| head).or(self.band.filter(|_| band)).or(self.fill).unwrap_or(LIGHT);
+            c.fill(R::new(r.x, r.y + row * h, cols * w, h), fill);
+            for col in 0..cols {
+                let ink = self.header_ink.filter(|_| head).unwrap_or(INK);
+                let text = match (row, col) {
+                    (0, 0) => continue,
+                    (0, _) => "Jan",
+                    (_, 0) => "Data",
+                    _ => "12",
+                };
+                let strong = head && self.bold_header || foot && self.bold_total || first && col == 0 && self.bold_first;
+                c.styled(r.x + col * w + 4, r.y + row * h + (h - LINE_H) / 2, text, ink, strong);
+            }
+        }
+        for row in 0..=lines {
+            let edge = row == 0 || row == lines;
+            let line = if edge { self.outer } else { self.rows };
+            let line = self.total.filter(|_| total && row == lines - 1).or(line);
+            if let Some(ink) = line {
+                c.fill(R::new(r.x, r.y + row * h, cols * w + 1, 1), ink);
+            }
+        }
+        for col in 0..=cols {
+            if let Some(ink) = if col == 0 || col == cols { self.outer } else { self.columns } {
+                c.fill(R::new(r.x + col * w, r.y, 1, lines * h + 1), ink);
+            }
+        }
+    }
 }
 
 pub(super) struct Field {
@@ -231,6 +287,13 @@ impl Field {
         f.list.items = chars.chars().map(String::from).collect();
         f.list.sel = Some(0);
         f.height = (f.list.items.len() as i32 + PALETTE.0 - 1) / PALETTE.0 * PALETTE.1 + 6;
+        f
+    }
+
+    /// Drawn from the list `paper` and the four table options of the same dialog.
+    pub fn samples(styles: Vec<Sample>) -> Self {
+        let mut f = Self::new("", "", Kind::Samples(styles));
+        f.height = 5 * (LINE_H + 2) + 6;
         f
     }
 
@@ -409,7 +472,7 @@ impl Form {
     }
 
     fn stoppable(&self, i: usize) -> bool {
-        self.fields.get(i).is_none_or(|f| !matches!(f.kind, Kind::Note))
+        self.fields.get(i).is_none_or(|f| !matches!(f.kind, Kind::Note | Kind::Samples(_)))
     }
 
     /// Everything the dialog paints over, its open list included.
@@ -436,7 +499,7 @@ impl Form {
         self.r = R::new((window.w - w) / 2, ((window.h - h) / 2).max(0), w, h);
         for (f, (x, y, w)) in self.fields.iter_mut().zip(rows) {
             f.list.r = match f.kind {
-                Kind::List | Kind::Palette => R::new(self.r.x + x, self.r.y + y, w, f.height - 6),
+                Kind::List | Kind::Palette | Kind::Samples(_) => R::new(self.r.x + x, self.r.y + y, w, f.height - 6),
                 Kind::Note | Kind::Check(_) => R::new(self.r.x + x, self.r.y + y, w, f.height - 4),
                 _ => {
                     let label = if f.half { 96 } else { LABEL };
@@ -580,7 +643,9 @@ impl Form {
             self.down = Some(i);
             return Reply::Stay;
         }
-        let Some(i) = self.fields.iter().position(|f| f.list.r.has(x, y) && !matches!(f.kind, Kind::Note)) else { return Reply::Stay };
+        let Some(i) = self.fields.iter().position(|f| f.list.r.has(x, y) && !matches!(f.kind, Kind::Note | Kind::Samples(_))) else {
+            return Reply::Stay;
+        };
         self.focus = i;
         self.message.clear();
         let f = &mut self.fields[i];
@@ -606,7 +671,7 @@ impl Form {
                     }
                 }
             }
-            Kind::Note => {}
+            Kind::Note | Kind::Samples(_) => {}
         }
         Reply::Stay
     }
@@ -624,6 +689,12 @@ impl Form {
         c.styled(self.r.x + 9, self.r.y + 3, tr(&self.title), LIGHT, true);
         for (i, f) in self.fields.iter().enumerate() {
             f.draw(c, i == self.focus);
+            if let Kind::Samples(styles) = &f.kind {
+                let chosen = self.fields.iter().find(|f| f.id == "paper").and_then(|f| f.list.sel);
+                if let Some(sample) = chosen.and_then(|i| styles.get(i)) {
+                    sample.draw(c, f.list.r.inset(2), ["headerRow", "bandedRows", "firstColumn", "totalRow"].map(|id| self.on(id)));
+                }
+            }
         }
         let status = R::new(self.r.x + PAD, self.r.bottom() - BUTTON.1 - 30, self.r.w - 2 * PAD, LINE_H);
         c.text_in(status, &self.message, SELECT);
@@ -646,6 +717,7 @@ impl Field {
         }
         match &self.kind {
             Kind::Note => c.text_in(r, &self.text, INK),
+            Kind::Samples(_) => c.sunken(r, LIGHT),
             Kind::Check(on) => {
                 let b = R::new(r.x, r.y + (r.h - 13) / 2, 13, 13);
                 c.sunken(b, LIGHT);

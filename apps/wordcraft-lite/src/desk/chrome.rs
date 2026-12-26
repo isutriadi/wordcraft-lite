@@ -381,7 +381,13 @@ impl App {
         let entries = if self.s.math.is_some() {
             self.equation_menu()
         } else {
-            self.entries(if self.object_rect().is_some() { menu::OBJECT_CONTEXT } else { menu::CONTEXT })
+            self.entries(if self.object_rect().is_some() {
+                menu::OBJECT_CONTEXT
+            } else if self.in_table() {
+                menu::TABLE_CONTEXT
+            } else {
+                menu::CONTEXT
+            })
         };
         self.show_menu(None, entries, x, y);
     }
@@ -886,6 +892,7 @@ impl App {
                 self.c.invert(*s);
             }
             self.c.invert(self.caret);
+            self.c.invert(self.guide);
             let old = self.c.clip(self.view.area.cut(r));
             self.frame.draw(&mut self.c);
             self.c.clip(old);

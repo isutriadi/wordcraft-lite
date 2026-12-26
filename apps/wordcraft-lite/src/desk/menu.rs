@@ -307,6 +307,28 @@ pub(super) const CONTEXT: &[Item] = &[
     item("B&ullets and Numbering...", "", "ui:lists"),
 ];
 
+/// The same inside a table.
+pub(super) const TABLE_CONTEXT: &[Item] = &[
+    item("Cu&t", "Ctrl+X", "edit.cut"),
+    item("&Copy", "Ctrl+C", "edit.copy"),
+    item("&Paste", "Ctrl+V", "ui:paste"),
+    LINE,
+    item("Insert Row &Above", "", "table.insertRowAbove"),
+    item("Insert Row &Below", "", "table.insertRowBelow"),
+    item("Insert Column to the &Left", "", "table.insertColumnLeft"),
+    item("Insert Column to the &Right", "", "table.insertColumnRight"),
+    item("&Delete Rows", "", "table.deleteRow"),
+    item("Delete Colu&mns", "", "table.deleteColumn"),
+    LINE,
+    item("M&erge Cells", "", "table.merge"),
+    item("Table St&yle...", "", "ui:tableStyle"),
+    item("Borders and S&hading...", "", "ui:borders"),
+    item("Table Pr&operties...", "", "ui:tableProperties"),
+    LINE,
+    item("&Font...", "Ctrl+D", "ui:font"),
+    item("Pa&ragraph...", "", "ui:paragraph"),
+];
+
 /// The same for a picture, shape or text box.
 pub(super) const OBJECT_CONTEXT: &[Item] = &[
     item("Cu&t", "Ctrl+X", "edit.cut"),
@@ -558,8 +580,8 @@ pub(super) fn access<'a>(mut labels: impl Iterator<Item = &'a str>, key: char) -
 #[cfg(test)]
 mod tests {
     use super::{
-        BARS, CLIP_CONTEXT, COMMENT_CONTEXT, CONTEXT, EQUATION_CONTEXT, MENUS, OBJECT_CONTEXT, STOP_CONTEXT, STYLE_CONTEXT, TASK_MENU, Tool, access,
-        parse,
+        BARS, CLIP_CONTEXT, COMMENT_CONTEXT, CONTEXT, EQUATION_CONTEXT, MENUS, OBJECT_CONTEXT, STOP_CONTEXT, STYLE_CONTEXT, TABLE_CONTEXT, TASK_MENU,
+        Tool, access, parse,
     };
     use crate::lang::tests::indonesian;
 
@@ -587,6 +609,7 @@ mod tests {
         MENUS.iter().for_each(|m| labels(m.items));
         labels(CONTEXT);
         labels(OBJECT_CONTEXT);
+        labels(TABLE_CONTEXT);
         labels(EQUATION_CONTEXT);
         labels(STOP_CONTEXT);
         labels(TASK_MENU);

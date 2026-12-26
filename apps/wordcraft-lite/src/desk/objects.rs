@@ -572,7 +572,7 @@ impl App {
         } else if self.object_under(x, y).is_some() {
             MOVE
         } else {
-            ARROW
+            self.border_cursor(x, y)
         };
         self.win.cursor(shape)
     }
