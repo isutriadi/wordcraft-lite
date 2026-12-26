@@ -9,7 +9,7 @@ use wordcraft_engine::io::SAVE_EXTS;
 use crate::lang::tr;
 
 use super::canvas::{Canvas, R};
-use super::dialogs::{DOCUMENTS, PICTURES, SAVED, has_type};
+use super::dialogs::{DOCUMENTS, PICTURES, SAVED, TEMPLATES, has_type};
 
 const BAR: i32 = 20;
 const EDGE: i32 = 3;
@@ -73,7 +73,7 @@ pub(super) fn can_save(path: &Path) -> bool {
 }
 
 impl Files {
-    /// `name` is the action: open, saveAs, pdf, picture or insertFile. `current` is the document's
+    /// `name` is the action: open, newFrom, saveAs, pdf, picture or insertFile. `current` is the document's
     /// own file, which Save As may replace without asking.
     pub fn new(name: &'static str, dir: &Path, suggested: &str, current: Option<&Path>) -> Self {
         let (title, mut dialog) = match name {
@@ -81,6 +81,7 @@ impl Files {
             "pdf" => ("Export PDF", FileDialog::save(dir, suggested).extensions(&["pdf"])),
             "picture" => ("Insert Picture", FileDialog::open(dir).extensions(&PICTURES).icon(FileIcon::Picture)),
             "insertFile" => ("Insert File", FileDialog::open(dir).extensions(&DOCUMENTS)),
+            "newFrom" => ("New From Existing Document", FileDialog::open(dir).extensions(&[&DOCUMENTS[..], &TEMPLATES].concat())),
             _ => ("", FileDialog::open(dir).extensions(&DOCUMENTS)),
         };
         // Typing replaces the extension as well, because the one typed picks the format.

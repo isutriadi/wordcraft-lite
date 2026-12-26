@@ -144,7 +144,7 @@ fn step(entries: &[Entry], from: Option<usize>, back: bool) -> Option<usize> {
 }
 
 impl App {
-    fn top(&self) -> i32 {
+    pub(super) fn top(&self) -> i32 {
         MENU_H + BAR_H * self.bars.iter().filter(|b| **b).count() as i32
     }
 
@@ -172,7 +172,7 @@ impl App {
     }
 
     pub(super) fn ruler_rect(&self) -> R {
-        R::new(0, self.top(), self.c.w, if self.s.view.ruler { RULER_H } else { 0 })
+        R::new(0, self.top(), self.pane_rect().x, if self.s.view.ruler { RULER_H } else { 0 })
     }
 
     /// One box of the status bar. The last takes the rest of the width.
@@ -190,7 +190,7 @@ impl App {
     pub(super) fn page_area(&mut self) -> R {
         let y = self.ruler_rect().bottom();
         let x = self.side_rect().w;
-        let w = self.c.w - SCROLL - x;
+        let w = self.pane_rect().x - SCROLL - x;
         let page = self.s.layout().pages.iter().map(|p| p.w).fold(0.0, f32::max);
         let wide = !self.fit && page * self.view.scale() + 24.0 > w as f32;
         R::new(x, y, w, self.foot().y - y - if wide { SCROLL } else { 0 })
@@ -249,6 +249,9 @@ impl App {
         let first = self.tools().next().map(|t| (t.0, t.1));
         self.on_bar = first.is_some();
         self.point_at(first);
+        if !self.on_bar {
+            self.enter_pane();
+        }
     }
 
     /// Light up the toolbar control under the pointer or keyboard.
@@ -273,6 +276,11 @@ impl App {
             form::UP => self.point_at(stops.iter().rfind(|s| s.0 < b && s.1 == 0).or(stops.first()).copied()),
             form::DOWN => self.point_at(stops.iter().find(|s| s.0 > b).copied().or(self.tool)),
             form::ENTER | form::PAD_ENTER | 0x20 => return self.press_tool(b, i),
+            form::F6 => {
+                self.on_bar = false;
+                self.point_at(None);
+                self.enter_pane();
+            }
             _ => {
                 self.on_bar = false;
                 self.point_at(None);
@@ -302,10 +310,12 @@ impl App {
             "ui:drawing" => self.drawing,
             "equation.display" => wordcraft_engine::cmd::equation::at_caret(&self.s).is_some_and(|e| e.0),
             "ui:fitWidth" => self.fit,
+            _ if act.starts_with("ui:pane") => self.pane_shows(act),
             "review.trackChanges" => self.s.doc.settings.track_changes,
             _ => act.strip_prefix("ui:stop:").is_some_and(|to| self.stop_is(to)),
         };
         let gray = |act: &str| match act {
+            "ui:pane:deleteStyle" => self.style_is_builtin(),
             "ui:recover" => self.s.recovery_documents().is_empty(),
             "ui:object" => self.object_rect().is_none() && !self.in_text_box(),
             "ui:splitCells" | "ui:tableProperties" | "ui:formula" => self.s.why_disabled("table.selectTable").is_some(),
@@ -583,6 +593,9 @@ impl App {
         if let Some((b, i)) = self.tool_at(x, y) {
             return self.press_tool(b, i);
         }
+        if self.click_pane(x, y)? {
+            return Ok(());
+        }
         if self.ruler_rect().has(x, y) {
             if self.kind_rect().has(x, y) {
                 self.turn_kind(false);
@@ -692,6 +705,7 @@ impl App {
             }
         }
         self.faces = faces;
+        self.sync_pane();
         let ruler = self.new_ruler();
         if ruler != self.ruler {
             self.ruler = ruler;
@@ -706,6 +720,11 @@ impl App {
         let star = if self.s.dirty { "*" } else { "" };
         let title = format!("{}{star} - {TITLE}", self.name());
         self.win.set_title(&title)
+    }
+
+    /// Name of the style at the cursor, as the toolbar shows it.
+    pub(super) fn style_name(&self) -> &str {
+        self.faces.get(1).and_then(|bar| bar.first()).map_or("", |f| &f.text)
     }
 
     fn new_faces(&mut self) -> Vec<Vec<Face>> {
@@ -817,7 +836,11 @@ impl App {
 
     fn scroll_bars(&self, down: bool) -> R {
         let area = self.view.area;
-        if down { R::new(area.right(), area.y, SCROLL, area.h) } else { R::new(area.x, area.bottom(), self.c.w, self.foot().y - area.bottom()) }
+        if down {
+            R::new(area.right(), area.y, SCROLL, area.h)
+        } else {
+            R::new(area.x, area.bottom(), area.w + SCROLL, self.foot().y - area.bottom())
+        }
     }
 
     // ---- Painting ----
@@ -851,6 +874,9 @@ impl App {
         }
         if touches(self.side_rect()) {
             self.draw_side();
+        }
+        if touches(self.pane_rect()) {
+            self.draw_pane();
         }
         if touches(self.view.area) {
             self.view.draw(&mut self.c);
@@ -935,6 +961,7 @@ impl App {
 
     fn draw_ruler(&mut self) {
         let (r, ruler) = (self.ruler_rect(), self.ruler.clone());
+        let old = self.c.clip(self.c.clipped(r));
         self.c.fill(r, FACE);
         let band = |x0: i32, x1: i32| R::new(x0, r.y + 4, x1 - x0, 12);
         self.c.fill(band(ruler.paper.0, ruler.paper.1), 0xa8a6a0);
@@ -966,6 +993,7 @@ impl App {
         self.c.edge(kind, RULE, RULE);
         draw_mark(&mut self.c, kind.x + 8, kind.y + 5, self.kind);
         self.c.fill(R::new(0, r.bottom() - 1, r.w, 1), SHADE);
+        self.c.clip(old);
     }
 
     fn draw_scroll(&mut self, down: bool) {

@@ -70,6 +70,11 @@ drag 580 400 650 460
 kill -CONT "$pid"
 # Pull the top margin down on the ruler at the left.
 drag 9 197 9 257
+# The task pane: Ctrl+F1 shows it, F6 twice enters it, and the panes follow each other. A new style takes its name from the
+# keyboard, and the pane closes again.
+xdotool key ctrl+End ctrl+F1 F6 F6 Right Return
+xdotool type 'Penutup'
+xdotool key Return ctrl+F1
 xdotool key F12
 xdotool type 'salinan.docx'
 xdotool key Return
@@ -101,6 +106,10 @@ assert len(stops) == 1 and stops[0][0] in ('right', 'end') and stops[0][1] > 0, 
 margin = next(body.iter(w + 'pgMar'))
 assert int(margin.get(w + 'top')) > int(margin.get(w + 'bottom')), margin.attrib
 drawing = '{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}'
+with ZipFile('salinan.docx') as doc:
+    styles = ET.fromstring(doc.read('word/styles.xml'))
+made = [s.get(w + 'styleId') for s in styles.findall(w + 'style') if s.find(w + 'name').get(w + 'val') == 'Penutup']
+assert len(made) == 1 and made[0] in [e.get(w + 'val') for e in body.iter(w + 'pStyle')], made
 sizes = [(int(e.get('cx')), int(e.get('cy'))) for e in body.iter(drawing + 'extent')]
 assert len(sizes) == 1 and abs(sizes[0][0] / sizes[0][1] - 1.5) < 0.05, sizes
 assert open('cetak-salinan.pdf', 'rb').read(5) == b'%PDF-'

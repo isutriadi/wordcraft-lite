@@ -13,6 +13,7 @@ mod keep;
 mod menu;
 mod objects;
 mod page;
+mod pane;
 mod side;
 mod tabs;
 mod xwin;
@@ -52,7 +53,7 @@ const CTRL: u8 = 2;
 const ALT: u8 = 4;
 
 /// Keys with a window action. The engine's own shortcuts cover the rest.
-const KEYS: [(&str, &str); 24] = [
+const KEYS: [(&str, &str); 25] = [
     ("Mod+N", "ui:new"),
     ("Mod+O", "ui:open"),
     ("Mod+S", "ui:save"),
@@ -75,6 +76,7 @@ const KEYS: [(&str, &str); 24] = [
     ("F1", "ui:keys"),
     ("F7", "ui:spelling"),
     ("F6", "ui:tools"),
+    ("Mod+F1", "ui:pane"),
     ("F10", "ui:menu"),
     ("Shift+F10", "ui:context"),
 ];
@@ -128,6 +130,7 @@ struct App {
     faces: Vec<Vec<Face>>,
     ruler: Ruler,
     side: side::Side,
+    pane: pane::Pane,
     /// The kind of tab stop a click on the ruler sets.
     kind: TabAlign,
     /// Position of the stop whose menu is open on the ruler.
@@ -270,6 +273,7 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         faces: Vec::new(),
         ruler: Ruler::default(),
         side: side::Side::default(),
+        pane: pane::Pane::default(),
         kind: TabAlign::Left,
         stop: 0.0,
         status: Status::default(),
@@ -603,6 +607,7 @@ impl App {
             }
             "save" => self.save(),
             "recover" => self.offer_copies(),
+            _ if name == "pane" || name.starts_with("pane:") => return self.pane_action(name[4..].trim_start_matches(':')),
             _ if name.starts_with("stop:") => return self.change_stop(&name[5..]),
             _ if name.starts_with("recent") => self.open_recent(name[6..].parse().unwrap_or(usize::MAX)),
             "close" | "exit" => {
@@ -610,6 +615,7 @@ impl App {
                 self.leave();
             }
             "open" => self.file_dialog("open"),
+            "newFrom" => self.file_dialog("newFrom"),
             "saveAs" => self.file_dialog("saveAs"),
             "pdf" => self.file_dialog("pdf"),
             "picture" => self.file_dialog("picture"),
@@ -633,9 +639,7 @@ impl App {
             "fitWidth" => self.zoom(None),
             "menu" => self.open_menu(0),
             "context" => self.context(self.caret.x, self.caret.bottom()),
-            "tools" => {
-                self.enter_bars();
-            }
+            "tools" => self.enter_bars(),
             "standardBar" => self.toggle_bar(0),
             "formattingBar" => self.toggle_bar(1),
             "drawing" => {
@@ -1069,6 +1073,7 @@ impl App {
         }
         match name {
             "open" => self.open(&path),
+            "newFrom" => self.copy_document(&path),
             "saveAs" | "pdf" => self.write(name, &path),
             _ => {
                 let id = if name == "picture" { "insert.picture" } else { "insert.textFromFile" };
@@ -1120,6 +1125,9 @@ impl App {
         }
         if self.on_bar && !ctrl && !alt {
             return self.bar_key(base);
+        }
+        if self.pane.keyed && !ctrl && !alt && self.pane_key(base, shift)? {
+            return Ok(());
         }
         if alt
             && !ctrl
@@ -1207,12 +1215,18 @@ impl App {
                 self.context(x, y);
             } else if self.kind_rect().has(x, y) {
                 self.turn_kind(true);
+            } else if self.pane_rect().has(x, y) {
+                self.pane_context(x, y);
             } else if let Some(stop) = self.stop_at(x).filter(|_| self.ruler_rect().has(x, y)) {
                 self.stop_menu(stop.pos);
             }
             return Ok(());
         }
-        if self.view.area.has(x, y) { self.click_page(x, y, count, b.state.contains(KeyButMask::SHIFT)) } else { self.click_chrome(x, y) }
+        if self.view.area.has(x, y) {
+            self.leave_pane();
+            return self.click_page(x, y, count, b.state.contains(KeyButMask::SHIFT));
+        }
+        self.click_chrome(x, y)
     }
 
     fn wheel(&mut self, x: i32, y: i32, by: i32, ctrl: bool) {
@@ -1220,6 +1234,9 @@ impl App {
             files.wheel(by > 0);
             let r = files.r;
             return self.mark(r);
+        }
+        if self.popup.is_none() && self.form.is_none() && self.wheel_pane(x, y, by as isize) {
+            return;
         }
         match (&mut self.popup, &mut self.form) {
             (Some(Popup::List { list, .. }), _) => {
@@ -1331,6 +1348,7 @@ impl App {
                 let over = self.tool_at(x, y);
                 self.point_at(over);
                 self.point_at_title(x, y);
+                self.hover_pane(x, y);
                 self.hover(x, y)?;
             }
             None => {}

@@ -29,7 +29,7 @@ pub(super) const MENUS: [Menu; 9] = [
     Menu {
         title: "&File",
         items: &[
-            item("&New", "Ctrl+N", "ui:new"),
+            item("&New...", "", "ui:pane:new"),
             item("&Open...", "Ctrl+O", "ui:open"),
             item("&Close", "Ctrl+W", "ui:close"),
             LINE,
@@ -56,6 +56,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Copy", "Ctrl+C", "edit.copy"),
             item("&Paste", "Ctrl+V", "ui:paste"),
             item("Paste as Te&xt", "Ctrl+Shift+V", "ui:pasteText"),
+            item("Clip&board...", "", "ui:pane:clipboard"),
             LINE,
             sub("Cle&ar", &[item("&Formatting", "", "format.clear"), item("&Contents", "Del", "text.delete")]),
             item("Select A&ll", "Ctrl+A", "select.all"),
@@ -72,6 +73,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Page Layout", "", "view.printLayout"),
             item("&Outline", "", "view.outline"),
             LINE,
+            item("T&ask Pane", "Ctrl+F1", "ui:pane"),
             sub(
                 "&Toolbars",
                 &[item("&Standard", "", "ui:standardBar"), item("&Formatting", "", "ui:formattingBar"), item("&Drawing", "", "ui:drawing")],
@@ -151,7 +153,7 @@ pub(super) const MENUS: [Menu; 9] = [
                 ],
             ),
             LINE,
-            item("&Style...", "", "ui:style"),
+            item("&Styles and Formatting...", "", "ui:pane:styles"),
             item("C&opy Formatting", "Ctrl+Shift+C", "edit.copyFormat"),
             item("Paste Fo&rmatting", "", "edit.pasteFormat"),
             LINE,
@@ -274,6 +276,17 @@ pub(super) const OBJECT_CONTEXT: &[Item] = &[
     item("&Rotate", "", "arrange.rotate"),
     item("Ob&ject...", "", "ui:object"),
 ];
+
+/// The panes, under the title of the one that shows.
+pub(super) const TASK_MENU: &[Item] =
+    &[item("&New Document", "", "ui:pane:new"), item("&Styles and Formatting", "", "ui:pane:styles"), item("&Clipboard", "", "ui:pane:clipboard")];
+
+/// The menu of a style in the task pane.
+pub(super) const STYLE_CONTEXT: &[Item] =
+    &[item("&Apply", "", "ui:pane:apply"), item("Update to &Match the Text", "", "ui:pane:match"), LINE, item("&Delete", "", "ui:pane:deleteStyle")];
+
+/// The menu of a copied text there.
+pub(super) const CLIP_CONTEXT: &[Item] = &[item("&Paste", "", "ui:pane:apply"), item("&Delete", "", "ui:pane:drop")];
 
 /// The same inside an equation, under what can be done to the structure at the caret.
 /// The menu of a tab stop on the ruler.
@@ -460,8 +473,10 @@ pub(super) const BARS: [&[Tool]; 4] = [
 
 /// The drawing on the toolbar button that does the same, and whether it is mirrored.
 pub(super) fn icon(act: &str) -> Option<(&'static Icon, bool)> {
-    if act == "ui:count" {
-        return Some((&icons::COUNT, false));
+    match act {
+        "ui:count" => return Some((&icons::COUNT, false)),
+        "ui:pane:new" => return Some((&icons::NEW, false)),
+        _ => {}
     }
     BARS.iter().copied().flatten().find_map(|tool| match tool {
         Tool::Button { icon, mirror, act: a, .. } if *a == act => Some((*icon, *mirror)),
@@ -482,7 +497,7 @@ pub(super) fn access<'a>(mut labels: impl Iterator<Item = &'a str>, key: char) -
 
 #[cfg(test)]
 mod tests {
-    use super::{BARS, CONTEXT, EQUATION_CONTEXT, MENUS, OBJECT_CONTEXT, STOP_CONTEXT, Tool, access, parse};
+    use super::{BARS, CLIP_CONTEXT, CONTEXT, EQUATION_CONTEXT, MENUS, OBJECT_CONTEXT, STOP_CONTEXT, STYLE_CONTEXT, TASK_MENU, Tool, access, parse};
     use crate::lang::tests::indonesian;
 
     /// A menu and the menus under it.
@@ -511,6 +526,9 @@ mod tests {
         labels(OBJECT_CONTEXT);
         labels(EQUATION_CONTEXT);
         labels(STOP_CONTEXT);
+        labels(TASK_MENU);
+        labels(STYLE_CONTEXT);
+        labels(CLIP_CONTEXT);
         for tool in BARS.iter().copied().flatten() {
             tool.tip().map(word);
         }
