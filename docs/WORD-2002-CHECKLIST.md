@@ -140,7 +140,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | TABLE-01 | Buat tabel dengan sel | Ada | P1 | Table → Insert → Table. Tab pindah sel. |
 | TABLE-02 | Tambah dan hapus baris atau kolom | Ada | P1 | Menu Table. |
 | TABLE-03 | Gabung dan pecah sel | Ada | P1 | Merge Cells dan Split Cells. |
-| TABLE-04 | Lebar kolom dan tinggi baris | Ada | P1 | Table Properties. Belum dapat diseret dengan tetikus. |
+| TABLE-04 | Lebar kolom dan tinggi baris | Ada | P1 | Seret garis tabel atau lewat Table Properties. Klik ganda garis kolom memaskan lebarnya. |
 | TABLE-05 | Garis dan warna sel | Terbatas | P1 | Lewat Borders and Shading pada sel yang dipilih. |
 | TABLE-06 | Kepala tabel berulang | Ada | P1 | Heading Row Repeats. |
 | TABLE-07 | Baris lintas halaman | Ada | P1 | Table Properties → Row may break. |

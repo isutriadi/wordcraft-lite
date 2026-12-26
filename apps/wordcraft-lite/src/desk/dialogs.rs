@@ -9,9 +9,11 @@ use wordcraft_fonts::FontDb;
 
 use super::objects::{WRAPS, wrap_value};
 use crate::lang::{fill, tr};
-use wordcraft_engine::doc::StyleKind;
+use std::sync::Arc;
+use wordcraft_doc::props::{Border, Rgb, TextColor};
+use wordcraft_doc::styles::{Style, StyleKind, StyleSheet};
 
-use super::form::{Field, Form, number};
+use super::form::{Field, Form, Sample, number};
 
 pub(super) const RECIPIENTS: [&str; 7] = ["csv", "tsv", "txt", "xlsx", "xlsm", "xls", "ods"];
 pub(super) const DOCUMENTS: [&str; 9] = ["docx", "doc", "odt", "rtf", "txt", "md", "html", "htm", "docm"];
@@ -283,13 +285,16 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
         "tableStyle" => {
             let id = s.run("table.properties", &json!({})).ok()?["style"].as_str().unwrap_or_default().to_owned();
             let look = s.sel.focus.path.cell().and_then(|(table, _, _)| s.doc.table(s.sel.focus.story, &table)).map(|t| t.props.look)?;
-            let mut styles: Vec<_> = s.doc.styles.styles.iter().filter(|st| st.kind == StyleKind::Table && !st.hidden).collect();
-            styles.sort_by_cached_key(|st| st.name.to_lowercase());
-            let now = styles.iter().find(|st| st.id == id).or(styles.first())?.name.clone();
-            let mut style = Field::choice("paper", "Style", styles.iter().map(|st| st.name.clone()).collect(), &now);
+            let sheet = table_styles(&s.doc.styles);
+            let names: Vec<String> = sheet.styles.iter().filter(|st| listed(st)).map(|st| st.name.clone()).collect();
+            let now = sheet.styles.iter().find(|st| listed(st) && st.id == id).map(|st| st.name.clone());
+            let chosen = now.and_then(|n| names.iter().position(|x| *x == n)).or(Some(0));
+            let samples = sheet.styles.iter().filter(|st| listed(st)).map(|st| sample(&sheet, &st.id)).collect();
+            let mut style = Field::list("paper", names, chosen, 5);
             style.list.words = false;
             let fields = vec![
                 style,
+                Field::samples(samples),
                 Field::check("headerRow", "Heading row", look.header_row),
                 Field::check("bandedRows", "Banded rows", look.banded_rows),
                 Field::check("firstColumn", "First column", look.first_column),
@@ -654,6 +659,62 @@ fn language_here(s: &Session) -> Option<String> {
 /// The proofing languages offered: the name shown and the tag.
 const LANGUAGES: [(&str, &str); 3] = [("Indonesia", "id-ID"), ("English (US)", "en-US"), ("English (UK)", "en-GB")];
 
+fn listed(st: &Style) -> bool {
+    st.kind == StyleKind::Table && !st.hidden
+}
+
+/// The document's table styles and, for a file that came without them, the built-in ones,
+/// in order of name.
+fn table_styles(own: &StyleSheet) -> StyleSheet {
+    let mut sheet = own.clone();
+    let built_in = StyleSheet::builtin();
+    for st in built_in.styles.iter().filter(|st| st.kind == StyleKind::Table) {
+        if sheet.find(&st.name).is_none() && sheet.get(&st.id).is_none() {
+            sheet.upsert(st.clone());
+        }
+    }
+    sheet.styles.sort_by_cached_key(|st| st.name.to_lowercase());
+    sheet
+}
+
+/// Give the document the built-in table style `name` before a table takes it.
+fn add_table_style(s: &mut Session, name: &str) {
+    if s.doc.styles.find(name).is_some() {
+        return;
+    }
+    let sheet = table_styles(&s.doc.styles);
+    let Some(st) = sheet.find(name) else { return };
+    let base = st.based_on.as_deref().filter(|b| s.doc.styles.get(b).is_none()).and_then(|b| sheet.get(b));
+    let styles = Arc::make_mut(&mut s.doc.styles);
+    if let Some(base) = base {
+        styles.upsert(base.clone());
+    }
+    styles.upsert(st.clone());
+}
+
+fn sample(sheet: &StyleSheet, id: &str) -> Sample {
+    let parts = sheet.table_style(id).unwrap_or_default().parts;
+    let rgb = |c: Rgb| u32::from_be_bytes([0, c.0, c.1, c.2]);
+    let line = |b: Option<Border>| b.map(|b| b.color.map_or(0, rgb));
+    let borders = parts.borders.unwrap_or_default();
+    Sample {
+        outer: line(borders.top),
+        rows: line(borders.between),
+        columns: line(borders.inside_v),
+        fill: parts.fill.map(rgb),
+        header: parts.header_fill.map(rgb),
+        header_ink: match parts.header_chr.color {
+            Some(TextColor::Rgb(c)) => Some(rgb(c)),
+            _ => None,
+        },
+        band: parts.band_fill.map(rgb),
+        bold_header: parts.header_chr.bold == Some(true),
+        bold_first: parts.first_col_chr.bold == Some(true),
+        bold_total: parts.total_chr.bold == Some(true),
+        total: line(parts.total_border_top),
+    }
+}
+
 /// Spelling's current finding, or `None` when nothing is left.
 pub(super) fn spelling(s: &mut Session) -> Option<Form> {
     proof(s, true);
@@ -812,6 +873,7 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
             let looks: serde_json::Map<_, _> =
                 ["headerRow", "bandedRows", "firstColumn", "totalRow"].map(|k| (k.to_owned(), json!(f.on(k)))).into_iter().collect();
             run(s, "table.look", &Value::Object(looks))?;
+            add_table_style(s, &f.get("paper"));
             run(s, "table.style", &json!({"style": f.get("paper")}))?;
         }
         "language" => {
@@ -1289,12 +1351,24 @@ mod tests {
     }
 
     #[test]
+    fn a_file_without_the_built_in_table_styles_still_offers_them() {
+        let mut s = session("");
+        let styles = std::sync::Arc::make_mut(&mut s.doc.styles);
+        styles.styles.retain(|st| st.kind != super::StyleKind::Table);
+        s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();
+        let mut f = build(&mut s, "tableStyle").unwrap();
+        f.field("paper").unwrap().choose("Grid Table 4 – Blue");
+        submit(&mut s, &f, 0).unwrap();
+        assert_eq!(build(&mut s, "tableStyle").unwrap().get("paper"), "Grid Table 4 – Blue");
+    }
+
+    #[test]
     fn a_table_takes_a_style_and_its_options() {
         let mut s = session("");
         assert!(build(&mut s, "tableStyle").is_none());
         s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();
         let mut f = build(&mut s, "tableStyle").unwrap();
-        set(&mut f, "paper", "Grid Table 1 Light");
+        f.field("paper").unwrap().choose("Grid Table 1 Light");
         submit(&mut s, &f, 0).unwrap();
         assert_eq!(build(&mut s, "tableStyle").unwrap().get("paper"), "Grid Table 1 Light");
     }

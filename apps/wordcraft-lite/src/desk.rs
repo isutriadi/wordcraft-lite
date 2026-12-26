@@ -6,6 +6,7 @@ mod canvas;
 mod chrome;
 mod colors;
 mod dialogs;
+mod drag;
 mod equation;
 mod files;
 mod form;
@@ -36,6 +37,7 @@ use wordcraft_doc::props::{LineSpacing, TabAlign};
 use wordcraft_doc::{Document, StoryRef};
 use wordcraft_engine::Session;
 use wordcraft_engine::cmd::objects::selected_or_text_box;
+use wordcraft_engine::cmd::table_resize::Edge;
 use wordcraft_engine::io;
 use wordcraft_geom::Region;
 use x11rb::connection::Connection;
@@ -103,6 +105,17 @@ enum Drag {
     /// The bottom margin, or the top one, and the height of the pointer.
     Margin(bool, i32),
     Object,
+    /// A table border: the page and the point it was taken at.
+    Border {
+        page: usize,
+        from: (f32, f32),
+        edge: Edge,
+    },
+    /// The selected text, and whether the pointer has left where it was pressed.
+    Text {
+        from: (i32, i32),
+        moved: bool,
+    },
 }
 
 struct App {
@@ -144,6 +157,8 @@ struct App {
     status: Status,
     selected: Vec<R>,
     caret: R,
+    /// The line that follows the pointer while a border or text is dragged.
+    guide: R,
     damage: Vec<R>,
     plain_paste: bool,
     /// The Drawing toolbar shows.
@@ -297,6 +312,7 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         status: Status::default(),
         selected: Vec::new(),
         caret: R::default(),
+        guide: R::default(),
         damage: Vec::new(),
         plain_paste: false,
         drawing: true,
@@ -351,7 +367,9 @@ impl App {
         match event {
             Event::KeyPress(k) => self.key(k)?,
             Event::ButtonPress(b) => self.press(b)?,
-            Event::ButtonRelease(b) if b.detail == 1 => self.release(b.event_x.into(), b.event_y.into(), b.state.contains(KeyButMask::SHIFT))?,
+            Event::ButtonRelease(b) if b.detail == 1 => {
+                self.release(b.event_x.into(), b.event_y.into(), b.state.contains(KeyButMask::SHIFT), b.state.contains(KeyButMask::CONTROL))?
+            }
             Event::MotionNotify(m) => {
                 let (x, y) = (m.event_x.into(), m.event_y.into());
                 self.motion(x, y, m.state)?;
@@ -1386,6 +1404,13 @@ impl App {
                 _ => {}
             }
         }
+        if !extend && count <= 2 && self.press_border(x, y, count)? {
+            return Ok(());
+        }
+        if !extend && count == 1 && self.on_selection(x, y) {
+            self.drag = Some(Drag::Text { from: (x, y), moved: false });
+            return Ok(());
+        }
         match count {
             1 => {
                 self.point(x, y, extend);
@@ -1427,6 +1452,8 @@ impl App {
             }
             Some(Drag::Stop(held)) => self.drag_stop(held, x, y),
             Some(Drag::Margin(bottom, _)) => self.drag_side(bottom, y),
+            Some(Drag::Border { edge, .. }) => self.drag_border(edge, x, y),
+            Some(Drag::Text { from, moved }) => self.drag_text(from, moved, x, y),
             None if self.popup.is_some() => self.popup_motion(x, y),
             None if self.files.is_some() => {
                 if let Some(files) = self.files.as_mut().filter(|_| dragged) {
@@ -1447,11 +1474,13 @@ impl App {
         Ok(())
     }
 
-    fn release(&mut self, x: i32, y: i32, shift: bool) -> Result<()> {
+    fn release(&mut self, x: i32, y: i32, shift: bool, ctrl: bool) -> Result<()> {
         match self.drag.take() {
             Some(Drag::Indent(marker, at)) => self.set_indent(marker, at)?,
             Some(Drag::Stop(held)) => self.drop_stop(held)?,
             Some(Drag::Margin(bottom, _)) => self.drop_side(bottom, y)?,
+            Some(Drag::Border { page, from, .. }) => self.drop_border(page, from, x, y, shift)?,
+            Some(Drag::Text { moved, .. }) => self.drop_text(moved, x, y, ctrl)?,
             Some(Drag::Object) => {
                 self.drag_object(x, y, shift);
                 self.drop_object();
