@@ -302,6 +302,7 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             ];
             Form::new("tableStyle", "Table Style", fields, &OK)
         }
+        "citation" | "citeStyle" | "markIndex" | "index" | "bibliography" => super::refs::form(s, name)?,
         "modifyStyle" => {
             let v = s.run("document.paragraph", &json!({})).unwrap_or_default();
             let id = v["props"]["style"].as_str().unwrap_or("Normal").to_owned();
@@ -881,6 +882,7 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
             add_table_style(s, &f.get("paper"));
             run(s, "table.style", &json!({"style": f.get("paper")}))?;
         }
+        "citation" | "citeStyle" | "markIndex" | "index" | "bibliography" => super::refs::submit(s, f)?,
         "modifyStyle" => super::modstyle::submit(s, f)?,
         "language" => {
             let lang = value_of(&LANGUAGES, &f.get("format"));
@@ -1173,7 +1175,7 @@ mod tests {
     use super::{Next, Session, build, json, selected_or_text_box, submit};
     use crate::desk::form::Form;
 
-    const DIALOGS: [&str; 34] = [
+    const DIALOGS: [&str; 39] = [
         "font",
         "paragraph",
         "pageSetup",
@@ -1200,6 +1202,11 @@ mod tests {
         "figures",
         "crossRef",
         "modifyStyle",
+        "citation",
+        "citeStyle",
+        "bibliography",
+        "markIndex",
+        "index",
         "language",
         "link",
         "properties",
@@ -1397,6 +1404,13 @@ mod tests {
             let mut form = form;
             if let Some(to) = form.field("to1") {
                 to.text = "Ibu Sari".to_owned();
+            }
+            if let Some(entry) = form.field(match name {
+                "citation" => "title",
+                "markIndex" => "text",
+                _ => "",
+            }) {
+                entry.text = "Gerabah".to_owned();
             }
             submit(&mut s, &form, 0).unwrap_or_else(|e| panic!("{name}: {e}"));
         }
