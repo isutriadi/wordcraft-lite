@@ -24805,6 +24805,23 @@ fn evict_unused_caps_stale_entries_across_repeated_edits() {
     }
 }
 
+/// Each key typed in a paragraph leaves a layout as long as the paragraph: hundreds of them took
+/// over 150 MB for a few thousand characters.
+#[test]
+fn typing_in_a_long_paragraph_keeps_few_of_its_old_layouts() {
+    crate::test_fonts();
+    let mut d = Document::from_text(&"words ".repeat(400));
+    let mut c = LayoutCache::new();
+    let mut laid_out = 0;
+    for _ in 0..200 {
+        d.insert_text(&Pos::body(0, 0), "a", &Default::default()).unwrap();
+        layout(&d, &mut c, &LayoutOptions::default());
+        laid_out += d.para_at(&Pos::body(0, 0)).unwrap().text.len();
+    }
+    let kept: usize = c.paras.values().map(|p| p.clusters.len()).sum();
+    assert!(kept > 0 && kept * 4 < laid_out, "{kept} of {laid_out} clusters kept");
+}
+
 /// #8613: a Top-and-Bottom object ending above a paragraph's applied space before cannot affect
 /// it, so paragraphs below keep empty exclusions and hit the cache when shifted vertically, and
 /// paragraphs below it in a box are not laid out twice.

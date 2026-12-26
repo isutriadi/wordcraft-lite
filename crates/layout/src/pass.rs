@@ -595,9 +595,15 @@ fn fill_headers_footers(
     None
 }
 
-/// Evict paragraph layouts that weren't used this pass if the cache accumulated too many stale entries.
+/// Clusters laid out before the unused layouts among them are forgotten, some megabytes of them.
+const FRESH_CLUSTERS: usize = 1 << 15;
+
+/// Evict paragraph layouts that weren't used this pass if the cache accumulated too many stale
+/// entries, or fewer but long ones: each key typed in a long paragraph lays all of it out anew.
 fn evict_unused(cache: &mut LayoutCache) {
-    if cache.paras.len() + cache.measures.len() > cache.used.len() + cache.used.len().clamp(512, 1024) {
+    let many = cache.paras.len() + cache.measures.len() > cache.used.len() + cache.used.len().clamp(512, 1024);
+    if many || cache.fresh > FRESH_CLUSTERS {
+        cache.fresh = 0;
         let used = std::mem::take(&mut cache.used);
         cache.paras.retain(|k, _| used.contains(k));
         cache.measures.retain(|k, _| used.contains(k));

@@ -360,7 +360,7 @@ impl Ctx<'_> {
                 joined: self.shares_line(p),
             }),
         ));
-        self.cache.paras.insert(key, pl.clone());
+        self.cache.remember(key, &pl);
         pl
     }
 
@@ -403,7 +403,7 @@ impl Ctx<'_> {
                 joined: self.shares_line(p),
             }),
         ));
-        self.cache.paras.insert(key, pl.clone());
+        self.cache.remember(key, &pl);
         Some(pl)
     }
 

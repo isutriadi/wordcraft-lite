@@ -58,6 +58,8 @@ pub struct LayoutCache {
     pub(crate) env: u64,
     pub(crate) styles_env: Option<StylesEnv>,
     pub(crate) used: HashSet<Key>,
+    /// Clusters of the paragraphs laid out since the unused ones were last forgotten.
+    pub(crate) fresh: usize,
     /// The STYLEREF style index of the last pass and what it was built from: the body blocks
     /// (shared, so an edited block is a different pointer) and `env` (styles and numbering). Kept
     /// while both are unchanged, so headers using STYLEREF don't rebuild it on every pass.
@@ -75,6 +77,10 @@ impl LayoutCache {
     }
     pub fn is_empty(&self) -> bool {
         self.paras.is_empty()
+    }
+    pub(crate) fn remember(&mut self, key: Key, layout: &Arc<ParaLayout>) {
+        self.fresh = self.fresh.saturating_add(layout.clusters.len());
+        self.paras.insert(key, layout.clone());
     }
     pub fn clear(&mut self) {
         self.paras.clear();

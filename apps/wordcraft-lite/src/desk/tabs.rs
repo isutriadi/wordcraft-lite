@@ -15,12 +15,13 @@ use crate::lang::{fill, tr};
 /// The kinds of stop, in the order the box beside the ruler offers them.
 const KINDS: [(&str, TabAlign); 5] =
     [("Left", TabAlign::Left), ("Center", TabAlign::Center), ("Right", TabAlign::Right), ("Decimal", TabAlign::Decimal), ("Bar", TabAlign::Bar)];
+/// The leaders, each shown as a sample of what fills the gap.
 const LEADERS: [(&str, TabLeader); 5] = [
     ("None", TabLeader::None),
-    ("Dot", TabLeader::Dot),
-    ("Hyphen", TabLeader::Hyphen),
-    ("Underscore", TabLeader::Underscore),
-    ("Middle dot", TabLeader::MiddleDot),
+    ("..........", TabLeader::Dot),
+    ("----------", TabLeader::Hyphen),
+    ("__________", TabLeader::Underscore),
+    ("··········", TabLeader::MiddleDot),
 ];
 pub(super) const BUTTONS: [&str; 4] = ["Set", "Delete", "Clear All", "OK"];
 /// Farthest stop the engine keeps, in centimetres.
@@ -359,7 +360,7 @@ mod tests {
         let mut f = build(&s);
         fill_in(&mut f, &[("pos", "3")]);
         press(&mut s, &mut f, "Set");
-        fill_in(&mut f, &[("pos", "12,5"), ("align", "Decimal"), ("leader", "Dot")]);
+        fill_in(&mut f, &[("pos", "12,5"), ("align", "Decimal"), ("leader", "..........")]);
         press(&mut s, &mut f, "Set");
         let decimal = ("12.5".to_owned(), TabAlign::Decimal, TabLeader::Dot);
         assert_eq!(shown(&s), [("3".to_owned(), TabAlign::Left, TabLeader::None), decimal.clone()]);
