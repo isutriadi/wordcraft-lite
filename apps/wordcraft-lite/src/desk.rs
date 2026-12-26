@@ -229,6 +229,15 @@ fn shortcuts(s: &Session) -> HashMap<(u8, String), String> {
 }
 
 /// A blank page in the locale's paper size, set in the classic default font.
+/// On an Indonesian desktop new documents are written in Indonesian, so Spelling checks them
+/// against that dictionary and not the English one.
+fn written_in_indonesian(s: &mut Session, yes: bool) {
+    if yes && s.run("review.language", &json!({"lang": "id-ID", "default": true, "scope": "document"})).is_ok() {
+        s.dirty = false;
+        s.reset_history();
+    }
+}
+
 fn blank(region: &Region) -> Document {
     let mut doc = Document::new();
     let (_, w, h) = region.paper();
@@ -248,6 +257,7 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
     // Without a locale, take the paper most of the world uses.
     let region = if region == Region::default() { Region::from_tag("id-ID") } else { region };
     let mut s = Session::new(blank(&region));
+    written_in_indonesian(&mut s, ruztpi_text::lang() == "id");
     s.system_region = region.clone();
     dialogs::proof(&mut s, false);
     // The replacement list is English: it would turn the Indonesian word "teh" into "The".
@@ -615,6 +625,7 @@ impl App {
             "new" => {
                 let doc = blank(&self.region);
                 self.s.add_document(doc);
+                written_in_indonesian(&mut self.s, ruztpi_text::lang() == "id");
                 self.arrange();
             }
             "save" => self.save(),
@@ -937,6 +948,7 @@ impl App {
         if last {
             let doc = blank(&self.region);
             self.s.set_document(doc);
+            written_in_indonesian(&mut self.s, ruztpi_text::lang() == "id");
         }
         self.follow = true;
         self.arrange();
@@ -985,7 +997,10 @@ impl App {
             None => {
                 self.hide();
                 dialogs::proof(&mut self.s, false);
-                self.say("Spelling check complete");
+                match dialogs::missing_dictionary(&self.s) {
+                    Some(name) => self.say(&fill(tr("No dictionary for {0}: install hunspell-id"), &[name])),
+                    None => self.say("Spelling check complete"),
+                }
             }
         }
         self.follow = true;
@@ -1491,7 +1506,16 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{ALT, CTRL, Session, blank, shortcut, shortcuts};
+    #[test]
+    fn an_indonesian_desktop_writes_new_documents_in_indonesian_without_marking_them_changed() {
+        let mut s = Session::new(blank(&Region::from_tag("id-ID")));
+        written_in_indonesian(&mut s, true);
+        assert!(!s.dirty && !s.can_undo());
+        assert_eq!(s.doc.styles.default_chr.lang.as_deref(), Some("id-ID"));
+        assert_eq!(s.prefs.default_language.as_deref(), Some("id-ID"));
+    }
+
+    use super::{ALT, CTRL, Session, blank, shortcut, shortcuts, written_in_indonesian};
     use wordcraft_geom::Region;
 
     #[test]
