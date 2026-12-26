@@ -12,6 +12,7 @@ mod files;
 mod form;
 mod keep;
 mod menu;
+mod modstyle;
 mod objects;
 mod page;
 mod pane;
