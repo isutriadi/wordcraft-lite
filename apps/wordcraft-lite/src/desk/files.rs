@@ -9,7 +9,7 @@ use wordcraft_engine::io::SAVE_EXTS;
 use crate::lang::tr;
 
 use super::canvas::{Canvas, R};
-use super::dialogs::{DOCUMENTS, PICTURES, SAVED, TEMPLATES, has_type};
+use super::dialogs::{DOCUMENTS, PICTURES, RECIPIENTS, SAVED, TEMPLATES, has_type};
 
 const BAR: i32 = 20;
 const EDGE: i32 = 3;
@@ -81,6 +81,7 @@ impl Files {
             "pdf" => ("Export PDF", FileDialog::save(dir, suggested).extensions(&["pdf"])),
             "picture" => ("Insert Picture", FileDialog::open(dir).extensions(&PICTURES).icon(FileIcon::Picture)),
             "insertFile" => ("Insert File", FileDialog::open(dir).extensions(&DOCUMENTS)),
+            "recipients" => ("Select Recipients", FileDialog::open(dir).extensions(&RECIPIENTS)),
             "newFrom" => ("New From Existing Document", FileDialog::open(dir).extensions(&[&DOCUMENTS[..], &TEMPLATES].concat())),
             _ => ("", FileDialog::open(dir).extensions(&DOCUMENTS)),
         };

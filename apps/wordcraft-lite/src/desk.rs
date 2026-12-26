@@ -36,6 +36,7 @@ use wordcraft_doc::props::{LineSpacing, TabAlign};
 use wordcraft_doc::{Document, StoryRef};
 use wordcraft_engine::Session;
 use wordcraft_engine::cmd::objects::selected_or_text_box;
+use wordcraft_engine::io;
 use wordcraft_geom::Region;
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
@@ -132,6 +133,10 @@ struct App {
     ruler: Ruler,
     side: side::Side,
     pane: pane::Pane,
+    /// The page color, watermark and borders last painted.
+    paper: String,
+    /// The file that waits for its password, or for the sheet to read.
+    asked: Option<PathBuf>,
     /// The kind of tab stop a click on the ruler sets.
     kind: TabAlign,
     /// Position of the stop whose menu is open on the ruler.
@@ -275,6 +280,8 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         ruler: Ruler::default(),
         side: side::Side::default(),
         pane: pane::Pane::default(),
+        paper: String::new(),
+        asked: None,
         kind: TabAlign::Left,
         stop: 0.0,
         status: Status::default(),
@@ -442,8 +449,12 @@ impl App {
         let (marks, markup) = (self.s.view.marks, self.s.view.show_markup);
         let edge = self.s.in_header_footer();
         let shown = &mut self.view.display;
-        let restyle = (shown.marks, shown.markup, shown.dim_body, shown.dim_header) != (marks, markup, edge, !edge);
+        let mut restyle = (shown.marks, shown.markup, shown.dim_body, shown.dim_header) != (marks, markup, edge, !edge);
         (shown.marks, shown.markup, shown.dim_body, shown.dim_header) = (marks, markup, edge, !edge);
+        // What lies behind the text is no line of it: a change there repaints the whole page.
+        let borders: Vec<_> = self.s.doc.sections().iter().map(|(_, s)| s.page_borders).collect();
+        let paper = format!("{:?}{:?}{borders:?}", self.s.doc.settings.page_color, self.s.doc.settings.watermark);
+        restyle |= std::mem::replace(&mut self.paper, paper) != self.paper;
         let next = self.s.layout();
         if !Arc::ptr_eq(&next, &self.view.layout) || restyle {
             let mut damage = self.view.replace(next);
@@ -621,6 +632,7 @@ impl App {
             "pdf" => self.file_dialog("pdf"),
             "picture" => self.file_dialog("picture"),
             "insertFile" => self.file_dialog("insertFile"),
+            "recipients" => self.file_dialog("recipients"),
             "paste" | "pasteText" => {
                 self.plain_paste = name == "pasteText";
                 if self.win.owns_clipboard() && self.s.math.is_some() {
@@ -810,13 +822,48 @@ impl App {
     }
 
     fn open(&mut self, path: &Path) {
+        self.open_with(path, None);
+    }
+
+    fn open_with(&mut self, path: &Path, password: Option<String>) {
         let opened = path.to_str().ok_or("That file name is not valid text".to_owned());
-        match opened.and_then(|p| dialogs::run(&mut self.s, "file.open", &json!({"path": p}))) {
+        match opened.and_then(|p| dialogs::run(&mut self.s, "file.open", &json!({"path": p, "password": password}))) {
             Ok(_) => {
                 self.keep.remember(path, true);
                 self.hide();
                 self.follow = true;
                 self.arrange();
+            }
+            Err(e) if io::needs_password(&e) || io::wrong_password(&e) => {
+                self.hide();
+                if let Err(e) = self.window_action("openPassword") {
+                    self.say(&e.to_string());
+                }
+                if io::wrong_password(&e) {
+                    self.say("That password does not open the document.");
+                }
+                self.asked = Some(path.to_owned());
+            }
+            Err(e) => self.fail(&e),
+        }
+    }
+
+    /// Read the list of a mail merge. A workbook with several sheets asks for one first.
+    fn load_recipients(&mut self, path: &Path, sheet: Option<String>) {
+        let Some(text) = path.to_str() else { return self.fail("That file name is not valid text") };
+        match dialogs::run(&mut self.s, "mailings.recipients", &json!({"path": text, "sheet": sheet})) {
+            Ok(v) if v["chooseSheet"] == true => {
+                let names = v["sheets"].as_array().map(Vec::as_slice).unwrap_or_default();
+                let names: Vec<String> = names.iter().filter_map(|n| n.as_str().map(str::to_owned)).collect();
+                self.asked = Some(path.to_owned());
+                self.show(dialogs::sheets(names));
+            }
+            Ok(v) => {
+                let count = v["records"].as_u64().unwrap_or(0).to_string();
+                self.say(&fill(tr("{0} recipients"), &[&count]));
+                if let Err(e) = self.window_action("pane:merge") {
+                    self.say(&e.to_string());
+                }
             }
             Err(e) => self.fail(&e),
         }
@@ -1037,6 +1084,20 @@ impl App {
 
     fn submit(&mut self, button: usize) {
         let Some(mut form) = self.form.take() else { return };
+        // These two finish reading a file.
+        if matches!(form.name, "openPassword" | "sheets") {
+            let (name, path, answer) = (form.name, self.asked.take(), form.get("answer"));
+            let area = form.extent();
+            self.form = Some(form);
+            self.hide();
+            self.mark(area);
+            match path.filter(|_| button == 0) {
+                Some(path) if name == "sheets" => self.load_recipients(&path, Some(answer)),
+                Some(path) => self.open_with(&path, Some(answer)),
+                None => {}
+            }
+            return;
+        }
         let done = dialogs::submit(&mut self.s, &form, button);
         if form.name == "tabs" && done.is_ok() {
             tabs::after(&self.s, &mut form, button);
@@ -1084,6 +1145,7 @@ impl App {
         }
         match name {
             "open" => self.open(&path),
+            "recipients" => self.load_recipients(&path, None),
             "newFrom" => self.copy_document(&path),
             "saveAs" | "pdf" => self.write(name, &path),
             _ => {
@@ -1286,6 +1348,9 @@ impl App {
     }
 
     fn click_page(&mut self, x: i32, y: i32, count: u8, extend: bool) -> Result<()> {
+        if extend && self.add_object(x, y)? {
+            return Ok(());
+        }
         if !extend && (self.press_object(x, y, count)? || self.press_equation(x, y)?) {
             return Ok(());
         }

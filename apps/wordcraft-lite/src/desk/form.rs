@@ -170,18 +170,36 @@ pub(super) struct Field {
     caret: usize,
     /// Typing replaces text the keyboard has just entered.
     fresh: bool,
+    /// A password: shown as dots.
+    secret: bool,
     first: String,
 }
 
 impl Field {
     fn new(id: &'static str, label: &'static str, kind: Kind) -> Self {
-        Self { id, label, kind, text: String::new(), list: List::default(), half: false, height: ROW, caret: 0, fresh: true, first: String::new() }
+        Self {
+            id,
+            label,
+            kind,
+            text: String::new(),
+            list: List::default(),
+            half: false,
+            height: ROW,
+            caret: 0,
+            fresh: true,
+            secret: false,
+            first: String::new(),
+        }
     }
 
     pub fn text(id: &'static str, label: &'static str, value: impl Into<String>) -> Self {
         let mut f = Self::new(id, label, Kind::Text);
         f.set(value.into());
         f
+    }
+
+    pub fn secret(id: &'static str, label: &'static str) -> Self {
+        Self { secret: true, ..Self::new(id, label, Kind::Text) }
     }
 
     pub fn number(id: &'static str, label: &'static str, value: f64) -> Self {
@@ -645,11 +663,12 @@ impl Field {
                 let choice = matches!(self.kind, Kind::Choice);
                 let inner = R::new(r.x + 3, r.y + 2, r.w - 6 - if choice { 17 } else { 0 }, r.h - 4);
                 let lit = focus && (choice || self.fresh && !self.text.is_empty());
+                let shown = if self.secret { "•".repeat(self.text.chars().count()) } else { self.text.clone() };
                 // Long text slides left to keep the caret in the box.
-                let before: String = self.text.chars().take(self.caret).collect();
+                let before: String = shown.chars().take(self.caret).collect();
                 let pen = if choice { 0 } else { c.width(&before, false) };
                 let slide = (pen - inner.w + 4).max(0);
-                let w = c.width(&self.text, false).min(inner.w - 2) + 2;
+                let w = c.width(&shown, false).min(inner.w - 2) + 2;
                 if lit {
                     c.fill(R::new(inner.x, inner.y, if choice { inner.w } else { w }, inner.h), SELECT);
                 }
@@ -658,7 +677,7 @@ impl Field {
                 if choice {
                     self.list.draw_item(c, R::new(inner.x + 1, inner.y, inner.w - 1, inner.h), &self.text, ink);
                 } else {
-                    c.text(inner.x + 1 - slide, mid, &self.text, ink);
+                    c.text(inner.x + 1 - slide, mid, &shown, ink);
                 }
                 if focus && !choice {
                     c.fill(R::new(inner.x + 1 + pen - slide, inner.y + 1, 1, inner.h - 2), if lit { SHADE } else { INK });

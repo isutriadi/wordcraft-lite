@@ -9,9 +9,11 @@ use wordcraft_fonts::FontDb;
 
 use super::objects::{WRAPS, wrap_value};
 use crate::lang::{fill, tr};
+use wordcraft_engine::doc::StyleKind;
 
 use super::form::{Field, Form, number};
 
+pub(super) const RECIPIENTS: [&str; 7] = ["csv", "tsv", "txt", "xlsx", "xlsm", "xls", "ods"];
 pub(super) const DOCUMENTS: [&str; 9] = ["docx", "doc", "odt", "rtf", "txt", "md", "html", "htm", "docm"];
 pub(super) const TEMPLATES: [&str; 3] = ["dotx", "dot", "ott"];
 /// Those Save As offers. DOC files are only read.
@@ -197,6 +199,108 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             Form::new("pageFormat", "Page Number Format", fields, &OK)
         }
         "lists" => lists(s),
+        "crop" => {
+            let (_, obj) = selected_or_text_box(s)?;
+            let InlineObject::Image { crop, .. } = obj else { return None };
+            let mut fields: Vec<Field> =
+                CROP.iter().zip(crop).map(|((id, label), v)| Field::number(id, label, (f64::from(v) * 1000.0).round() / 10.0)).collect();
+            fields.push(Field::note(tr("The part of the picture cut off each side.")));
+            Form::new("crop", "Crop Picture", fields, &OK)
+        }
+        "watermark" => {
+            let now = s.doc.settings.watermark.clone();
+            let color = now.as_ref().map(|w| w.color.hex()).unwrap_or_default();
+            let color = name_of(&COLORS, &color);
+            let fields = vec![
+                Field::text("text", "Text", now.as_ref().map_or("", |w| w.text.as_str())),
+                Field::choice("color", "Color", names(&COLORS), if color.is_empty() { COLORS[0].0 } else { color }),
+                Field::check("diagonal", "Diagonal", now.as_ref().is_none_or(|w| w.diagonal)),
+            ];
+            Form::new("watermark", "Watermark", fields, &["OK", "Remove", "Cancel"])
+        }
+        "pageColor" => {
+            let now = s.doc.settings.page_color.map(|c| c.hex()).unwrap_or_default();
+            let now = name_of(&COLORS, &now);
+            let fields = vec![Field::choice("color", "Color", names(&COLORS), if now.is_empty() { COLORS[0].0 } else { now })];
+            Form::new("pageColor", "Page Color", fields, &OK)
+        }
+        "pageBorders" => {
+            let fields = vec![
+                Field::choice("kind", "Border", strings(&["None", "Box"]), "Box"),
+                Field::choice("style", "Line", strings(&["Single", "Double", "Dotted", "Dashed", "Thick", "Triple", "Wave"]), "Single"),
+                Field::text("width", "Width (pt)", "1"),
+                Field::choice("color", "Color", names(&COLORS), COLORS[0].0),
+                Field::choice("applyTo", "Apply to", strings(&["Whole document", "This section"]), "Whole document"),
+            ];
+            Form::new("pageBorders", "Page Borders", fields, &OK)
+        }
+        "password" => {
+            let note = Field::note(tr("Empty: no password. DOCX and ODT only."));
+            let fields = vec![Field::secret("password", "Password"), Field::secret("again", "Type it again"), note];
+            Form::new("password", "Password", fields, &OK)
+        }
+        "envelopes" => {
+            let mut fields: Vec<Field> = TO.iter().map(|(id, label)| Field::text(id, label, "")).collect();
+            fields.extend(FROM.iter().map(|(id, label)| Field::text(id, label, "")));
+            fields.push(Field::choice("paper", "Size", strings(&ENVELOPES), ENVELOPES[0]));
+            if !s.merge.rows.is_empty() {
+                fields.push(Field::note(tr("Empty: the address of the recipient shown.")));
+            }
+            Form::new("envelopes", "Envelopes", fields, &OK)
+        }
+        "labels" => {
+            let mut fields = vec![Field::choice("paper", "Label sheet", LABELS.map(|l| l.0.to_owned()).into(), LABELS[0].0)];
+            fields.extend(TO.iter().map(|(id, label)| Field::text(id, label, "")));
+            if !s.merge.rows.is_empty() {
+                fields.push(Field::note(tr("Empty: one label for each recipient.")));
+            }
+            Form::new("labels", "Labels", fields, &OK)
+        }
+        "caption" => {
+            let fields = vec![
+                Field::choice("paper", "Label", CAPTIONS.map(|c| tr(c).to_owned()).into(), tr(CAPTIONS[0])),
+                Field::text("text", "Caption text", ""),
+                Field::choice("position", "Position", strings(&["Below", "Above"]), "Below"),
+            ];
+            Form::new("caption", "Caption", fields, &OK)
+        }
+        "figures" => {
+            let labels: Vec<String> = CAPTIONS.map(|c| tr(c).to_owned()).into();
+            Form::new("figures", "Table of Figures", vec![Field::choice("paper", "Label", labels, tr(CAPTIONS[0]))], &OK)
+        }
+        "crossRef" => {
+            let items: Vec<String> = targets(s).into_iter().map(|t| t.0).collect();
+            if items.is_empty() {
+                let note = Field::note(tr("No heading, caption or bookmark to refer to."));
+                return Some(Form::new("crossRef", "Cross-reference", vec![note], &["Close"]));
+            }
+            let first = items[0].clone();
+            let mut target = Field::choice("paper", "Refer to", items, &first);
+            target.list.words = false;
+            let show = Field::choice("show", "Insert", strings(&["Text", "Page number", "Number", "Above or below"]), "Text");
+            Form::new("crossRef", "Cross-reference", vec![target, show], &OK)
+        }
+        "tableStyle" => {
+            let id = s.run("table.properties", &json!({})).ok()?["style"].as_str().unwrap_or_default().to_owned();
+            let look = s.sel.focus.path.cell().and_then(|(table, _, _)| s.doc.table(s.sel.focus.story, &table)).map(|t| t.props.look)?;
+            let mut styles: Vec<_> = s.doc.styles.styles.iter().filter(|st| st.kind == StyleKind::Table && !st.hidden).collect();
+            styles.sort_by_cached_key(|st| st.name.to_lowercase());
+            let now = styles.iter().find(|st| st.id == id).or(styles.first())?.name.clone();
+            let mut style = Field::choice("paper", "Style", styles.iter().map(|st| st.name.clone()).collect(), &now);
+            style.list.words = false;
+            let fields = vec![
+                style,
+                Field::check("headerRow", "Heading row", look.header_row),
+                Field::check("bandedRows", "Banded rows", look.banded_rows),
+                Field::check("firstColumn", "First column", look.first_column),
+                Field::check("totalRow", "Total row", look.total_row),
+            ];
+            Form::new("tableStyle", "Table Style", fields, &OK)
+        }
+        "openPassword" => {
+            let fields = vec![Field::secret("answer", "Password"), Field::note(tr("This document has a password."))];
+            Form::new("openPassword", "Password", fields, &OK)
+        }
         "date" => {
             let fields = vec![Field::choice("format", "Format", strings(&DATES), DATES[0]), Field::check("update", "Update itself", false)];
             Form::new("date", "Date and Time", fields, &OK)
@@ -355,6 +459,75 @@ fn apply_lists(s: &mut Session, f: &Form) -> Reply<()> {
     Ok(())
 }
 
+const CAPTIONS: [&str; 3] = ["Figure", "Table", "Equation"];
+
+/// What a cross-reference can point at: how it is listed, the engine's kind and its name there.
+fn targets(s: &mut Session) -> Vec<(String, String, String)> {
+    let mut kinds = vec![("Heading", "heading".to_owned()), ("Bookmark", "bookmark".to_owned())];
+    for label in CAPTIONS {
+        // Captions made here carry the word in the user's language; others the English one.
+        if tr(label) != label {
+            kinds.push((label, format!("label:{}", tr(label))));
+        }
+        kinds.push((label, label.to_lowercase()));
+    }
+    let mut all = Vec::new();
+    for (name, to) in kinds {
+        let found = s.run("insert.crossReference", &json!({"to": to})).unwrap_or_default();
+        for target in found.as_array().map(Vec::as_slice).unwrap_or_default().iter().filter_map(Value::as_str) {
+            all.push((format!("{}: {target}", tr(name)), to.clone(), target.to_owned()));
+        }
+    }
+    all
+}
+
+const TO: [(&str, &str); 3] = [("to1", "Name"), ("to2", "Street"), ("to3", "City")];
+const FROM: [(&str, &str); 2] = [("from1", "Sender"), ("from2", "Sender's address")];
+const ENVELOPES: [&str; 8] = ["DL", "C6", "C5", "C4", "B5", "Envelope #10", "#9", "Monarch"];
+/// Label sheets: the name shown (paper, columns by rows) and the engine's.
+const LABELS: [(&str, &str); 9] = [
+    ("A4  3 x 7", "a4-3x7"),
+    ("A4  3 x 8", "a4-3x8"),
+    ("A4  2 x 7", "a4-2x7"),
+    ("A4  2 x 4", "a4-2x4"),
+    ("Letter  3 x 10", "letter-3x10"),
+    ("Letter  2 x 10", "letter-2x10"),
+    ("Letter  2 x 7", "letter-2x7"),
+    ("Letter  2 x 5", "letter-2x5"),
+    ("Letter  4 x 20", "letter-4x20"),
+];
+
+/// Ask which sheet of a workbook holds the recipients.
+pub(super) fn sheets(names: Vec<String>) -> Form {
+    let first = names.first().cloned().unwrap_or_default();
+    let mut field = Field::choice("answer", "Sheet", names, &first);
+    field.list.words = false;
+    Form::new("sheets", "Select Recipients", vec![field], &["OK", "Cancel"])
+}
+
+const CROP: [(&str, &str); 4] = [("left", "Left (%)"), ("top", "Top (%)"), ("right", "Right (%)"), ("bottom", "Bottom (%)")];
+
+/// Cut the picture's sides. What stays keeps its size on the page.
+fn apply_crop(s: &mut Session, f: &Form) -> Reply<()> {
+    let Some((_, InlineObject::Image { crop, w, h, .. })) = selected_or_text_box(s) else {
+        return Err("Select a picture first".into());
+    };
+    let mut next = crop;
+    for (side, (id, _)) in next.iter_mut().zip(CROP) {
+        if f.changed(id) {
+            let v = f.num(id)?;
+            if !(0.0..=90.0).contains(&v) {
+                return Err(tr("Enter a part from 0 to 90 percent.").to_owned());
+            }
+            *side = (v / 100.0) as f32;
+        }
+    }
+    let scale = |len: f32, lo: usize, hi: usize| len * (1.0 - next[lo] - next[hi]).max(0.05) / (1.0 - crop[lo] - crop[hi]).max(0.05);
+    let params = json!({"left": next[0], "top": next[1], "right": next[2], "bottom": next[3], "width": scale(w, 0, 2), "height": scale(h, 1, 3)});
+    run(s, "picture.crop", &params)?;
+    Ok(())
+}
+
 const EFFECTS: [(&str, &str, &str); 9] = [
     ("Bold", "bold", "format.bold"),
     ("Italic", "italic", "format.italic"),
@@ -495,6 +668,9 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
         "object" if f.has_button(button, "Original Size") => {
             run(s, "picture.size", &json!({"original": true}))?;
         }
+        "watermark" if button == 1 => {
+            run(s, "design.watermark", &json!({"remove": true}))?;
+        }
         "symbol" if button == 0 => {
             run(s, "insert.symbol", &json!({"char": f.get("char")}))?;
             return Ok(Next::Stay(String::new()));
@@ -539,6 +715,88 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
             run(s, "layout.pageNumberFormat", &json!({"format": value, "start": start}))?;
         }
         "lists" => apply_lists(s, f)?,
+        "crop" => apply_crop(s, f)?,
+        "watermark" => {
+            let text = f.get("text");
+            // No text, no watermark.
+            if text.trim().is_empty() {
+                run(s, "design.watermark", &json!({"remove": true}))?;
+                return Ok(Next::Close);
+            }
+            let color = value_of(&COLORS, &f.get("color"));
+            let mut params = json!({"text": text, "diagonal": f.on("diagonal")});
+            if color != "auto" {
+                params["color"] = json!(color);
+            }
+            run(s, "design.watermark", &params)?;
+        }
+        "pageColor" => {
+            let color = value_of(&COLORS, &f.get("color"));
+            run(s, "design.pageColor", &json!({"color": if color == "auto" { Value::Null } else { json!(color) }}))?;
+        }
+        "pageBorders" => {
+            let apply = if f.get("applyTo") == "This section" { "section" } else { "document" };
+            let mut params =
+                json!({"kind": f.get("kind").to_lowercase(), "style": f.get("style").to_lowercase(), "width": f.num("width")?, "applyTo": apply});
+            let color = value_of(&COLORS, &f.get("color"));
+            if color != "auto" {
+                params["color"] = json!(color);
+            }
+            run(s, "design.pageBorders", &params)?;
+        }
+        "envelopes" => {
+            let lines =
+                |table: &[(&str, &str)]| table.iter().map(|(id, _)| f.get(id)).filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n");
+            let (to, from) = (lines(&TO), lines(&FROM));
+            let mut params = json!({"size": f.get("paper"), "return": from});
+            if !to.is_empty() {
+                params["delivery"] = json!(to);
+            } else if s.merge.rows.is_empty() {
+                return Err(tr("Type the address to send to.").to_owned());
+            }
+            run(s, "mailings.envelopes", &params)?;
+        }
+        "labels" => {
+            let text = TO.iter().map(|(id, _)| f.get(id)).filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n");
+            let mut params = json!({"product": value_of(&LABELS, &f.get("paper"))});
+            if !text.is_empty() {
+                params["text"] = json!(text);
+            } else if s.merge.rows.is_empty() {
+                return Err(tr("Type the text of the label.").to_owned());
+            }
+            run(s, "mailings.labels", &params)?;
+        }
+        "caption" => {
+            let params = json!({"label": f.get("paper"), "text": f.get("text"), "position": f.get("position").to_lowercase()});
+            run(s, "references.caption", &params)?;
+        }
+        "figures" => {
+            run(s, "references.tableOfFigures", &json!({"label": f.get("paper")}))?;
+        }
+        "crossRef" => {
+            let chosen = f.get("paper");
+            let Some((_, to, target)) = targets(s).into_iter().find(|t| t.0 == chosen) else { return Ok(Next::Close) };
+            let show = match f.get("show").as_str() {
+                "Page number" => "page",
+                "Number" => "number",
+                "Above or below" => "aboveBelow",
+                _ => "text",
+            };
+            run(s, "insert.crossReference", &json!({"to": to, "target": target, "show": show}))?;
+        }
+        "tableStyle" => {
+            // The options first: a style shows the parts they ask for.
+            let looks: serde_json::Map<_, _> =
+                ["headerRow", "bandedRows", "firstColumn", "totalRow"].map(|k| (k.to_owned(), json!(f.on(k)))).into_iter().collect();
+            run(s, "table.look", &Value::Object(looks))?;
+            run(s, "table.style", &json!({"style": f.get("paper")}))?;
+        }
+        "password" => {
+            if f.get("password") != f.get("again") {
+                return Err(tr("The two passwords are not the same.").to_owned());
+            }
+            run(s, "file.encrypt", &json!({"password": f.get("password")}))?;
+        }
         "replyComment" => {
             run(s, "review.reply", &json!({"id": f.tag, "text": f.get("text")}))?;
         }
@@ -819,7 +1077,7 @@ mod tests {
     use super::{Next, Session, build, json, selected_or_text_box, submit};
     use crate::desk::form::Form;
 
-    const DIALOGS: [&str; 22] = [
+    const DIALOGS: [&str; 32] = [
         "font",
         "paragraph",
         "pageSetup",
@@ -835,6 +1093,16 @@ mod tests {
         "comment",
         "pageFormat",
         "lists",
+        "watermark",
+        "pageColor",
+        "pageBorders",
+        "password",
+        "openPassword",
+        "envelopes",
+        "labels",
+        "caption",
+        "figures",
+        "crossRef",
         "link",
         "properties",
         "count",
@@ -893,10 +1161,124 @@ mod tests {
     }
 
     #[test]
+    fn a_crop_trims_the_picture_without_stretching_the_rest() {
+        let mut s = session("Foto ");
+        // A 1x1 PNG.
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpD4QAAAABJRU5ErkJggg==";
+        s.run("insert.picture", &json!({"data": png, "name": "a.png", "width": 100, "height": 50})).unwrap();
+        let size = |s: &Session| selected_or_text_box(s).and_then(|(_, o)| o.frame().map(|(w, h, _)| (w, h))).unwrap();
+        let before = size(&s);
+        let mut f = build(&mut s, "crop").unwrap();
+        set(&mut f, "left", "50");
+        submit(&mut s, &f, 0).unwrap();
+        let after = size(&s);
+        assert!((after.0 - before.0 / 2.0).abs() < 0.5 && (after.1 - before.1).abs() < 0.5, "{before:?} {after:?}");
+        assert_eq!(build(&mut s, "crop").unwrap().get("left"), "50");
+    }
+
+    #[test]
+    fn the_page_background_is_set_and_removed() {
+        let mut s = session("Surat");
+        let mut f = build(&mut s, "watermark").unwrap();
+        submit(&mut s, &f, 0).unwrap();
+        assert!(s.doc.settings.watermark.is_none(), "a watermark needs text");
+        set(&mut f, "text", "RAHASIA");
+        submit(&mut s, &f, 0).unwrap();
+        assert_eq!(build(&mut s, "watermark").unwrap().get("text"), "RAHASIA");
+        submit(&mut s, &f, 1).unwrap();
+        assert!(s.doc.settings.watermark.is_none());
+        let mut color = build(&mut s, "pageColor").unwrap();
+        set(&mut color, "color", "Blue");
+        submit(&mut s, &color, 0).unwrap();
+        assert_eq!(build(&mut s, "pageColor").unwrap().get("color"), "Blue");
+        let borders = build(&mut s, "pageBorders").unwrap();
+        submit(&mut s, &borders, 0).unwrap();
+        assert!(s.doc.last_section.page_borders.is_some());
+    }
+
+    #[test]
+    fn a_password_must_be_typed_twice_and_locks_the_saved_file() {
+        let mut s = session("Rahasia");
+        let mut f = build(&mut s, "password").unwrap();
+        set(&mut f, "password", "kunci");
+        assert!(submit(&mut s, &f, 0).is_err());
+        set(&mut f, "again", "kunci");
+        submit(&mut s, &f, 0).unwrap();
+        let file = std::env::temp_dir().join(format!("lite-password-{}.docx", std::process::id()));
+        let path = file.to_str().unwrap();
+        s.run("file.saveAs", &json!({"path": path})).unwrap();
+        let mut other = session("");
+        let shut = other.run("file.open", &json!({"path": path})).unwrap_err().to_string();
+        assert!(wordcraft_engine::io::needs_password(&shut), "{shut}");
+        let open = other.run("file.open", &json!({"path": path, "password": "kunci"}));
+        std::fs::remove_file(&file).ok();
+        open.unwrap();
+        other.run("select.all", &json!({})).unwrap();
+        assert_eq!(other.selected_text().trim(), "Rahasia");
+    }
+
+    #[test]
+    fn labels_and_envelopes_are_new_documents_with_the_address() {
+        let mut s = session("Surat");
+        for name in ["envelopes", "labels"] {
+            let mut f = build(&mut s, name).unwrap();
+            assert!(submit(&mut s, &f, 0).is_err(), "{name} needs an address");
+            set(&mut f, "to1", "Ibu Sari");
+            let before = s.documents().len();
+            submit(&mut s, &f, 0).unwrap();
+            assert_eq!(s.documents().len(), before + 1, "{name}");
+            s.run("select.all", &json!({})).unwrap();
+            assert!(s.selected_text().contains("Ibu Sari"), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_caption_can_be_referred_to_and_listed() {
+        let mut s = session("Lihat ");
+        let mut f = build(&mut s, "caption").unwrap();
+        set(&mut f, "text", "Balai warga");
+        submit(&mut s, &f, 0).unwrap();
+        // Back to the text above the caption, to refer to it there.
+        s.run("caret.set", &json!({"pos": s.doc.start_of(wordcraft_doc::StoryRef::Body)})).unwrap();
+        let cross = build(&mut s, "crossRef").unwrap();
+        assert!(cross.get("paper").ends_with("Balai warga"), "{}", cross.get("paper"));
+        submit(&mut s, &cross, 0).unwrap();
+        let shown: Vec<_> = s
+            .doc
+            .para_at(&s.sel.focus)
+            .unwrap()
+            .objects
+            .iter()
+            .filter_map(|o| match o {
+                wordcraft_doc::para::InlineObject::Field { instr, result, .. } => Some((instr.clone(), result.clone())),
+                _ => None,
+            })
+            .collect();
+        assert!(matches!(&shown[..], [(instr, result)] if instr.starts_with("REF") && result.contains("Balai warga")), "{shown:?}");
+        let figures = build(&mut s, "figures").unwrap();
+        submit(&mut s, &figures, 0).unwrap();
+    }
+
+    #[test]
+    fn a_table_takes_a_style_and_its_options() {
+        let mut s = session("");
+        assert!(build(&mut s, "tableStyle").is_none());
+        s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();
+        let mut f = build(&mut s, "tableStyle").unwrap();
+        set(&mut f, "paper", "Grid Table 1 Light");
+        submit(&mut s, &f, 0).unwrap();
+        assert_eq!(build(&mut s, "tableStyle").unwrap().get("paper"), "Grid Table 1 Light");
+    }
+
+    #[test]
     fn every_dialog_opens_and_accepts_its_own_values() {
         for name in DIALOGS {
             let mut s = session("Surat uji");
             let form = build(&mut s, name).unwrap_or_else(|| panic!("no dialog {name}"));
+            let mut form = form;
+            if let Some(to) = form.field("to1") {
+                to.text = "Ibu Sari".to_owned();
+            }
             submit(&mut s, &form, 0).unwrap_or_else(|e| panic!("{name}: {e}"));
         }
     }
@@ -913,6 +1295,7 @@ mod tests {
             .collect();
         s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();
         forms.push(build(&mut s, "tableProperties").unwrap());
+        forms.push(build(&mut s, "tableStyle").unwrap());
         s.run("insert.shape", &json!({"kind": "star"})).unwrap();
         forms.push(build(&mut s, "object").unwrap());
         for form in &forms {

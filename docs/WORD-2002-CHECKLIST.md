@@ -23,16 +23,16 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 
 | Menu | Kelompok | Ada | Terbatas | Belum | P1 |
 |---|---:|---:|---:|---:|---:|
-| File | 15 | 12 | 2 | 1 | 10 |
+| File | 15 | 13 | 2 | 0 | 10 |
 | Edit | 9 | 8 | 1 | 0 | 7 |
-| View | 11 | 9 | 1 | 1 | 8 |
-| Insert | 13 | 9 | 3 | 1 | 5 |
+| View | 11 | 10 | 1 | 0 | 8 |
+| Insert | 13 | 11 | 2 | 0 | 5 |
 | Format | 13 | 12 | 1 | 0 | 8 |
-| Tools | 8 | 2 | 2 | 4 | 0 |
-| Table | 9 | 8 | 1 | 0 | 7 |
+| Tools | 8 | 4 | 2 | 2 | 0 |
+| Table | 10 | 9 | 1 | 0 | 7 |
 | Window | 3 | 1 | 0 | 2 | 0 |
 | Help | 2 | 1 | 1 | 0 | 0 |
-| **Total** | 83 | 62 | 12 | 9 | 45 |
+| **Total** | 84 | 69 | 11 | 4 | 45 |
 
 ## File
 
@@ -94,12 +94,12 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | INSERT-04 | Nomor halaman | Ada | P1 | Atas atau bawah, tiga perataan, dan Page X of Y. Insert → Page Number Format mengatur angka awal dan bentuk angka (1, i, I, a, A). |
 | INSERT-05 | Header dan footer | Ada | P1 | Klik dua kali di atas atau di bawah badan halaman. Halaman pertama serta ganjil-genap berbeda di Page Setup. |
 | INSERT-06 | Gambar dari berkas | Terbatas | P1 | PNG, JPG, GIF, BMP dan SVG. Tarik sudut untuk mengubah ukuran, tarik badannya untuk memindahkan. Belum dapat dipotong. |
-| INSERT-07 | Kotak teks dan bentuk | Terbatas | P2 | Bilah gambar bentuk berisi 17 pilihan. Bentuk dapat digambar, ditarik, diputar dan diwarnai. Belum dapat dikelompokkan. |
+| INSERT-07 | Kotak teks dan bentuk | Terbatas | P2 | Bilah gambar bentuk berisi 17 pilihan. Bentuk dapat digambar, ditarik, diputar dan diwarnai. Shift+klik lalu Group mengelompokkannya. |
 | INSERT-08 | Tautan dan penanda | Ada | P2 | Insert → Hyperlink dan Bookmark. |
 | INSERT-09 | Tanggal, waktu dan field | Ada | P2 | Insert → Date and Time, tetap atau diperbarui sendiri. |
 | INSERT-10 | Catatan kaki dan akhir | Ada | P2 | Insert → Reference → Footnote dan Endnote. |
 | INSERT-11 | Daftar isi otomatis | Ada | P2 | Insert → Reference → Table of Contents. F9 memperbarui. |
-| INSERT-12 | Keterangan dan rujukan silang | Belum | P2 | Sisipkan tabel baru dan perbarui rujukan. |
+| INSERT-12 | Keterangan dan rujukan silang | Ada | P2 | Keterangan bernomor, rujukan silang ke judul, keterangan dan penanda, serta daftar gambar. F9 memperbarui. |
 | INSERT-13 | Persamaan | Ada | P2 | Insert → Equation dengan galeri struktur, simbol dan 14 rumus. Buka ulang DOCX lalu sunting pecahannya. Bagian rumus belum dapat dipilih. |
 
 ## Format
@@ -127,8 +127,8 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | TOOLS-01 | Hitung kata | Ada | P2 | Tools → Word Count, termasuk seleksi. |
 | TOOLS-02 | Pemeriksaan ejaan | Terbatas | P2 | Kamus bahasa Inggris saja. Berjalan saat diminta, bukan sambil mengetik. |
 | TOOLS-03 | Koreksi otomatis | Ada | P2 | Tools → AutoCorrect. Daftar ejaan bahasa Inggris mati di luar lokal Inggris. |
-| TOOLS-04 | Surat massal | Belum | P2 | Gabungkan satu templat dengan tiga data penerima. |
-| TOOLS-05 | Amplop dan label | Belum | P3 | Periksa posisi alamat dan tata letak label. |
+| TOOLS-04 | Surat massal | Ada | P2 | Panel surat massal: penerima dari CSV atau lembar kerja, kolom, blok alamat, baris salam, pratinjau, gabung ke dokumen baru. |
+| TOOLS-05 | Amplop dan label | Ada | P3 | Dibuat sebagai dokumen baru; sembilan lembar label A4 dan Letter. |
 | TOOLS-06 | Komentar dan pelacakan perubahan | Terbatas | P2 | Lacak, terima dan tolak perubahan, satu per satu atau semua. View → Markup menyembunyikan tandanya. Komentar dibaca, dibalas, diubah, dihapus dan ditandai selesai di panel tugas. Belum ada balon komentar di halaman. |
 | TOOLS-07 | Bandingkan dokumen | Belum | P3 | Buka dua versi, periksa beda dan pertahankan sumber. |
 | TOOLS-08 | Makro | Belum | P3 | Evaluasi kebutuhan otomasi secara terpisah. Jangan mengeksekusi makro dari dokumen uji. |
@@ -146,6 +146,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | TABLE-07 | Baris lintas halaman | Ada | P1 | Table Properties → Row may break. |
 | TABLE-08 | Urutkan dan hitung | Ada | P2 | Table → Sort menurut kolom pertama. Table → Formula, misalnya =SUM(ABOVE). |
 | TABLE-09 | Konversi teks dan tabel | Ada | P2 | Table → Convert mengubah teks bertab menjadi sel dan sebaliknya. |
+| TABLE-10 | Gaya tabel dan perataan sel | Ada | P2 | Table → Table Style dan Cell Alignment. |
 
 ## Window
 

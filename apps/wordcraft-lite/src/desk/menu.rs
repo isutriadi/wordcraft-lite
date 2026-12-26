@@ -35,6 +35,7 @@ pub(super) const MENUS: [Menu; 9] = [
             LINE,
             item("&Save", "Ctrl+S", "ui:save"),
             item("Save &As...", "F12", "ui:saveAs"),
+            item("Pass&word...", "", "ui:password"),
             item("&Export PDF...", "", "ui:pdf"),
             item("&Recover Documents...", "", "ui:recover"),
             LINE,
@@ -120,7 +121,15 @@ pub(super) const MENUS: [Menu; 9] = [
             LINE,
             sub(
                 "Refere&nce",
-                &[item("&Footnote...", "", "ui:footnote"), item("&Endnote...", "", "ui:endnote"), item("&Table of Contents", "", "references.toc")],
+                &[
+                    item("&Footnote...", "", "ui:footnote"),
+                    item("&Endnote...", "", "ui:endnote"),
+                    item("&Table of Contents", "", "references.toc"),
+                    LINE,
+                    item("&Caption...", "", "ui:caption"),
+                    item("Cross-&reference...", "", "ui:crossRef"),
+                    item("Table of Fi&gures...", "", "ui:figures"),
+                ],
             ),
             LINE,
             sub("&Picture", &[item("&From File...", "", "ui:picture"), item("&Shape...", "", "ui:shapeList")]),
@@ -141,6 +150,14 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Numbering", "", "para.numbering"),
             item("B&ullets and Numbering...", "", "ui:lists"),
             item("Borders and S&hading...", "", "ui:borders"),
+            sub(
+                "Bac&kground",
+                &[
+                    item("Printed &Watermark...", "", "ui:watermark"),
+                    item("Page &Color...", "", "ui:pageColor"),
+                    item("Page &Borders...", "", "ui:pageBorders"),
+                ],
+            ),
             LINE,
             item("&Columns...", "", "ui:columns"),
             item("&Tabs...", "", "ui:tabs"),
@@ -184,6 +201,10 @@ pub(super) const MENUS: [Menu; 9] = [
                 ],
             ),
             LINE,
+            sub(
+                "&Letters and Mailings",
+                &[item("&Mail Merge...", "", "ui:pane:merge"), item("&Envelopes...", "", "ui:envelopes"), item("&Labels...", "", "ui:labels")],
+            ),
             item("&AutoCorrect...", "", "ui:autocorrect"),
             item("&Update Fields", "F9", "references.updateFields"),
         ],
@@ -222,6 +243,21 @@ pub(super) const MENUS: [Menu; 9] = [
                 ],
             ),
             LINE,
+            item("Table St&yle...", "", "ui:tableStyle"),
+            sub(
+                "Cell Alig&nment",
+                &[
+                    item("Top &Left", "", r#"table.cellAlign {"value":"topLeft"}"#),
+                    item("Top C&enter", "", r#"table.cellAlign {"value":"topCenter"}"#),
+                    item("Top &Right", "", r#"table.cellAlign {"value":"topRight"}"#),
+                    item("Middle Le&ft", "", r#"table.cellAlign {"value":"centerLeft"}"#),
+                    item("&Middle Center", "", r#"table.cellAlign {"value":"center"}"#),
+                    item("Middle R&ight", "", r#"table.cellAlign {"value":"centerRight"}"#),
+                    item("&Bottom Left", "", r#"table.cellAlign {"value":"bottomLeft"}"#),
+                    item("Bottom &Center", "", r#"table.cellAlign {"value":"bottomCenter"}"#),
+                    item("Bottom Ri&ght", "", r#"table.cellAlign {"value":"bottomRight"}"#),
+                ],
+            ),
             item("&Merge Cells", "", "table.merge"),
             item("S&plit Cells...", "", "ui:splitCells"),
             item("Split Ta&ble", "", "table.splitTable"),
@@ -278,6 +314,11 @@ pub(super) const OBJECT_CONTEXT: &[Item] = &[
     item("Cle&ar", "Del", "text.delete"),
     LINE,
     item("&Rotate", "", "arrange.rotate"),
+    item("Cro&p...", "", "ui:crop"),
+    item("Bring in &Front of Text", "", "arrange.bringForward"),
+    item("Send &Behind Text", "", "arrange.sendBackward"),
+    item("&Group", "", "arrange.group"),
+    item("&Ungroup", "", "arrange.ungroup"),
     item("Ob&ject...", "", "ui:object"),
 ];
 
@@ -287,6 +328,7 @@ pub(super) const TASK_MENU: &[Item] = &[
     item("&Styles and Formatting", "", "ui:pane:styles"),
     item("&Clipboard", "", "ui:pane:clipboard"),
     item("C&omments", "", "ui:pane:comments"),
+    item("&Mail Merge", "", "ui:pane:merge"),
 ];
 
 /// The menu of a comment in the task pane.
