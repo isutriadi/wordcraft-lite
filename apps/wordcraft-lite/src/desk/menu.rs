@@ -76,6 +76,7 @@ pub(super) const MENUS: [Menu; 9] = [
             LINE,
             item("T&ask Pane", "Ctrl+F1", "ui:pane"),
             item("&Comments", "", "ui:pane:comments"),
+            item("Doc&ument Map", "", "ui:pane:map"),
             sub(
                 "&Toolbars",
                 &[item("&Standard", "", "ui:standardBar"), item("&Formatting", "", "ui:formattingBar"), item("&Drawing", "", "ui:drawing")],
@@ -174,6 +175,7 @@ pub(super) const MENUS: [Menu; 9] = [
             ),
             LINE,
             item("&Styles and Formatting...", "", "ui:pane:styles"),
+            item("Modify St&yle...", "", "ui:modifyStyle"),
             item("C&opy Formatting", "Ctrl+Shift+C", "edit.copyFormat"),
             item("Paste Fo&rmatting", "", "edit.pasteFormat"),
             LINE,
@@ -351,6 +353,7 @@ pub(super) const TASK_MENU: &[Item] = &[
     item("&Styles and Formatting", "", "ui:pane:styles"),
     item("&Clipboard", "", "ui:pane:clipboard"),
     item("C&omments", "", "ui:pane:comments"),
+    item("Doc&ument Map", "", "ui:pane:map"),
     item("&Mail Merge", "", "ui:pane:merge"),
 ];
 
@@ -364,8 +367,13 @@ pub(super) const COMMENT_CONTEXT: &[Item] = &[
 ];
 
 /// The menu of a style in the task pane.
-pub(super) const STYLE_CONTEXT: &[Item] =
-    &[item("&Apply", "", "ui:pane:apply"), item("Update to &Match the Text", "", "ui:pane:match"), LINE, item("&Delete", "", "ui:pane:deleteStyle")];
+pub(super) const STYLE_CONTEXT: &[Item] = &[
+    item("&Apply", "", "ui:pane:apply"),
+    item("Mod&ify...", "", "ui:pane:modifyStyle"),
+    item("Update to &Match the Text", "", "ui:pane:match"),
+    LINE,
+    item("&Delete", "", "ui:pane:deleteStyle"),
+];
 
 /// The menu of a copied text there.
 pub(super) const CLIP_CONTEXT: &[Item] = &[item("&Paste", "", "ui:pane:apply"), item("&Delete", "", "ui:pane:drop")];

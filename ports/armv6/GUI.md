@@ -66,6 +66,7 @@ Pasang font bermetrik sama dengan Times New Roman, Arial dan Courier New. Di Alp
 Batas saat ini:
 
 - **Tabel dan teks dengan tetikus.** Mulai v0.26.0 garis tabel dapat diseret untuk mengubah lebar kolom dan tinggi baris. Shift menggeser kolom di kanannya, bukan mengubah lebarnya. Klik ganda garis kolom memaskan lebarnya ke isi. Teks terpilih dapat diseret ke tempat lain, dan Ctrl menyalinnya. Klik kanan di dalam tabel membuka menu baris, kolom, gabung sel dan gaya. Tabel → Gaya tabel menampilkan contoh setiap gaya.
+- **Gaya dan peta dokumen.** Mulai v0.27.0 Format → Modify Style, atau klik kanan gaya di panel tugas lalu Modify, mengubah huruf, perataan, spasi, inden baris pertama dan gaya berikutnya. View → Document Map menampilkan judul bergaya Heading. Klik judul untuk melompat ke sana.
 - Pemeriksaan ejaan berjalan saat diminta (F7). Kamus Inggris sudah ada di dalam aplikasi. Mulai v0.25.0 bahasa Indonesia memakai kamus Hunspell `id_ID` dari sistem (`/usr/share/hunspell`, paket `hunspell-id`). Kamus itu berlisensi LGPL-3 dan dipasang terpisah, tidak disertakan dalam biner. Di desktop berbahasa Indonesia, dokumen baru langsung ditandai bahasa Indonesia. Bahasa teks dipilih lewat Alat → Bahasa. Di uji x86, memuat kamus Indonesia menambah sekitar 5 MB memori.
 - Komentar belum tampil sebagai balon di halaman; isinya dibaca di panel tugas. Dialog ubah komentar hanya untuk komentar satu paragraf.
 - Memutar objek memakai tombol putar 90 derajat atau isian derajat di Format → Object, belum dengan menarik.

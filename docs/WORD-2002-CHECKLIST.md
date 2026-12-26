@@ -25,14 +25,14 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 |---|---:|---:|---:|---:|---:|
 | File | 15 | 13 | 2 | 0 | 10 |
 | Edit | 9 | 8 | 1 | 0 | 7 |
-| View | 11 | 10 | 1 | 0 | 8 |
+| View | 11 | 11 | 0 | 0 | 8 |
 | Insert | 13 | 11 | 2 | 0 | 5 |
-| Format | 13 | 12 | 1 | 0 | 8 |
+| Format | 13 | 13 | 0 | 0 | 8 |
 | Tools | 8 | 4 | 2 | 2 | 0 |
 | Table | 10 | 9 | 1 | 0 | 7 |
 | Window | 3 | 1 | 0 | 2 | 0 |
 | Help | 2 | 1 | 1 | 0 | 0 |
-| **Total** | 84 | 69 | 11 | 4 | 45 |
+| **Total** | 84 | 71 | 9 | 4 | 45 |
 
 ## File
 
@@ -82,7 +82,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | VIEW-08 | Perbesaran tampilan | Ada | P1 | 25–400%, Fit Page Width dan Ctrl+roda tetikus. |
 | VIEW-09 | Bilah status | Ada | P1 | Halaman, bagian, posisi, baris, kolom, TRK dan OVR. |
 | VIEW-10 | Panel tugas | Ada | P3 | Ctrl+F1: dokumen baru, gaya dan format, serta papan klip. Tutup kembali tanpa mengubah isi. |
-| VIEW-11 | Peta dokumen dan kerangka | Terbatas | P2 | View → Outline. Belum ada peta dokumen. |
+| VIEW-11 | Peta dokumen dan kerangka | Ada | P2 | View → Outline, dan View → Document Map untuk melompat lewat judul. |
 
 ## Insert
 
@@ -115,7 +115,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | FORMAT-07 | Spasi baris dan paragraf | Ada | P1 | Spasi tunggal, 1,5 dan ganda serta Before dan After dalam poin. Uji Undo dan penyimpanan ulang DOCX. |
 | FORMAT-08 | Tab dan titik pemandu | Ada | P1 | Format → Tabs atau penggaris: kiri, tengah, kanan, desimal dan batang dengan garis pengisi, serta jarak bawaan. Tersimpan di DOCX. ODT tidak menyimpan tab batang. RTF menyimpannya mulai v0.20.1. |
 | FORMAT-09 | Daftar butir dan penomoran | Ada | P1 | Enter meneruskan nomor, Tab mengubah tingkat. Format → Bullets and Numbering memilih gaya butir atau nomor, tingkat, dan angka awal. |
-| FORMAT-10 | Gaya paragraf dan karakter | Terbatas | P1 | Gaya dapat diterapkan, dibuat dari teks, disamakan dengan teks dan dihapus di panel tugas. Belum ada dialog untuk setiap sifat gaya. |
+| FORMAT-10 | Gaya paragraf dan karakter | Ada | P1 | Gaya dapat diterapkan, dibuat dari teks, diubah lewat dialog, disamakan dengan teks dan dihapus. Dialog memuat sifat yang umum, belum tab dan garis. |
 | FORMAT-11 | Kolom teks | Ada | P2 | Format → Columns dengan jarak dan garis pemisah. |
 | FORMAT-12 | Garis tepi dan arsiran | Ada | P2 | Format → Borders and Shading untuk paragraf. |
 | FORMAT-13 | Salin format | Ada | P2 | Ikon kuas atau Ctrl+Shift+C. |

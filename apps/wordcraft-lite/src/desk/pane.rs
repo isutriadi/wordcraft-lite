@@ -2,6 +2,7 @@
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
+use wordcraft_doc::Pos;
 use wordcraft_doc::styles::StyleKind;
 use wordcraft_engine::Session;
 use wordcraft_engine::cmd::edit::CLIP_MAX_ITEMS;
@@ -36,15 +37,18 @@ pub(super) enum Task {
     Clipboard,
     Comments,
     Merge,
+    /// The headings of the document, to go to one.
+    Map,
 }
 
 /// The panes, their titles, and the actions that show them.
-pub(super) const TASKS: [(Task, &str, &str); 5] = [
+pub(super) const TASKS: [(Task, &str, &str); 6] = [
     (Task::New, "New Document", "ui:pane:new"),
     (Task::Styles, "Styles and Formatting", "ui:pane:styles"),
     (Task::Clipboard, "Clipboard", "ui:pane:clipboard"),
     (Task::Comments, "Comments", "ui:pane:comments"),
     (Task::Merge, "Mail Merge", "ui:pane:merge"),
+    (Task::Map, "Document Map", "ui:pane:map"),
 ];
 
 #[derive(Clone, PartialEq)]
@@ -169,6 +173,18 @@ fn rows(s: &Session, task: Task, all: bool, recent: &[PathBuf], current: &str, c
             }));
         }
         Task::Merge => merge_rows(s, &mut rows),
+        // `comments` holds the headings while this pane shows.
+        Task::Map => {
+            for h in comments["headings"].as_array().into_iter().flatten() {
+                let level = h["level"].as_u64().unwrap_or(1).clamp(1, 9) as usize;
+                let text = format!("{}{}", "   ".repeat(level - 1), h["text"].as_str().unwrap_or_default());
+                let act = format!("ui:pane:jump:{}", h["block"].as_u64().unwrap_or(0));
+                rows.push(Row { look: Look::Link(&icons::MARKS), text, word: false, act });
+            }
+            if rows.is_empty() {
+                rows.push(Row::word(Look::Note, "No headings yet.", ""));
+            }
+        }
         Task::Comments => {
             rows.push(Row::word(Look::Link(&icons::NEW), "New Comment...", "ui:comment"));
             let list = comments.as_array().map(Vec::as_slice).unwrap_or_default();
@@ -334,8 +350,13 @@ impl App {
         if !self.pane.open {
             return;
         }
-        if self.pane.task == Task::Comments {
-            self.pane.comments = self.s.run("review.comments", &json!({})).unwrap_or_default();
+        let listing = match self.pane.task {
+            Task::Comments => Some("review.comments"),
+            Task::Map => Some("link.targets"),
+            _ => None,
+        };
+        if let Some(command) = listing {
+            self.pane.comments = self.s.run(command, &json!({})).unwrap_or_default();
         }
         let next = rows(&self.s, self.pane.task, self.pane.all, &self.keep.recent, self.style_name(), &self.pane.comments);
         if next != self.pane.rows {
@@ -357,6 +378,9 @@ impl App {
             }
             return Ok(());
         }
+        if let Some(block) = name.strip_prefix("jump:") {
+            return self.jump(block.parse().unwrap_or(0));
+        }
         let picked = self.pane.picked.take();
         match (name, picked) {
             ("", _) => self.show_pane(if self.pane.open { None } else { Some(self.pane.task) }),
@@ -373,6 +397,12 @@ impl App {
             }
             ("deleteComment", Some(Row { look: Look::Comment { id, .. }, .. })) => {
                 self.command("review.deleteComment", &json!({"id": id}))?;
+                self.follow = false;
+            }
+            ("modifyStyle", Some(row)) => {
+                if let Some(form) = super::modstyle::form(&self.s, &row.text) {
+                    self.show(form);
+                }
                 self.follow = false;
             }
             ("match", Some(row)) => {
@@ -533,6 +563,18 @@ impl App {
             }
         }
         Ok(true)
+    }
+
+    /// Put the cursor at the start of the block of a heading.
+    fn jump(&mut self, block: usize) -> Result<()> {
+        let at = Pos::body(block, 0);
+        if self.s.doc.para_at(&at).is_some() {
+            self.s.sel.anchor = at.clone();
+            self.s.sel.focus = at;
+            self.leave_pane();
+            self.follow = true;
+        }
+        Ok(())
     }
 
     pub(super) fn pane_context(&mut self, x: i32, y: i32) {
@@ -815,5 +857,20 @@ mod tests {
         let top = last_top(&heights, 50);
         assert!(heights[top..].iter().sum::<i32>() <= 50 && heights[top - 1..].iter().sum::<i32>() > 50);
         assert_eq!(last_top(&heights, 5), heights.len());
+    }
+
+    #[test]
+    fn the_document_map_lists_headings_by_level() {
+        let mut s = Session::new(wordcraft_doc::Document::new());
+        for (i, (text, style)) in [("Bab", "Heading 1"), ("isi", "Normal"), ("Pasal", "Heading 2")].iter().enumerate() {
+            if i > 0 {
+                s.run("text.newParagraph", &json!({})).unwrap();
+            }
+            s.run("text.insert", &json!({"text": text})).unwrap();
+            s.run("styles.apply", &json!({"style": style})).unwrap();
+        }
+        let headings = s.run("link.targets", &json!({})).unwrap();
+        let listed: Vec<_> = rows(&s, Task::Map, false, &[], "", &headings).into_iter().map(|r| (r.text, r.act)).collect();
+        assert_eq!(listed, [("Bab".to_owned(), "ui:pane:jump:0".to_owned()), ("   Pasal".to_owned(), "ui:pane:jump:2".to_owned())]);
     }
 }

@@ -302,6 +302,11 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             ];
             Form::new("tableStyle", "Table Style", fields, &OK)
         }
+        "modifyStyle" => {
+            let v = s.run("document.paragraph", &json!({})).unwrap_or_default();
+            let id = v["props"]["style"].as_str().unwrap_or("Normal").to_owned();
+            super::modstyle::form(s, &id)?
+        }
         "language" => {
             let now = language_here(s).unwrap_or_default();
             let now = LANGUAGES.iter().find(|l| l.1 == now).map_or(LANGUAGES[0].0, |l| l.0);
@@ -876,6 +881,7 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
             add_table_style(s, &f.get("paper"));
             run(s, "table.style", &json!({"style": f.get("paper")}))?;
         }
+        "modifyStyle" => super::modstyle::submit(s, f)?,
         "language" => {
             let lang = value_of(&LANGUAGES, &f.get("format"));
             let scope = if f.on("whole") { "document" } else { "selection" };
@@ -1167,7 +1173,7 @@ mod tests {
     use super::{Next, Session, build, json, selected_or_text_box, submit};
     use crate::desk::form::Form;
 
-    const DIALOGS: [&str; 33] = [
+    const DIALOGS: [&str; 34] = [
         "font",
         "paragraph",
         "pageSetup",
@@ -1193,6 +1199,7 @@ mod tests {
         "caption",
         "figures",
         "crossRef",
+        "modifyStyle",
         "language",
         "link",
         "properties",

@@ -384,6 +384,8 @@ pub(super) struct Form {
     pub name: &'static str,
     /// What the dialog is about, such as a comment's number.
     pub tag: u32,
+    /// The name of the thing the dialog changes, such as a style.
+    pub subject: String,
     title: String,
     pub fields: Vec<Field>,
     buttons: Vec<&'static str>,
@@ -400,6 +402,7 @@ impl Form {
         let mut form = Self {
             name,
             tag: 0,
+            subject: String::new(),
             title: title.into(),
             fields,
             buttons: buttons.to_vec(),
