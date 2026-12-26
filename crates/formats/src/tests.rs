@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use wordcraft_doc::para::InlineObject;
+use wordcraft_doc::props::{TabAlign, TabLeader, TabStop};
 use wordcraft_doc::{Align, Block, CharProps, Document, Paragraph, Table, para_block};
 
 use crate::{export, import};
@@ -328,6 +329,77 @@ fn rtf_round_trip() {
     assert_eq!(back.media.len(), 1, "picture survives");
     assert_eq!(back.core.title, "Sample Title");
     assert_eq!(back.core.creator, "Ada Writer");
+}
+
+/// The stops of every body paragraph, a table's cells included, with its text.
+fn tab_stops(d: &Document) -> Vec<(String, Vec<TabStop>)> {
+    fn add(blocks: &[Arc<Block>], out: &mut Vec<(String, Vec<TabStop>)>) {
+        for b in blocks {
+            match &**b {
+                Block::Para(p) => out.push((p.text.clone(), p.props.tabs.clone().unwrap_or_default())),
+                Block::Table(t) => t.rows.iter().flat_map(|r| &r.cells).for_each(|c| add(&c.blocks, out)),
+            }
+        }
+    }
+    let mut out = Vec::new();
+    add(&d.body, &mut out);
+    out
+}
+
+/// Tab stops survive RTF in plain, listed, empty and table paragraphs, and only where they were set.
+#[test]
+fn rtf_keeps_tab_stops() {
+    let stop = |pos, align, leader| TabStop { pos, align, leader };
+    let all = vec![
+        stop(50.0, TabAlign::Left, TabLeader::None),
+        stop(100.0, TabAlign::Center, TabLeader::Hyphen),
+        stop(200.0, TabAlign::Right, TabLeader::Dot),
+        stop(250.0, TabAlign::Bar, TabLeader::None),
+        stop(300.0, TabAlign::Decimal, TabLeader::Underscore),
+        stop(350.0, TabAlign::Left, TabLeader::MiddleDot),
+    ];
+    let with = |text: &str| {
+        let mut p = Paragraph::with_text(text, CharProps::default());
+        p.props.tabs = Some(all.clone());
+        p
+    };
+    let mut d = sample();
+    let mut table = Table::new(1, 2, 200.0);
+    table.rows[0].cells[0].blocks = vec![para_block(with("cell\tb"))];
+    d.body.extend([para_block(with("a\tb")), para_block(with("")), Arc::new(Block::Table(table)), para_block(with("last"))]);
+    // The items of the sample's lists too: their numbers are formatted apart from them.
+    let listed = d.body.iter_mut().find_map(|b| match Arc::make_mut(b) {
+        Block::Para(p) if p.props.numbering.is_some() => Some(p),
+        _ => None,
+    });
+    listed.unwrap().props.tabs = Some(all.clone());
+    d.settings.default_tab = 56.7;
+    let once = import("rtf", &export("rtf", &d).unwrap().unwrap()).unwrap().unwrap();
+    let plain = |d: &Document| {
+        let mut d = d.clone();
+        for b in &mut d.body {
+            if let Block::Para(p) = Arc::make_mut(b) {
+                p.props.tabs = None;
+            }
+        }
+        import("rtf", &export("rtf", &d).unwrap().unwrap()).unwrap().unwrap()
+    };
+    let (got, texts) = (tab_stops(&once), tab_stops(&plain(&d)));
+    assert_eq!(got.iter().map(|t| &t.0).collect::<Vec<_>>(), texts.iter().map(|t| &t.0).collect::<Vec<_>>(), "no mark is left in the text");
+    assert_eq!(got.iter().filter(|t| t.1 == all).count(), 5);
+    assert!((once.settings.default_tab - 56.7).abs() < 0.05);
+    assert_eq!(got.iter().filter(|t| !t.1.is_empty()).count(), 5);
+}
+
+/// Stops last until `\pard`, belong to their group, and are not taken from the style sheet.
+#[test]
+fn rtf_tab_stops_follow_the_groups_of_the_file() {
+    let rtf = br"{\rtf1\ansi{\stylesheet{\s1\tx99 Head;}}\pard\tqr\tldot\tx1440 a\tab b\par c\par\pard d\par{\pard\tx720 e\par}f\par}";
+    let got = tab_stops(&import("rtf", rtf).unwrap().unwrap());
+    let right = TabStop { pos: 72.0, align: TabAlign::Right, leader: TabLeader::Dot };
+    let left = TabStop { pos: 36.0, align: TabAlign::Left, leader: TabLeader::None };
+    let want = [("a\tb", vec![right]), ("c", vec![right]), ("d", vec![]), ("e", vec![left]), ("f", vec![])];
+    assert_eq!(got, want.map(|(t, s)| (t.to_owned(), s)));
 }
 
 /// A file the format cannot read is an error, not a blank document: the reader says what it
