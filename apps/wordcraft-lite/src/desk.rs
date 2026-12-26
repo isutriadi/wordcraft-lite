@@ -47,6 +47,7 @@ use x11rb::protocol::Event;
 use x11rb::protocol::xproto::{ButtonPressEvent, KeyButMask, KeyPressEvent};
 use xwin::Window;
 
+use crate::keys;
 use crate::lang::{fill, tr};
 use crate::{Result, TITLE};
 
@@ -127,6 +128,10 @@ struct App {
     view: View,
     region: Region,
     keys: HashMap<(u8, String), String>,
+    /// The keyboard layout the last event came from.
+    group: u8,
+    /// Set after switching back to a left to right layout, for the next empty paragraph.
+    turn_back: bool,
     keep: Keep,
     popup: Option<Popup>,
     form: Option<Form>,
@@ -182,18 +187,6 @@ struct App {
     quit: bool,
 }
 
-/// The character a key types.
-fn printable(key: u32) -> Option<char> {
-    match key {
-        0x20..=0x7e | 0xa0..=0xff => char::from_u32(key),
-        0x0100_0100..=0x0110_ffff => char::from_u32(key & 0xff_ffff),
-        0x20ac => Some('€'),
-        0xffb0..=0xffb9 => char::from_u32(key - 0xffb0 + 48),
-        0xffaa..=0xffaf => char::from_u32(key - 0xff80),
-        _ => None,
-    }
-}
-
 /// A key's name in the engine's shortcut spelling.
 fn key_name(base: u32) -> Option<String> {
     let name = match base {
@@ -213,7 +206,7 @@ fn key_name(base: u32) -> Option<String> {
         0xff63 | 0xff9e => "Insert",
         0x20 => "Space",
         0xffbe..=0xffc9 => return Some(format!("F{}", base - 0xffbd)),
-        _ => return printable(base).map(|c| c.to_uppercase().collect()),
+        _ => return keys::character(base).map(|c| c.to_uppercase().collect()),
     };
     Some(name.to_owned())
 }
@@ -307,6 +300,8 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         ruler: Ruler::default(),
         side: side::Side::default(),
         pane: pane::Pane::default(),
+        group: 0,
+        turn_back: false,
         paper: String::new(),
         asked: None,
         kind: TabAlign::Left,
@@ -367,12 +362,21 @@ impl App {
     /// Handle one event. False once the window is gone.
     fn event(&mut self, event: &Event) -> Result<bool> {
         match event {
-            Event::KeyPress(k) => self.key(k)?,
-            Event::ButtonPress(b) => self.press(b)?,
+            Event::KeyPress(k) => {
+                self.follow_layout(k.state)?;
+                self.key(k)?;
+            }
+            // The key that switches layouts shows the new one when it is let go.
+            Event::KeyRelease(k) => self.follow_layout(k.state)?,
+            Event::ButtonPress(b) => {
+                self.follow_layout(b.state)?;
+                self.press(b)?;
+            }
             Event::ButtonRelease(b) if b.detail == 1 => {
                 self.release(b.event_x.into(), b.event_y.into(), b.state.contains(KeyButMask::SHIFT), b.state.contains(KeyButMask::CONTROL))?
             }
             Event::MotionNotify(m) => {
+                self.follow_layout(m.state)?;
                 let (x, y) = (m.event_x.into(), m.event_y.into());
                 self.motion(x, y, m.state)?;
             }
@@ -1201,16 +1205,23 @@ impl App {
     // ---- Keyboard ----
 
     fn key(&mut self, event: &KeyPressEvent) -> Result<()> {
-        let (sym, base) = self.win.keysym(event);
+        let (mut sym, base) = self.win.keysym(event);
+        // Older keysyms, such as the Arabic ones, in the form fields and dialogs understand.
+        if (0x100..0xfd00).contains(&sym)
+            && let Some(c) = keys::character(sym)
+        {
+            sym = 0x0100_0000 + u32::from(c);
+        }
         let held = |m: KeyButMask| event.state.contains(m);
         let (ctrl, alt, shift) = (held(KeyButMask::CONTROL), held(KeyButMask::MOD1), held(KeyButMask::SHIFT));
-        let typed = printable(sym).filter(|_| !ctrl && !alt);
+        let typed = keys::character(sym).filter(|_| !ctrl && !alt);
+        let written = keys::text(sym).filter(|_| !ctrl && !alt);
         let mods = if shift { SHIFT } else { 0 } | if ctrl { CTRL } else { 0 } | if alt { ALT } else { 0 };
         if self.popup.is_some() {
-            return self.popup_key(sym, typed.or_else(|| printable(base)));
+            return self.popup_key(sym, typed.or_else(|| keys::character(base)));
         }
         if self.form.is_some() || self.files.is_some() {
-            if (ctrl && printable(base) == Some('v')) || (shift && matches!(sym, 0xff63 | 0xff9e)) {
+            if (ctrl && keys::character(base) == Some('v')) || (shift && matches!(sym, 0xff63 | 0xff9e)) {
                 return if self.win.owns_clipboard() {
                     let text = self.s.clipboard_text.clone();
                     self.paste(&text);
@@ -1242,15 +1253,20 @@ impl App {
         }
         if alt
             && !ctrl
-            && let Some(i) = printable(base).and_then(|c| menu::access(menu::MENUS.iter().map(|m| tr(m.title)), c))
+            && let Some(i) = keys::character(base).and_then(|c| menu::access(menu::MENUS.iter().map(|m| tr(m.title)), c))
         {
             self.open_menu(i);
             return Ok(());
         }
-        if let Some(c) = typed {
+        if let Some(text) = written {
             self.notice.clear();
+            // The first letters of an empty paragraph set its direction.
+            let rtl = self.win.right_to_left(self.group);
+            if (rtl || self.turn_back) && self.direct_paragraph(rtl)? {
+                self.turn_back = false;
+            }
             let id = if self.s.math.is_some() { "equation.type" } else { "text.insert" };
-            return self.command(id, &json!({"text": c.to_string()}));
+            return self.command(id, &json!({"text": text}));
         }
         let Some(name) = key_name(base) else { return Ok(()) };
         self.notice.clear();
@@ -1272,6 +1288,39 @@ impl App {
             return self.command(&act, &json!({"extend": true}));
         }
         Ok(())
+    }
+
+    /// Note the keyboard layout in use. Switching between a layout written left to right
+    /// and one written right to left turns an empty paragraph the same way.
+    fn follow_layout(&mut self, state: KeyButMask) -> Result<()> {
+        let group = keys::group(state);
+        if group == self.group {
+            return Ok(());
+        }
+        let was = self.win.right_to_left(self.group);
+        self.group = group;
+        // Layouts may have been added since the keys were read, and a client that uses
+        // XKB is not told.
+        self.win.remap()?;
+        let now = self.win.right_to_left(group);
+        if was != now {
+            self.turn_back = !now;
+            if self.form.is_none() && self.files.is_none() && self.popup.is_none() {
+                self.direct_paragraph(now)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Give the caret's paragraph a direction, if it is still empty. Says whether it is.
+    fn direct_paragraph(&mut self, rtl: bool) -> Result<bool> {
+        let at = &self.s.sel.focus;
+        let empty = self.s.doc.para(at.story, &at.path).filter(|p| p.text.is_empty() && self.s.sel.is_collapsed() && self.s.math.is_none());
+        let Some(wrong) = empty.map(|p| self.s.doc.styles.resolve_para(&p.props).bidi != rtl) else { return Ok(false) };
+        if wrong {
+            self.command(if rtl { "para.rtl" } else { "para.ltr" }, &json!({}))?;
+        }
+        Ok(true)
     }
 
     // ---- Pointer ----

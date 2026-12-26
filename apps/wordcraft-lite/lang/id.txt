@@ -843,3 +843,7 @@ Type the author or the title. = Ketik penulis atau judulnya.
 Type the entry. = Ketik entrinya.
 Bibliography = Daftar Pustaka
 References = Daftar Pustaka
+# Text direction
+Text D&irection = Arah t&eks
+&Left to Right = &Kiri ke kanan
+&Right to Left = K&anan ke kiri

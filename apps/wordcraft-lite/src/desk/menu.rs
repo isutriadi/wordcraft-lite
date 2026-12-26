@@ -171,6 +171,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Columns...", "", "ui:columns"),
             item("&Tabs...", "", "ui:tabs"),
             item("&Drop Cap", "", "insert.dropCap"),
+            sub("Text D&irection", &[item("&Left to Right", "", "para.ltr"), item("&Right to Left", "", "para.rtl")]),
             sub(
                 "Change Cas&e",
                 &[

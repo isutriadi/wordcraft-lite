@@ -1,15 +1,16 @@
 //! X11 window without a toolkit: images, keyboard, and the shared clipboard.
 use x11rb::connection::{Connection, RequestConnection};
+use x11rb::protocol::xkb::ConnectionExt as _;
 use x11rb::protocol::xproto::ImageOrder;
 use x11rb::protocol::xproto::{
     Atom, AtomEnum, ChangeWindowAttributesAux, ConnectionExt, CreateGCAux, CreateWindowAux, EventMask, GetKeyboardMappingReply, ImageFormat,
-    KeyButMask, KeyPressEvent, PropMode, SELECTION_NOTIFY_EVENT, SelectionNotifyEvent, SelectionRequestEvent, WindowClass,
+    KeyPressEvent, PropMode, SELECTION_NOTIFY_EVENT, SelectionNotifyEvent, SelectionRequestEvent, WindowClass,
 };
 use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
 use super::canvas::{Canvas, R};
-use crate::Result;
+use crate::{Result, keys};
 
 /// Longest text taken from another program, in bytes.
 const PASTE_LIMIT: u32 = 1024 * 1024;
@@ -57,10 +58,15 @@ impl Window {
         let pad = usize::from(format.scanline_pad / 8).max(1);
         let swap = (setup.image_byte_order == ImageOrder::MSB_FIRST) != cfg!(target_endian = "big");
         let first_key = setup.min_keycode;
+        // Without this the server leaves the keyboard layout out of the events' state.
+        if let Ok(cookie) = conn.xkb_use_extension(1, 0) {
+            let _ = cookie.reply();
+        }
         let count = setup.max_keycode - first_key + 1;
         let (win, gc) = (conn.generate_id()?, conn.generate_id()?);
         let events = EventMask::EXPOSURE
             | EventMask::KEY_PRESS
+            | EventMask::KEY_RELEASE
             | EventMask::BUTTON_PRESS
             | EventMask::BUTTON_RELEASE
             | EventMask::POINTER_MOTION
@@ -197,21 +203,13 @@ impl Window {
         Ok(())
     }
 
-    /// The key's symbol, with Shift, Caps Lock and Num Lock applied, and its unshifted symbol.
+    /// The key's symbol in the active layout, and its unshifted symbol in the first.
     pub fn keysym(&self, key: &KeyPressEvent) -> (u32, u32) {
-        let stride = usize::from(self.keys.keysyms_per_keycode);
-        let i = usize::from(key.detail.saturating_sub(self.first_key)) * stride;
-        let base = self.keys.keysyms.get(i).copied().unwrap_or(0);
-        let upper = self.keys.keysyms.get(i + 1).copied().filter(|k| *k != 0 && stride > 1);
-        let shift = key.state.contains(KeyButMask::SHIFT);
-        let keypad = upper.is_some_and(|k| (0xffaa..=0xffb9).contains(&k));
-        let shifted = if keypad {
-            shift != key.state.contains(KeyButMask::MOD2)
-        } else {
-            shift != (key.state.contains(KeyButMask::LOCK) && super::printable(base).is_some_and(char::is_alphabetic))
-        };
-        let folded = upper.unwrap_or_else(|| super::printable(base).map_or(base, |c| u32::from(c.to_ascii_uppercase())));
-        (if shifted { folded } else { base }, base)
+        keys::lookup(&self.keys, self.first_key, key.detail, key.state)
+    }
+
+    pub fn right_to_left(&self, group: u8) -> bool {
+        keys::right_to_left(&self.keys, group)
     }
 
     /// Offer `text` to other programs.
