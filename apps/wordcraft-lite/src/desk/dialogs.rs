@@ -197,6 +197,50 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             Form::new("pageFormat", "Page Number Format", fields, &OK)
         }
         "lists" => lists(s),
+        "crop" => {
+            let (_, obj) = selected_or_text_box(s)?;
+            let InlineObject::Image { crop, .. } = obj else { return None };
+            let mut fields: Vec<Field> =
+                CROP.iter().zip(crop).map(|((id, label), v)| Field::number(id, label, (f64::from(v) * 1000.0).round() / 10.0)).collect();
+            fields.push(Field::note(tr("The part of the picture cut off each side.")));
+            Form::new("crop", "Crop Picture", fields, &OK)
+        }
+        "watermark" => {
+            let now = s.doc.settings.watermark.clone();
+            let color = now.as_ref().map(|w| w.color.hex()).unwrap_or_default();
+            let color = name_of(&COLORS, &color);
+            let fields = vec![
+                Field::text("text", "Text", now.as_ref().map_or("", |w| w.text.as_str())),
+                Field::choice("color", "Color", names(&COLORS), if color.is_empty() { COLORS[0].0 } else { color }),
+                Field::check("diagonal", "Diagonal", now.as_ref().is_none_or(|w| w.diagonal)),
+            ];
+            Form::new("watermark", "Watermark", fields, &["OK", "Remove", "Cancel"])
+        }
+        "pageColor" => {
+            let now = s.doc.settings.page_color.map(|c| c.hex()).unwrap_or_default();
+            let now = name_of(&COLORS, &now);
+            let fields = vec![Field::choice("color", "Color", names(&COLORS), if now.is_empty() { COLORS[0].0 } else { now })];
+            Form::new("pageColor", "Page Color", fields, &OK)
+        }
+        "pageBorders" => {
+            let fields = vec![
+                Field::choice("kind", "Border", strings(&["None", "Box"]), "Box"),
+                Field::choice("style", "Line", strings(&["Single", "Double", "Dotted", "Dashed", "Thick", "Triple", "Wave"]), "Single"),
+                Field::text("width", "Width (pt)", "1"),
+                Field::choice("color", "Color", names(&COLORS), COLORS[0].0),
+                Field::choice("applyTo", "Apply to", strings(&["Whole document", "This section"]), "Whole document"),
+            ];
+            Form::new("pageBorders", "Page Borders", fields, &OK)
+        }
+        "password" => {
+            let note = Field::note(tr("Empty: no password. DOCX and ODT only."));
+            let fields = vec![Field::secret("password", "Password"), Field::secret("again", "Type it again"), note];
+            Form::new("password", "Password", fields, &OK)
+        }
+        "openPassword" => {
+            let fields = vec![Field::secret("password", "Password"), Field::note(tr("This document has a password."))];
+            Form::new("openPassword", "Password", fields, &OK)
+        }
         "date" => {
             let fields = vec![Field::choice("format", "Format", strings(&DATES), DATES[0]), Field::check("update", "Update itself", false)];
             Form::new("date", "Date and Time", fields, &OK)
@@ -355,6 +399,29 @@ fn apply_lists(s: &mut Session, f: &Form) -> Reply<()> {
     Ok(())
 }
 
+const CROP: [(&str, &str); 4] = [("left", "Left (%)"), ("top", "Top (%)"), ("right", "Right (%)"), ("bottom", "Bottom (%)")];
+
+/// Cut the picture's sides. What stays keeps its size on the page.
+fn apply_crop(s: &mut Session, f: &Form) -> Reply<()> {
+    let Some((_, InlineObject::Image { crop, w, h, .. })) = selected_or_text_box(s) else {
+        return Err("Select a picture first".into());
+    };
+    let mut next = crop;
+    for (side, (id, _)) in next.iter_mut().zip(CROP) {
+        if f.changed(id) {
+            let v = f.num(id)?;
+            if !(0.0..=90.0).contains(&v) {
+                return Err(tr("Enter a part from 0 to 90 percent.").to_owned());
+            }
+            *side = (v / 100.0) as f32;
+        }
+    }
+    let scale = |len: f32, lo: usize, hi: usize| len * (1.0 - next[lo] - next[hi]).max(0.05) / (1.0 - crop[lo] - crop[hi]).max(0.05);
+    let params = json!({"left": next[0], "top": next[1], "right": next[2], "bottom": next[3], "width": scale(w, 0, 2), "height": scale(h, 1, 3)});
+    run(s, "picture.crop", &params)?;
+    Ok(())
+}
+
 const EFFECTS: [(&str, &str, &str); 9] = [
     ("Bold", "bold", "format.bold"),
     ("Italic", "italic", "format.italic"),
@@ -495,6 +562,9 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
         "object" if f.has_button(button, "Original Size") => {
             run(s, "picture.size", &json!({"original": true}))?;
         }
+        "watermark" if button == 1 => {
+            run(s, "design.watermark", &json!({"remove": true}))?;
+        }
         "symbol" if button == 0 => {
             run(s, "insert.symbol", &json!({"char": f.get("char")}))?;
             return Ok(Next::Stay(String::new()));
@@ -539,6 +609,41 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
             run(s, "layout.pageNumberFormat", &json!({"format": value, "start": start}))?;
         }
         "lists" => apply_lists(s, f)?,
+        "crop" => apply_crop(s, f)?,
+        "watermark" => {
+            let text = f.get("text");
+            // No text, no watermark.
+            if text.trim().is_empty() {
+                run(s, "design.watermark", &json!({"remove": true}))?;
+                return Ok(Next::Close);
+            }
+            let color = value_of(&COLORS, &f.get("color"));
+            let mut params = json!({"text": text, "diagonal": f.on("diagonal")});
+            if color != "auto" {
+                params["color"] = json!(color);
+            }
+            run(s, "design.watermark", &params)?;
+        }
+        "pageColor" => {
+            let color = value_of(&COLORS, &f.get("color"));
+            run(s, "design.pageColor", &json!({"color": if color == "auto" { Value::Null } else { json!(color) }}))?;
+        }
+        "pageBorders" => {
+            let apply = if f.get("applyTo") == "This section" { "section" } else { "document" };
+            let mut params =
+                json!({"kind": f.get("kind").to_lowercase(), "style": f.get("style").to_lowercase(), "width": f.num("width")?, "applyTo": apply});
+            let color = value_of(&COLORS, &f.get("color"));
+            if color != "auto" {
+                params["color"] = json!(color);
+            }
+            run(s, "design.pageBorders", &params)?;
+        }
+        "password" => {
+            if f.get("password") != f.get("again") {
+                return Err(tr("The two passwords are not the same.").to_owned());
+            }
+            run(s, "file.encrypt", &json!({"password": f.get("password")}))?;
+        }
         "replyComment" => {
             run(s, "review.reply", &json!({"id": f.tag, "text": f.get("text")}))?;
         }
@@ -819,7 +924,7 @@ mod tests {
     use super::{Next, Session, build, json, selected_or_text_box, submit};
     use crate::desk::form::Form;
 
-    const DIALOGS: [&str; 22] = [
+    const DIALOGS: [&str; 27] = [
         "font",
         "paragraph",
         "pageSetup",
@@ -835,6 +940,11 @@ mod tests {
         "comment",
         "pageFormat",
         "lists",
+        "watermark",
+        "pageColor",
+        "pageBorders",
+        "password",
+        "openPassword",
         "link",
         "properties",
         "count",
@@ -890,6 +1000,63 @@ mod tests {
         set(&mut again, "start", "");
         submit(&mut s, &again, 0).unwrap();
         assert!(build(&mut s, "pageFormat").unwrap().get("start").is_empty());
+    }
+
+    #[test]
+    fn a_crop_trims_the_picture_without_stretching_the_rest() {
+        let mut s = session("Foto ");
+        // A 1x1 PNG.
+        let png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpD4QAAAABJRU5ErkJggg==";
+        s.run("insert.picture", &json!({"data": png, "name": "a.png", "width": 100, "height": 50})).unwrap();
+        let size = |s: &Session| selected_or_text_box(s).and_then(|(_, o)| o.frame().map(|(w, h, _)| (w, h))).unwrap();
+        let before = size(&s);
+        let mut f = build(&mut s, "crop").unwrap();
+        set(&mut f, "left", "50");
+        submit(&mut s, &f, 0).unwrap();
+        let after = size(&s);
+        assert!((after.0 - before.0 / 2.0).abs() < 0.5 && (after.1 - before.1).abs() < 0.5, "{before:?} {after:?}");
+        assert_eq!(build(&mut s, "crop").unwrap().get("left"), "50");
+    }
+
+    #[test]
+    fn the_page_background_is_set_and_removed() {
+        let mut s = session("Surat");
+        let mut f = build(&mut s, "watermark").unwrap();
+        submit(&mut s, &f, 0).unwrap();
+        assert!(s.doc.settings.watermark.is_none(), "a watermark needs text");
+        set(&mut f, "text", "RAHASIA");
+        submit(&mut s, &f, 0).unwrap();
+        assert_eq!(build(&mut s, "watermark").unwrap().get("text"), "RAHASIA");
+        submit(&mut s, &f, 1).unwrap();
+        assert!(s.doc.settings.watermark.is_none());
+        let mut color = build(&mut s, "pageColor").unwrap();
+        set(&mut color, "color", "Blue");
+        submit(&mut s, &color, 0).unwrap();
+        assert_eq!(build(&mut s, "pageColor").unwrap().get("color"), "Blue");
+        let borders = build(&mut s, "pageBorders").unwrap();
+        submit(&mut s, &borders, 0).unwrap();
+        assert!(s.doc.last_section.page_borders.is_some());
+    }
+
+    #[test]
+    fn a_password_must_be_typed_twice_and_locks_the_saved_file() {
+        let mut s = session("Rahasia");
+        let mut f = build(&mut s, "password").unwrap();
+        set(&mut f, "password", "kunci");
+        assert!(submit(&mut s, &f, 0).is_err());
+        set(&mut f, "again", "kunci");
+        submit(&mut s, &f, 0).unwrap();
+        let file = std::env::temp_dir().join(format!("lite-password-{}.docx", std::process::id()));
+        let path = file.to_str().unwrap();
+        s.run("file.saveAs", &json!({"path": path})).unwrap();
+        let mut other = session("");
+        let shut = other.run("file.open", &json!({"path": path})).unwrap_err().to_string();
+        assert!(wordcraft_engine::io::needs_password(&shut), "{shut}");
+        let open = other.run("file.open", &json!({"path": path, "password": "kunci"}));
+        std::fs::remove_file(&file).ok();
+        open.unwrap();
+        other.run("select.all", &json!({})).unwrap();
+        assert_eq!(other.selected_text().trim(), "Rahasia");
     }
 
     #[test]

@@ -36,6 +36,7 @@ use wordcraft_doc::props::{LineSpacing, TabAlign};
 use wordcraft_doc::{Document, StoryRef};
 use wordcraft_engine::Session;
 use wordcraft_engine::cmd::objects::selected_or_text_box;
+use wordcraft_engine::io;
 use wordcraft_geom::Region;
 use x11rb::connection::Connection;
 use x11rb::protocol::Event;
@@ -132,6 +133,10 @@ struct App {
     ruler: Ruler,
     side: side::Side,
     pane: pane::Pane,
+    /// The page color, watermark and borders last painted.
+    paper: String,
+    /// The file that waits for its password.
+    locked: Option<PathBuf>,
     /// The kind of tab stop a click on the ruler sets.
     kind: TabAlign,
     /// Position of the stop whose menu is open on the ruler.
@@ -275,6 +280,8 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         ruler: Ruler::default(),
         side: side::Side::default(),
         pane: pane::Pane::default(),
+        paper: String::new(),
+        locked: None,
         kind: TabAlign::Left,
         stop: 0.0,
         status: Status::default(),
@@ -442,8 +449,12 @@ impl App {
         let (marks, markup) = (self.s.view.marks, self.s.view.show_markup);
         let edge = self.s.in_header_footer();
         let shown = &mut self.view.display;
-        let restyle = (shown.marks, shown.markup, shown.dim_body, shown.dim_header) != (marks, markup, edge, !edge);
+        let mut restyle = (shown.marks, shown.markup, shown.dim_body, shown.dim_header) != (marks, markup, edge, !edge);
         (shown.marks, shown.markup, shown.dim_body, shown.dim_header) = (marks, markup, edge, !edge);
+        // What lies behind the text is no line of it: a change there repaints the whole page.
+        let borders: Vec<_> = self.s.doc.sections().iter().map(|(_, s)| s.page_borders).collect();
+        let paper = format!("{:?}{:?}{borders:?}", self.s.doc.settings.page_color, self.s.doc.settings.watermark);
+        restyle |= std::mem::replace(&mut self.paper, paper) != self.paper;
         let next = self.s.layout();
         if !Arc::ptr_eq(&next, &self.view.layout) || restyle {
             let mut damage = self.view.replace(next);
@@ -810,13 +821,27 @@ impl App {
     }
 
     fn open(&mut self, path: &Path) {
+        self.open_with(path, None);
+    }
+
+    fn open_with(&mut self, path: &Path, password: Option<String>) {
         let opened = path.to_str().ok_or("That file name is not valid text".to_owned());
-        match opened.and_then(|p| dialogs::run(&mut self.s, "file.open", &json!({"path": p}))) {
+        match opened.and_then(|p| dialogs::run(&mut self.s, "file.open", &json!({"path": p, "password": password}))) {
             Ok(_) => {
                 self.keep.remember(path, true);
                 self.hide();
                 self.follow = true;
                 self.arrange();
+            }
+            Err(e) if io::needs_password(&e) || io::wrong_password(&e) => {
+                self.hide();
+                if let Err(e) = self.window_action("openPassword") {
+                    self.say(&e.to_string());
+                }
+                if io::wrong_password(&e) {
+                    self.say("That password does not open the document.");
+                }
+                self.locked = Some(path.to_owned());
             }
             Err(e) => self.fail(&e),
         }
@@ -1037,6 +1062,17 @@ impl App {
 
     fn submit(&mut self, button: usize) {
         let Some(mut form) = self.form.take() else { return };
+        if form.name == "openPassword" {
+            let (path, password) = (self.locked.take(), form.get("password"));
+            let area = form.extent();
+            self.form = Some(form);
+            self.hide();
+            self.mark(area);
+            if let Some(path) = path.filter(|_| button == 0) {
+                self.open_with(&path, Some(password));
+            }
+            return;
+        }
         let done = dialogs::submit(&mut self.s, &form, button);
         if form.name == "tabs" && done.is_ok() {
             tabs::after(&self.s, &mut form, button);
@@ -1286,6 +1322,9 @@ impl App {
     }
 
     fn click_page(&mut self, x: i32, y: i32, count: u8, extend: bool) -> Result<()> {
+        if extend && self.add_object(x, y)? {
+            return Ok(());
+        }
         if !extend && (self.press_object(x, y, count)? || self.press_equation(x, y)?) {
             return Ok(());
         }

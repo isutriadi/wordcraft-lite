@@ -35,6 +35,7 @@ pub(super) const MENUS: [Menu; 9] = [
             LINE,
             item("&Save", "Ctrl+S", "ui:save"),
             item("Save &As...", "F12", "ui:saveAs"),
+            item("Pass&word...", "", "ui:password"),
             item("&Export PDF...", "", "ui:pdf"),
             item("&Recover Documents...", "", "ui:recover"),
             LINE,
@@ -141,6 +142,14 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Numbering", "", "para.numbering"),
             item("B&ullets and Numbering...", "", "ui:lists"),
             item("Borders and S&hading...", "", "ui:borders"),
+            sub(
+                "Bac&kground",
+                &[
+                    item("Printed &Watermark...", "", "ui:watermark"),
+                    item("Page &Color...", "", "ui:pageColor"),
+                    item("Page &Borders...", "", "ui:pageBorders"),
+                ],
+            ),
             LINE,
             item("&Columns...", "", "ui:columns"),
             item("&Tabs...", "", "ui:tabs"),
@@ -278,6 +287,11 @@ pub(super) const OBJECT_CONTEXT: &[Item] = &[
     item("Cle&ar", "Del", "text.delete"),
     LINE,
     item("&Rotate", "", "arrange.rotate"),
+    item("Cro&p...", "", "ui:crop"),
+    item("Bring in &Front of Text", "", "arrange.bringForward"),
+    item("Send &Behind Text", "", "arrange.sendBackward"),
+    item("&Group", "", "arrange.group"),
+    item("&Ungroup", "", "arrange.ungroup"),
     item("Ob&ject...", "", "ui:object"),
 ];
 

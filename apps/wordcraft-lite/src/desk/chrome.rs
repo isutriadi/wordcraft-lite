@@ -317,6 +317,7 @@ impl App {
         let gray = |act: &str| match act {
             "ui:pane:deleteStyle" => self.style_is_builtin(),
             "ui:pane:edit" => self.comment_has_lines(),
+            "ui:crop" => self.s.why_disabled("picture.crop").is_some(),
             "ui:recover" => self.s.recovery_documents().is_empty(),
             "ui:object" => self.object_rect().is_none() && !self.in_text_box(),
             "ui:splitCells" | "ui:tableProperties" | "ui:formula" => self.s.why_disabled("table.selectTable").is_some(),

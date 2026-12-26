@@ -104,11 +104,13 @@ pub(super) struct Frame {
     outline: Vec<(i32, i32)>,
     handles: Vec<(i32, i32)>,
     bar: R,
+    /// The outlines of the other objects selected with it.
+    others: Vec<Vec<(i32, i32)>>,
 }
 
 impl Frame {
     pub fn extent(&self) -> R {
-        let points = self.outline.iter().chain(&self.handles);
+        let points = self.outline.iter().chain(&self.handles).chain(self.others.iter().flatten());
         points.map(|(x, y)| R::new(x - NEAR, y - NEAR, 2 * NEAR + 1, 2 * NEAR + 1)).fold(self.bar, R::join)
     }
 
@@ -117,6 +119,12 @@ impl Frame {
         let sides = if self.outline.len() > 2 { self.outline.len() } else { self.outline.len().saturating_sub(1) };
         for (a, b) in self.outline.iter().zip(next).take(sides) {
             c.invert_line(*a, *b);
+        }
+        for other in &self.others {
+            for (x, y) in other {
+                c.fill(R::new(x - 3, y - 3, 7, 7), INK);
+                c.fill(R::new(x - 2, y - 2, 5, 5), LIGHT);
+            }
         }
         for (x, y) in &self.handles {
             c.fill(R::new(x - 3, y - 3, 7, 7), INK);
@@ -261,9 +269,22 @@ fn draw_steps(s: &mut Session, kind: &str, page: usize, a: Point, b: Point, ink:
 }
 
 impl App {
+    /// Shift+click: select one more object, or let it go again. False when none is selected yet
+    /// or the pointer is not on an object.
+    pub(super) fn add_object(&mut self, x: i32, y: i32) -> Result<bool> {
+        if object_selection(&self.s).is_none() {
+            return Ok(false);
+        }
+        let Some(hit) = self.object_under(x, y) else { return Ok(false) };
+        self.s.run("select.addObject", &json!({"pos": hit.pos()}))?;
+        self.touched = true;
+        Ok(true)
+    }
+
     fn select_object(&mut self, hit: &ObjectHit) {
         let pos = hit.pos();
         self.s.math = None;
+        self.s.also_selected.clear();
         self.s.page_hint = hit.page;
         self.s.sel = Selection { anchor: pos.clone(), focus: Pos { off: pos.off + OBJ.len_utf8(), ..pos } };
         self.touched = true;
@@ -278,7 +299,12 @@ impl App {
     pub(super) fn pick_object(&mut self, x: i32, y: i32) -> bool {
         let hit = self.object_under(x, y);
         if let Some(hit) = &hit {
-            self.select_object(hit);
+            // A right click on one of several selected objects keeps them all, for their menu.
+            let pos = hit.pos();
+            let among = self.s.also_selected.contains(&pos) || object_selection(&self.s).is_some_and(|(p, _)| p == pos);
+            if self.s.also_selected.is_empty() || !among {
+                self.select_object(hit);
+            }
         }
         hit.is_some()
     }
@@ -509,7 +535,9 @@ impl App {
         if graphic(&self.s, &hit) == Some(false) {
             return Frame { outline: at(hit.page, &corners(hit.rect, hit.spin.deg)), ..Frame::default() };
         }
-        Frame { handles, ..Frame::default() }
+        let others = self.s.also_selected.iter().filter_map(|pos| self.view.layout.object(pos, self.s.page_hint));
+        let others = others.map(|h| at(h.page, &corners(h.rect, h.spin.deg))).collect();
+        Frame { handles, others, ..Frame::default() }
     }
 
     pub(super) fn sync_frame(&mut self) {
