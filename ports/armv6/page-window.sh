@@ -68,6 +68,8 @@ xdotool mousemove --window "$win" 206 525 click 1
 drag 500 360 580 400
 drag 580 400 650 460
 kill -CONT "$pid"
+# Pull the top margin down on the ruler at the left.
+drag 9 197 9 257
 xdotool key F12
 xdotool type 'salinan.docx'
 xdotool key Return
@@ -96,11 +98,13 @@ part = lambda name: ''.join(t.text for t in body.find(f'.//{m}oMath/{m}f/{m}{nam
 assert (part('num'), part('den')) == ('a+b', '2'), (part('num'), part('den'))
 stops = [(e.get(w + 'val'), int(e.get(w + 'pos'))) for e in body.iter(w + 'tab') if e.get(w + 'pos')]
 assert len(stops) == 1 and stops[0][0] in ('right', 'end') and stops[0][1] > 0, stops
+margin = next(body.iter(w + 'pgMar'))
+assert int(margin.get(w + 'top')) > int(margin.get(w + 'bottom')), margin.attrib
 drawing = '{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}'
 sizes = [(int(e.get('cx')), int(e.get('cy'))) for e in body.iter(drawing + 'extent')]
 assert len(sizes) == 1 and abs(sizes[0][0] / sizes[0][1] - 1.5) < 0.05, sizes
 assert open('cetak-salinan.pdf', 'rb').read(5) == b'%PDF-'
-print('Page mode: DOCX and PDF hold the typed text, formatting, tab stop, table, equation and shape')
+print('Page mode: DOCX and PDF hold the typed text, formatting, tab stop, margin, table, equation and shape')
 PY
 if [[ -n ${PAGE_PREVIEW:-} ]]; then import -window "$win" "$PAGE_PREVIEW"; fi
 grep -E '^(Vm(RSS|HWM)|RssAnon):' "/proc/$pid/status"

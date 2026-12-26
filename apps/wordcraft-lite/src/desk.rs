@@ -13,6 +13,7 @@ mod keep;
 mod menu;
 mod objects;
 mod page;
+mod side;
 mod tabs;
 mod xwin;
 
@@ -95,6 +96,8 @@ enum Drag {
     Across(i32),
     Indent(Marker, i32),
     Stop(tabs::Held),
+    /// The bottom margin, or the top one, and the height of the pointer.
+    Margin(bool, i32),
     Object,
 }
 
@@ -124,6 +127,7 @@ struct App {
     follow: bool,
     faces: Vec<Vec<Face>>,
     ruler: Ruler,
+    side: side::Side,
     /// The kind of tab stop a click on the ruler sets.
     kind: TabAlign,
     /// Position of the stop whose menu is open on the ruler.
@@ -265,6 +269,7 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         follow: true,
         faces: Vec::new(),
         ruler: Ruler::default(),
+        side: side::Side::default(),
         kind: TabAlign::Left,
         stop: 0.0,
         status: Status::default(),
@@ -425,6 +430,10 @@ impl App {
             return Ok(());
         }
         self.sync_foot();
+        // Only some views have the ruler at the left.
+        if self.side_rect().w != self.view.area.x {
+            self.arrange();
+        }
         let (marks, markup) = (self.s.view.marks, self.s.view.show_markup);
         let edge = self.s.in_header_footer();
         let shown = &mut self.view.display;
@@ -1309,6 +1318,7 @@ impl App {
                 self.touched = true;
             }
             Some(Drag::Stop(held)) => self.drag_stop(held, x, y),
+            Some(Drag::Margin(bottom, _)) => self.drag_side(bottom, y),
             None if self.popup.is_some() => self.popup_motion(x, y),
             None if self.files.is_some() => {
                 if let Some(files) = self.files.as_mut().filter(|_| dragged) {
@@ -1332,6 +1342,7 @@ impl App {
         match self.drag.take() {
             Some(Drag::Indent(marker, at)) => self.set_indent(marker, at)?,
             Some(Drag::Stop(held)) => self.drop_stop(held)?,
+            Some(Drag::Margin(bottom, _)) => self.drop_side(bottom, y)?,
             Some(Drag::Object) => {
                 self.drag_object(x, y, shift);
                 self.drop_object();

@@ -25,14 +25,14 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 |---|---:|---:|---:|---:|---:|
 | File | 15 | 12 | 2 | 1 | 10 |
 | Edit | 9 | 8 | 1 | 0 | 7 |
-| View | 11 | 8 | 1 | 2 | 8 |
+| View | 11 | 9 | 1 | 1 | 8 |
 | Insert | 13 | 9 | 3 | 1 | 5 |
 | Format | 13 | 12 | 1 | 0 | 8 |
 | Tools | 8 | 2 | 2 | 4 | 0 |
 | Table | 9 | 8 | 1 | 0 | 7 |
 | Window | 3 | 1 | 0 | 2 | 0 |
 | Help | 2 | 1 | 1 | 0 | 0 |
-| **Total** | 83 | 61 | 12 | 10 | 45 |
+| **Total** | 83 | 62 | 12 | 9 | 45 |
 
 ## File
 
@@ -76,7 +76,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | VIEW-02 | Toolbar standar | Ada | P1 | Dua puluh ikon berisi berkas, cetak, ejaan, papan klip, urungkan, sisipan, cari dan zoom. |
 | VIEW-03 | Toolbar pemformatan | Ada | P1 | Gaya, huruf, ukuran, B/I/U, perataan, daftar, inden, sorotan dan warna. Tombol mengikuti posisi kursor. |
 | VIEW-04 | Penggaris horizontal | Ada | P1 | Skala sentimeter kertas. Seret penanda inden atau tab. Klik untuk memasang tab, klik penandanya untuk mengubah jenisnya. |
-| VIEW-05 | Penggaris vertikal | Belum | P3 | Ubah margin atas menggunakan penanda. |
+| VIEW-05 | Penggaris vertikal | Ada | P3 | Seret batas margin atas atau bawah. Tampil di Page Layout saja. |
 | VIEW-06 | Tampilan penyuntingan biasa | Ada | P1 | View → Draft dan View → Page Layout. |
 | VIEW-07 | Tampilan cetak per halaman | Ada | P1 | Halaman, kop, kaki, catatan kaki dan pemisah halaman tampil sesuai tata letak PDF. |
 | VIEW-08 | Perbesaran tampilan | Ada | P1 | 25–400%, Fit Page Width dan Ctrl+roda tetikus. |
