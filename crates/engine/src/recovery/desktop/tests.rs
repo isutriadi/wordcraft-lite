@@ -722,3 +722,24 @@ fn removing_a_record_folder_waits_for_files_still_being_deleted() {
     assert_eq!(denied.map_err(|e| e.kind()), Err(io::ErrorKind::PermissionDenied));
     assert_eq!(calls, 1);
 }
+
+/// A slow computer writes copies of all its open documents no more often than the spacing.
+#[test]
+fn spaced_copies_take_turns() {
+    let t = Temp::new();
+    let mut s = session(&t.0);
+    s.space_recovery(Duration::from_secs(3600));
+    s.run("text.insert", &json!({"text": "First synthetic draft"})).unwrap();
+    save_now(&mut s);
+    s.run("file.new", &json!({})).unwrap();
+    s.run("text.insert", &json!({"text": "Second synthetic draft"})).unwrap();
+    save_now(&mut s);
+    assert_eq!(records(&t.0).len(), 1, "the second copy waits");
+    assert!(s.recovery_wait().is_some_and(|w| w > Duration::from_secs(3000)));
+    s.space_recovery(Duration::ZERO);
+    if let Some(r) = &mut s.recovery {
+        r.next = None;
+    }
+    save_now(&mut s);
+    assert_eq!(records(&t.0).len(), 2);
+}

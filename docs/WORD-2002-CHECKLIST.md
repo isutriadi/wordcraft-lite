@@ -23,7 +23,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 
 | Menu | Kelompok | Ada | Terbatas | Belum | P1 |
 |---|---:|---:|---:|---:|---:|
-| File | 14 | 10 | 2 | 2 | 9 |
+| File | 15 | 12 | 2 | 1 | 10 |
 | Edit | 9 | 8 | 1 | 0 | 7 |
 | View | 11 | 8 | 1 | 2 | 8 |
 | Insert | 13 | 9 | 3 | 1 | 5 |
@@ -32,7 +32,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | Table | 9 | 8 | 1 | 0 | 7 |
 | Window | 3 | 1 | 0 | 2 | 0 |
 | Help | 2 | 1 | 1 | 0 | 0 |
-| **Total** | 82 | 59 | 12 | 11 | 44 |
+| **Total** | 83 | 61 | 12 | 10 | 45 |
 
 ## File
 
@@ -45,13 +45,14 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | FILE-05 | Buka RTF | Ada | P2 | Dibaca dan disimpan oleh mesin WordCraft. Periksa gaya, tab dan paragraf. |
 | FILE-06 | Simpan ke berkas aktif | Ada | P1 | Ctrl+S menulis ke berkas aktif. Uji pemulihan jika ruang habis. |
 | FILE-07 | Simpan dengan nama lain | Ada | P1 | F12 membuka Save As. Nama tanpa jenis menjadi DOCX. Penimpaan selalu ditanyakan. |
-| FILE-08 | Daftar dokumen terakhir | Belum | P3 | Pilih berkas yang baru dibuka dan tangani berkas yang sudah dipindah. |
+| FILE-08 | Daftar dokumen terakhir | Ada | P3 | Empat berkas di menu File. Berkas yang sudah dipindah diberitahukan dan dikeluarkan dari daftar. |
 | FILE-09 | Properti dokumen | Ada | P3 | File → Properties. Ubah judul dan subjek, lalu buka kembali. |
 | FILE-10 | Ukuran dan orientasi kertas | Ada | P1 | File → Page Setup: A4, F4 215 × 330 mm, Letter, Legal, A5 dan A3, tegak atau mendatar. |
 | FILE-11 | Margin cetak | Ada | P1 | File → Page Setup mengatur keempat margin dan gutter. Ukur hasil cetak. |
 | FILE-12 | Pratinjau cetak | Terbatas | P1 | Halaman di layar memakai tata letak yang sama dengan PDF. Belum ada tampilan beberapa halaman sekaligus. |
 | FILE-13 | Cetak | Terbatas | P1 | File → Print mengirim PDF ke lp. Memerlukan cups-client. Belum diuji dengan printer. |
 | FILE-14 | Keluar dengan perlindungan draf | Ada | P1 | Save, Don't Save atau Cancel untuk setiap dokumen yang berubah. |
+| FILE-15 | Pemulihan setelah mati mendadak | Ada | P1 | Salinan paling sering sekali semenit. Matikan paksa program, buka lagi, lalu pilih Open. |
 
 ## Edit
 

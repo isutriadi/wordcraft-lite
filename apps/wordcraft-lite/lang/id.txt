@@ -20,6 +20,7 @@ T&able = Tab&el
 &Save = @file.save S
 Save &As... = @file.save_as A
 &Export PDF... = &Ekspor PDF...
+&Recover Documents... = Pulihkan &dokumen...
 Page Set&up... = Pengaturan &halaman...
 &Print... = @file.print C
 Propert&ies... = @file.properties P
@@ -596,3 +597,15 @@ Remove Operator = Hapus operator
 Remove Accent = Hapus aksen
 Remove Matrix = Hapus matriks
 Remove Structure = Hapus struktur
+
+# Pemulihan dokumen dan berkas terakhir
+Recover Documents = Pulihkan dokumen
+Open = @file.open
+Later = Nanti saja
+These documents closed without being saved: = Dokumen ini tertutup sebelum disimpan:
+There are documents to recover. See the File menu. = Ada dokumen yang dapat dipulihkan. Lihat menu Berkas.
+There are no documents to recover = Tidak ada dokumen untuk dipulihkan
+Save the recovered document to keep it = Simpan dokumen yang dipulihkan agar tidak hilang
+Delete the copy of {0}? It cannot be brought back. = Hapus salinan {0}? Salinan ini tidak dapat dikembalikan.
+Recovery copy: {0} = Salinan pemulihan: {0}
+{0} is no longer there = {0} sudah tidak ada

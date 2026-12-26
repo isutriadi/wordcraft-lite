@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
-# Page mode without GL: type, format, add a table and an equation, draw a shape, save, reopen and export.
+# Page mode without GL: type, format, add a table and an equation, draw a shape, save, reopen, export and recover.
 # Usage: page-window.sh [runner...] <wordcraft-lite>
 set -euo pipefail
 dir=$(mktemp -d)
 cd "$dir"
+export XDG_STATE_HOME=$dir/state
 # In Indonesian, as on most of the devices this is for.
 LC_ALL=id_ID.UTF-8 "$@" &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true; rm -rf "$dir"' EXIT
-win=$(timeout 90 xdotool search --sync --onlyvisible --name ' - Ruztpi WordCraft$' | head -n1)
-xdotool windowfocus --sync "$win"
+find_window() {
+  win=$(timeout 90 xdotool search --sync --onlyvisible --name ' - Ruztpi WordCraft$' | head -n1)
+  xdotool windowfocus --sync "$win"
+}
+find_window
 wait_for() {
   for attempt in {1..600}; do
     if [[ -s $1 ]]; then return; fi
@@ -100,6 +104,31 @@ before=$(ticks)
 sleep 2
 idle=$(($(ticks) - before))
 test "$idle" -le 2 || { echo "Busy while idle: $idle ticks" >&2; exit 1; }
+# The power fails with unsaved text. The next start brings it back.
+records=$dir/state/ruztpi-wordcraft/recovery
+xdotool key ctrl+End
+xdotool type --delay 8 ' Listrik padam'
+for attempt in {1..900}; do
+  if compgen -G "$records/*/snapshot-*.json" >/dev/null; then break; fi
+  sleep 0.1
+done
+compgen -G "$records/*/snapshot-*.json"
+kill -KILL "$pid"
+wait "$pid" || true
+LC_ALL=id_ID.UTF-8 "$@" &
+pid=$!
+find_window
+sleep 3
+# Berkas > Pulihkan dokumen, unless that dialog already shows. Enter opens the only copy.
+xdotool key alt+b d Return
+sleep 3
+xdotool key F12
+xdotool type 'pulih.docx'
+xdotool key Return
+wait_for pulih.docx
+python3 -c "from zipfile import ZipFile; assert 'Listrik padam' in ZipFile('pulih.docx').read('word/document.xml').decode()"
+test "$(head -n1 "$dir/state/ruztpi-wordcraft/recent")" = "$PWD/pulih.docx"
 xdotool key alt+F4
 wait "$pid"
-echo 'Page mode: typing, table, equation, shape, save, reopen, PDF and idle checks passed without GL'
+test -z "$(ls "$records")"
+echo 'Page mode: typing, table, equation, shape, save, reopen, PDF, idle and recovery checks passed without GL'

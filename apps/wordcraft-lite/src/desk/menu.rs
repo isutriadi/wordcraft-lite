@@ -36,6 +36,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("&Save", "Ctrl+S", "ui:save"),
             item("Save &As...", "F12", "ui:saveAs"),
             item("&Export PDF...", "", "ui:pdf"),
+            item("&Recover Documents...", "", "ui:recover"),
             LINE,
             item("Page Set&up...", "", "ui:pageSetup"),
             item("&Print...", "Ctrl+P", "ui:print"),
