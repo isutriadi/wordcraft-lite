@@ -303,6 +303,8 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             Form::new("tableStyle", "Table Style", fields, &OK)
         }
         "citation" | "citeStyle" | "markIndex" | "index" | "bibliography" => super::refs::form(s, name)?,
+        "autotext" => super::autotext::form(s, &super::autotext::file()?),
+        "sortFilter" => super::merge::form(s)?,
         "modifyStyle" => {
             let v = s.run("document.paragraph", &json!({})).unwrap_or_default();
             let id = v["props"]["style"].as_str().unwrap_or("Normal").to_owned();
@@ -754,6 +756,11 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
         "replace" => return replace(s, f, button),
         "tabs" => return super::tabs::submit(s, f, button),
         "bookmark" => return bookmark(s, f, button),
+        "autotext" => {
+            let at = super::autotext::file().ok_or("HOME")?;
+            super::autotext::submit(s, &at, f, button)?;
+            return Ok(Next::Close);
+        }
         "spelling" => return respell(s, f, button),
         "object" if f.has_button(button, "Original Size") => {
             run(s, "picture.size", &json!({"original": true}))?;
@@ -883,6 +890,7 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
             run(s, "table.style", &json!({"style": f.get("paper")}))?;
         }
         "citation" | "citeStyle" | "markIndex" | "index" | "bibliography" => super::refs::submit(s, f)?,
+        "sortFilter" => super::merge::submit(s, f)?,
         "modifyStyle" => super::modstyle::submit(s, f)?,
         "language" => {
             let lang = value_of(&LANGUAGES, &f.get("format"));
@@ -1423,7 +1431,7 @@ mod tests {
         let mut s = session("Surat uji");
         let mut forms: Vec<Form> = DIALOGS
             .iter()
-            .chain(&["find", "replace", "goto", "tabs", "splitCells", "formula", "bookmark", "newStyle"])
+            .chain(&["find", "replace", "goto", "tabs", "splitCells", "formula", "bookmark", "newStyle", "autotext"])
             .map(|n| build(&mut s, n).unwrap())
             .collect();
         s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();
@@ -1431,6 +1439,8 @@ mod tests {
         forms.push(build(&mut s, "tableStyle").unwrap());
         s.run("insert.shape", &json!({"kind": "star"})).unwrap();
         forms.push(build(&mut s, "object").unwrap());
+        s.run("mailings.recipients", &json!({"csv": "Nama\nSari\n"})).unwrap();
+        forms.push(build(&mut s, "sortFilter").unwrap());
         for form in &forms {
             for (text, room) in form.words() {
                 let shown = words.get(text).unwrap_or_else(|| panic!("{}: not translated: {text}", form.name));
