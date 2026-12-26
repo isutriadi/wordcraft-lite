@@ -221,6 +221,10 @@ fn merge_rows(s: &Session, rows: &mut Vec<Row>) {
     rows.push(Row::word(Look::Head, "Recipients", ""));
     rows.push(link(&icons::OPEN, "Select Recipients...", "ui:recipients"));
     let count = s.merge.rows.len();
+    // A filter that keeps nobody must still be open to change.
+    if !s.merge.source.is_empty() {
+        rows.push(link(&icons::MARKS, "Sort and Filter...", "ui:sortFilter"));
+    }
     if count == 0 {
         rows.push(Row::word(Look::Note, "A CSV file or spreadsheet", ""));
         return;

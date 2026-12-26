@@ -50,7 +50,7 @@ pub(super) struct Keep {
 }
 
 /// `$XDG_STATE_HOME/ruztpi-wordcraft`, or the same under `~/.local/state`.
-fn folder() -> Option<PathBuf> {
+pub(super) fn folder() -> Option<PathBuf> {
     let var = |name| std::env::var_os(name).map(PathBuf::from).filter(|p: &PathBuf| p.is_absolute());
     var("XDG_STATE_HOME").or_else(|| Some(var("HOME")?.join(".local/state"))).map(|p| p.join("ruztpi-wordcraft"))
 }

@@ -2,6 +2,7 @@
 //!
 //! Everything is painted by the CPU into one window-sized canvas. A key repaints only the
 //! rectangles it changed, and nothing runs between events.
+mod autotext;
 mod canvas;
 mod chrome;
 mod colors;
@@ -12,6 +13,7 @@ mod files;
 mod form;
 mod keep;
 mod menu;
+mod merge;
 mod modstyle;
 mod objects;
 mod page;
@@ -59,7 +61,9 @@ const CTRL: u8 = 2;
 const ALT: u8 = 4;
 
 /// Keys with a window action. The engine's own shortcuts cover the rest.
-const KEYS: [(&str, &str); 26] = [
+const KEYS: [(&str, &str); 28] = [
+    ("Alt+F3", "ui:autotext"),
+    ("F3", "ui:expand"),
     ("Mod+N", "ui:new"),
     ("Mod+O", "ui:open"),
     ("Mod+S", "ui:save"),
@@ -703,6 +707,13 @@ impl App {
                 self.drop(name);
             }
             "spelling" => self.spelling(),
+            "expand" => {
+                let done = autotext::file().map(|at| autotext::expand(&mut self.s, &at));
+                if let Some(Err(e)) = done {
+                    self.say(&e);
+                }
+                self.follow = true;
+            }
             "tableProperties" if self.s.why_disabled("table.properties").is_some() => self.say("Put the cursor in a table first"),
             "object" if selected_or_text_box(&self.s).is_none() => self.say("Select a picture or shape first"),
             _ if name.starts_with("draw:") => self.arm(&name[5..]),
@@ -1054,7 +1065,12 @@ impl App {
                 if id == "list"
                     && let Some(f) = form.field("word")
                 {
-                    f.set(picked);
+                    f.set(picked.clone());
+                }
+                if id == "names"
+                    && let Some(f) = form.field("name")
+                {
+                    f.set(picked.clone());
                 }
                 if id == "stops" {
                     tabs::picked(&self.s, &mut form);

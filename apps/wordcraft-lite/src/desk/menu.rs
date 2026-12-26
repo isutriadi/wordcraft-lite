@@ -118,6 +118,7 @@ pub(super) const MENUS: [Menu; 9] = [
             item("Page Number Form&at...", "", "ui:pageFormat"),
             item("Date and &Time...", "", "ui:date"),
             item("&Symbol...", "", "ui:symbol"),
+            item("Aut&oText...", "Alt+F3", "ui:autotext"),
             item("Co&mment...", "", "ui:comment"),
             LINE,
             sub(
