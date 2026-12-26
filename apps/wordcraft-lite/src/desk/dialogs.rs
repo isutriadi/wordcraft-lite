@@ -12,6 +12,7 @@ use crate::lang::{fill, tr};
 
 use super::form::{Field, Form, number};
 
+pub(super) const RECIPIENTS: [&str; 7] = ["csv", "tsv", "txt", "xlsx", "xlsm", "xls", "ods"];
 pub(super) const DOCUMENTS: [&str; 9] = ["docx", "doc", "odt", "rtf", "txt", "md", "html", "htm", "docm"];
 pub(super) const TEMPLATES: [&str; 3] = ["dotx", "dot", "ott"];
 /// Those Save As offers. DOC files are only read.
@@ -237,8 +238,25 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             let fields = vec![Field::secret("password", "Password"), Field::secret("again", "Type it again"), note];
             Form::new("password", "Password", fields, &OK)
         }
+        "envelopes" => {
+            let mut fields: Vec<Field> = TO.iter().map(|(id, label)| Field::text(id, label, "")).collect();
+            fields.extend(FROM.iter().map(|(id, label)| Field::text(id, label, "")));
+            fields.push(Field::choice("paper", "Size", strings(&ENVELOPES), ENVELOPES[0]));
+            if !s.merge.rows.is_empty() {
+                fields.push(Field::note(tr("Empty: the address of the recipient shown.")));
+            }
+            Form::new("envelopes", "Envelopes", fields, &OK)
+        }
+        "labels" => {
+            let mut fields = vec![Field::choice("paper", "Label sheet", LABELS.map(|l| l.0.to_owned()).into(), LABELS[0].0)];
+            fields.extend(TO.iter().map(|(id, label)| Field::text(id, label, "")));
+            if !s.merge.rows.is_empty() {
+                fields.push(Field::note(tr("Empty: one label for each recipient.")));
+            }
+            Form::new("labels", "Labels", fields, &OK)
+        }
         "openPassword" => {
-            let fields = vec![Field::secret("password", "Password"), Field::note(tr("This document has a password."))];
+            let fields = vec![Field::secret("answer", "Password"), Field::note(tr("This document has a password."))];
             Form::new("openPassword", "Password", fields, &OK)
         }
         "date" => {
@@ -397,6 +415,30 @@ fn apply_lists(s: &mut Session, f: &Form) -> Reply<()> {
         run(s, "para.setNumberingValue", &json!({"value": whole(f, "start")?}))?;
     }
     Ok(())
+}
+
+const TO: [(&str, &str); 3] = [("to1", "Name"), ("to2", "Street"), ("to3", "City")];
+const FROM: [(&str, &str); 2] = [("from1", "Sender"), ("from2", "Sender's address")];
+const ENVELOPES: [&str; 8] = ["DL", "C6", "C5", "C4", "B5", "Envelope #10", "#9", "Monarch"];
+/// Label sheets: the name shown (paper, columns by rows) and the engine's.
+const LABELS: [(&str, &str); 9] = [
+    ("A4  3 x 7", "a4-3x7"),
+    ("A4  3 x 8", "a4-3x8"),
+    ("A4  2 x 7", "a4-2x7"),
+    ("A4  2 x 4", "a4-2x4"),
+    ("Letter  3 x 10", "letter-3x10"),
+    ("Letter  2 x 10", "letter-2x10"),
+    ("Letter  2 x 7", "letter-2x7"),
+    ("Letter  2 x 5", "letter-2x5"),
+    ("Letter  4 x 20", "letter-4x20"),
+];
+
+/// Ask which sheet of a workbook holds the recipients.
+pub(super) fn sheets(names: Vec<String>) -> Form {
+    let first = names.first().cloned().unwrap_or_default();
+    let mut field = Field::choice("answer", "Sheet", names, &first);
+    field.list.words = false;
+    Form::new("sheets", "Select Recipients", vec![field], &["OK", "Cancel"])
 }
 
 const CROP: [(&str, &str); 4] = [("left", "Left (%)"), ("top", "Top (%)"), ("right", "Right (%)"), ("bottom", "Bottom (%)")];
@@ -637,6 +679,28 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
                 params["color"] = json!(color);
             }
             run(s, "design.pageBorders", &params)?;
+        }
+        "envelopes" => {
+            let lines =
+                |table: &[(&str, &str)]| table.iter().map(|(id, _)| f.get(id)).filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n");
+            let (to, from) = (lines(&TO), lines(&FROM));
+            let mut params = json!({"size": f.get("paper"), "return": from});
+            if !to.is_empty() {
+                params["delivery"] = json!(to);
+            } else if s.merge.rows.is_empty() {
+                return Err(tr("Type the address to send to.").to_owned());
+            }
+            run(s, "mailings.envelopes", &params)?;
+        }
+        "labels" => {
+            let text = TO.iter().map(|(id, _)| f.get(id)).filter(|l| !l.trim().is_empty()).collect::<Vec<_>>().join("\n");
+            let mut params = json!({"product": value_of(&LABELS, &f.get("paper"))});
+            if !text.is_empty() {
+                params["text"] = json!(text);
+            } else if s.merge.rows.is_empty() {
+                return Err(tr("Type the text of the label.").to_owned());
+            }
+            run(s, "mailings.labels", &params)?;
         }
         "password" => {
             if f.get("password") != f.get("again") {
@@ -924,7 +988,7 @@ mod tests {
     use super::{Next, Session, build, json, selected_or_text_box, submit};
     use crate::desk::form::Form;
 
-    const DIALOGS: [&str; 27] = [
+    const DIALOGS: [&str; 29] = [
         "font",
         "paragraph",
         "pageSetup",
@@ -945,6 +1009,8 @@ mod tests {
         "pageBorders",
         "password",
         "openPassword",
+        "envelopes",
+        "labels",
         "link",
         "properties",
         "count",
@@ -1060,10 +1126,29 @@ mod tests {
     }
 
     #[test]
+    fn labels_and_envelopes_are_new_documents_with_the_address() {
+        let mut s = session("Surat");
+        for name in ["envelopes", "labels"] {
+            let mut f = build(&mut s, name).unwrap();
+            assert!(submit(&mut s, &f, 0).is_err(), "{name} needs an address");
+            set(&mut f, "to1", "Ibu Sari");
+            let before = s.documents().len();
+            submit(&mut s, &f, 0).unwrap();
+            assert_eq!(s.documents().len(), before + 1, "{name}");
+            s.run("select.all", &json!({})).unwrap();
+            assert!(s.selected_text().contains("Ibu Sari"), "{name}");
+        }
+    }
+
+    #[test]
     fn every_dialog_opens_and_accepts_its_own_values() {
         for name in DIALOGS {
             let mut s = session("Surat uji");
             let form = build(&mut s, name).unwrap_or_else(|| panic!("no dialog {name}"));
+            let mut form = form;
+            if let Some(to) = form.field("to1") {
+                to.text = "Ibu Sari".to_owned();
+            }
             submit(&mut s, &form, 0).unwrap_or_else(|e| panic!("{name}: {e}"));
         }
     }

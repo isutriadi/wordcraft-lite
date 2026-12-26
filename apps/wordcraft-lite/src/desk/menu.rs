@@ -193,6 +193,10 @@ pub(super) const MENUS: [Menu; 9] = [
                 ],
             ),
             LINE,
+            sub(
+                "&Letters and Mailings",
+                &[item("&Mail Merge...", "", "ui:pane:merge"), item("&Envelopes...", "", "ui:envelopes"), item("&Labels...", "", "ui:labels")],
+            ),
             item("&AutoCorrect...", "", "ui:autocorrect"),
             item("&Update Fields", "F9", "references.updateFields"),
         ],
@@ -301,6 +305,7 @@ pub(super) const TASK_MENU: &[Item] = &[
     item("&Styles and Formatting", "", "ui:pane:styles"),
     item("&Clipboard", "", "ui:pane:clipboard"),
     item("C&omments", "", "ui:pane:comments"),
+    item("&Mail Merge", "", "ui:pane:merge"),
 ];
 
 /// The menu of a comment in the task pane.

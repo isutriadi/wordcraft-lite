@@ -35,14 +35,16 @@ pub(super) enum Task {
     Styles,
     Clipboard,
     Comments,
+    Merge,
 }
 
 /// The panes, their titles, and the actions that show them.
-pub(super) const TASKS: [(Task, &str, &str); 4] = [
+pub(super) const TASKS: [(Task, &str, &str); 5] = [
     (Task::New, "New Document", "ui:pane:new"),
     (Task::Styles, "Styles and Formatting", "ui:pane:styles"),
     (Task::Clipboard, "Clipboard", "ui:pane:clipboard"),
     (Task::Comments, "Comments", "ui:pane:comments"),
+    (Task::Merge, "Mail Merge", "ui:pane:merge"),
 ];
 
 #[derive(Clone, PartialEq)]
@@ -166,6 +168,7 @@ fn rows(s: &Session, task: Task, all: bool, recent: &[PathBuf], current: &str, c
                 Row { look: Look::Clip, text, word, act: format!("edit.pasteClipboardItem {}", json!({"index": i})) }
             }));
         }
+        Task::Merge => merge_rows(s, &mut rows),
         Task::Comments => {
             rows.push(Row::word(Look::Link(&icons::NEW), "New Comment...", "ui:comment"));
             let list = comments.as_array().map(Vec::as_slice).unwrap_or_default();
@@ -193,6 +196,39 @@ fn two_lines(text: &str) -> (&str, &str) {
     let Some((cut, _)) = text.char_indices().nth(CLIP_LINE) else { return (text, "") };
     let at = text.match_indices(' ').map(|m| m.0).take_while(|a| *a <= cut).last().filter(|a| *a > 0).unwrap_or(cut);
     (&text[..at], text[at..].trim_start())
+}
+
+/// The steps of a mail merge, as far as the recipients allow them.
+fn merge_rows(s: &Session, rows: &mut Vec<Row>) {
+    let link = |icon, text, act: &str| Row::word(Look::Link(icon), text, act);
+    let told = |text: String| Row { look: Look::Note, text, word: false, act: String::new() };
+    rows.push(Row::word(Look::Head, "Recipients", ""));
+    rows.push(link(&icons::OPEN, "Select Recipients...", "ui:recipients"));
+    let count = s.merge.rows.len();
+    if count == 0 {
+        rows.push(Row::word(Look::Note, "A CSV file or spreadsheet", ""));
+        return;
+    }
+    rows.push(told(fill(tr("{0} recipients"), &[&count.to_string()])));
+    rows.push(Row::word(Look::Head, "Insert", ""));
+    rows.push(link(&icons::NEW, "Address Block", "mailings.addressBlock"));
+    rows.push(link(&icons::NEW, "Greeting Line", "mailings.greetingLine"));
+    rows.extend(s.merge.headers.iter().map(|name| Row {
+        look: Look::Link(&icons::PASTE),
+        text: name.clone(),
+        word: false,
+        act: format!("mailings.insertField {}", json!({"field": name})),
+    }));
+    rows.push(Row::word(Look::Head, "Preview", ""));
+    let shown = if s.merge.preview { "Show Field Names" } else { "Preview Results" };
+    rows.push(link(&icons::MARKS, shown, "mailings.preview"));
+    if s.merge.preview {
+        rows.push(told(fill(tr("Record {0} of {1}"), &[&(s.merge.record + 1).to_string(), &count.to_string()])));
+        rows.push(link(&icons::MARKS, "Next Record", "mailings.next"));
+        rows.push(link(&icons::MARKS, "Previous Record", "mailings.previous"));
+    }
+    rows.push(Row::word(Look::Head, "Finish", ""));
+    rows.push(link(&icons::COPY, "Merge to New Document", "mailings.finish"));
 }
 
 /// `text` in lines of at most `width` characters, broken between words where possible. A long
@@ -703,6 +739,21 @@ mod tests {
         let (command, params) = crate::desk::menu::parse(&shown[0].act);
         s.run("select.collapse", &json!({})).ok();
         s.run(command, &params).unwrap();
+    }
+
+    #[test]
+    fn a_mail_merge_offers_its_steps_and_makes_one_letter_each() {
+        let mut s = session();
+        let listed = |s: &Session| acts(s, Task::Merge, false);
+        assert_eq!(listed(&s), ["ui:recipients"]);
+        s.run("mailings.recipients", &json!({"csv": "Nama,Kota\nSari,Palu\nBudi,Makassar\n"})).unwrap();
+        let insert = listed(&s).into_iter().find(|a| a.contains("Nama")).unwrap();
+        let (command, params) = crate::desk::menu::parse(&insert);
+        s.run(command, &params).unwrap();
+        s.run("mailings.finish", &json!({})).unwrap();
+        s.run("select.all", &json!({})).unwrap();
+        let text = s.selected_text();
+        assert!(text.contains("Sari") && text.contains("Budi"), "{text}");
     }
 
     #[test]

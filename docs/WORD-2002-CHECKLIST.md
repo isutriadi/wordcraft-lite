@@ -127,8 +127,8 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | TOOLS-01 | Hitung kata | Ada | P2 | Tools → Word Count, termasuk seleksi. |
 | TOOLS-02 | Pemeriksaan ejaan | Terbatas | P2 | Kamus bahasa Inggris saja. Berjalan saat diminta, bukan sambil mengetik. |
 | TOOLS-03 | Koreksi otomatis | Ada | P2 | Tools → AutoCorrect. Daftar ejaan bahasa Inggris mati di luar lokal Inggris. |
-| TOOLS-04 | Surat massal | Belum | P2 | Gabungkan satu templat dengan tiga data penerima. |
-| TOOLS-05 | Amplop dan label | Belum | P3 | Periksa posisi alamat dan tata letak label. |
+| TOOLS-04 | Surat massal | Ada | P2 | Panel surat massal: penerima dari CSV atau lembar kerja, kolom, blok alamat, baris salam, pratinjau, gabung ke dokumen baru. |
+| TOOLS-05 | Amplop dan label | Ada | P3 | Dibuat sebagai dokumen baru; sembilan lembar label A4 dan Letter. |
 | TOOLS-06 | Komentar dan pelacakan perubahan | Terbatas | P2 | Lacak, terima dan tolak perubahan, satu per satu atau semua. View → Markup menyembunyikan tandanya. Komentar dibaca, dibalas, diubah, dihapus dan ditandai selesai di panel tugas. Belum ada balon komentar di halaman. |
 | TOOLS-07 | Bandingkan dokumen | Belum | P3 | Buka dua versi, periksa beda dan pertahankan sumber. |
 | TOOLS-08 | Makro | Belum | P3 | Evaluasi kebutuhan otomasi secara terpisah. Jangan mengeksekusi makro dari dokumen uji. |
