@@ -16,6 +16,7 @@ mod modstyle;
 mod objects;
 mod page;
 mod pane;
+mod refs;
 mod side;
 mod tabs;
 mod xwin;
@@ -1053,6 +1054,9 @@ impl App {
                 }
                 if id == "stops" {
                     tabs::picked(&self.s, &mut form);
+                }
+                if id == "source" {
+                    refs::picked(&self.s, &mut form);
                 }
                 self.form = Some(form);
                 return Ok(());
