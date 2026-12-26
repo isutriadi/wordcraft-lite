@@ -32,9 +32,9 @@ const CELLS: [i32; 7] = [112, 54, 78, 112, 38, 38, 0];
 /// Toolbars over the page.
 const UPPER: usize = 2;
 /// Points in a centimetre at 100%.
-const CM: f32 = 72.0 / 2.54;
+pub(super) const CM: f32 = 72.0 / 2.54;
 /// Indents snap to quarter centimetres.
-const SNAP: f32 = CM / 4.0;
+pub(super) const SNAP: f32 = CM / 4.0;
 
 pub(super) struct Entry {
     label: String,
@@ -166,7 +166,7 @@ impl App {
     }
 
     /// The toolbar under the page, as in the classic window.
-    fn foot(&self) -> R {
+    pub(super) fn foot(&self) -> R {
         let h = if self.foot.is_some() { BAR_H } else { 0 };
         R::new(0, self.c.h - STATUS_H - h, self.c.w, h)
     }
@@ -189,10 +189,11 @@ impl App {
 
     pub(super) fn page_area(&mut self) -> R {
         let y = self.ruler_rect().bottom();
-        let w = self.c.w - SCROLL;
+        let x = self.side_rect().w;
+        let w = self.c.w - SCROLL - x;
         let page = self.s.layout().pages.iter().map(|p| p.w).fold(0.0, f32::max);
         let wide = !self.fit && page * self.view.scale() + 24.0 > w as f32;
-        R::new(0, y, w, self.foot().y - y - if wide { SCROLL } else { 0 })
+        R::new(x, y, w, self.foot().y - y - if wide { SCROLL } else { 0 })
     }
 
     fn tool_rect(&self, bar: usize, index: usize) -> R {
@@ -589,6 +590,9 @@ impl App {
             }
             return self.click_ruler(x);
         }
+        if self.side_rect().has(x, y) {
+            return self.press_side(y);
+        }
         for down in [true, false] {
             let (track, thumb) = self.thumb(down);
             let whole = if down {
@@ -692,6 +696,11 @@ impl App {
         if ruler != self.ruler {
             self.ruler = ruler;
             self.mark(self.ruler_rect());
+        }
+        let side = self.new_side();
+        if side != self.side {
+            self.side = side;
+            self.mark(self.side_rect());
         }
         self.sync_status();
         let star = if self.s.dirty { "*" } else { "" };
@@ -839,6 +848,9 @@ impl App {
         }
         if touches(self.ruler_rect()) {
             self.draw_ruler();
+        }
+        if touches(self.side_rect()) {
+            self.draw_side();
         }
         if touches(self.view.area) {
             self.view.draw(&mut self.c);
