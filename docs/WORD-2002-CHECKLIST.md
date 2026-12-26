@@ -42,7 +42,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | FILE-02 | Dokumen dari templat DOT | Belum | P3 | Buat surat dari templat tanpa menimpa templat. |
 | FILE-03 | Buka DOC 97–2002 | Ada | P2 | Dibuka saja, lalu disimpan sebagai DOCX, ODT atau RTF. Bandingkan surat biner DOC berisi tabel dan kop. |
 | FILE-04 | Buka teks biasa | Ada | P1 | TXT dibuka lewat dialog Open. Uji CRLF dan karakter beraksen. |
-| FILE-05 | Buka RTF | Ada | P2 | Dibaca dan disimpan oleh mesin WordCraft. Periksa gaya, tab dan paragraf. |
+| FILE-05 | Buka RTF | Ada | P2 | Dibaca dan disimpan oleh mesin WordCraft. Periksa gaya, tab dan paragraf. Header dan footer belum ikut disimpan. |
 | FILE-06 | Simpan ke berkas aktif | Ada | P1 | Ctrl+S menulis ke berkas aktif. Uji pemulihan jika ruang habis. |
 | FILE-07 | Simpan dengan nama lain | Ada | P1 | F12 membuka Save As. Nama tanpa jenis menjadi DOCX. Penimpaan selalu ditanyakan. |
 | FILE-08 | Daftar dokumen terakhir | Ada | P3 | Empat berkas di menu File. Berkas yang sudah dipindah diberitahukan dan dikeluarkan dari daftar. |
@@ -113,7 +113,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | FORMAT-05 | Perataan paragraf | Ada | P1 | Kiri, tengah, kanan dan rata kiri-kanan. |
 | FORMAT-06 | Inden baris pertama dan gantung | Ada | P1 | Ctrl+Shift+P membuka Paragraph. Uji inden kiri, kanan, baris pertama dan gantung pada paragraf panjang serta setelah buka ulang DOCX. |
 | FORMAT-07 | Spasi baris dan paragraf | Ada | P1 | Spasi tunggal, 1,5 dan ganda serta Before dan After dalam poin. Uji Undo dan penyimpanan ulang DOCX. |
-| FORMAT-08 | Tab dan titik pemandu | Ada | P1 | Format → Tabs atau penggaris: kiri, tengah, kanan, desimal dan batang dengan garis pengisi, serta jarak bawaan. Tersimpan di DOCX. ODT tidak menyimpan tab batang, RTF belum menyimpan posisi tab. |
+| FORMAT-08 | Tab dan titik pemandu | Ada | P1 | Format → Tabs atau penggaris: kiri, tengah, kanan, desimal dan batang dengan garis pengisi, serta jarak bawaan. Tersimpan di DOCX. ODT tidak menyimpan tab batang. RTF menyimpannya mulai v0.20.1. |
 | FORMAT-09 | Daftar butir dan penomoran | Ada | P1 | Enter meneruskan nomor, Tab mengubah tingkat. |
 | FORMAT-10 | Gaya paragraf dan karakter | Terbatas | P1 | Gaya dapat diterapkan. Definisi gaya belum dapat diubah lewat dialog. |
 | FORMAT-11 | Kolom teks | Ada | P2 | Format → Columns dengan jarak dan garis pemisah. |
