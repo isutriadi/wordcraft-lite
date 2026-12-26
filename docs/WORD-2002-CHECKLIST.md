@@ -23,16 +23,16 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 
 | Menu | Kelompok | Ada | Terbatas | Belum | P1 |
 |---|---:|---:|---:|---:|---:|
-| File | 15 | 12 | 2 | 1 | 10 |
+| File | 15 | 13 | 2 | 0 | 10 |
 | Edit | 9 | 8 | 1 | 0 | 7 |
-| View | 11 | 9 | 1 | 1 | 8 |
-| Insert | 13 | 9 | 3 | 1 | 5 |
+| View | 11 | 10 | 1 | 0 | 8 |
+| Insert | 13 | 11 | 2 | 0 | 5 |
 | Format | 13 | 12 | 1 | 0 | 8 |
-| Tools | 8 | 2 | 2 | 4 | 0 |
-| Table | 9 | 8 | 1 | 0 | 7 |
+| Tools | 8 | 4 | 2 | 2 | 0 |
+| Table | 10 | 9 | 1 | 0 | 7 |
 | Window | 3 | 1 | 0 | 2 | 0 |
 | Help | 2 | 1 | 1 | 0 | 0 |
-| **Total** | 83 | 62 | 12 | 9 | 45 |
+| **Total** | 84 | 69 | 11 | 4 | 45 |
 
 ## File
 
@@ -99,7 +99,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | INSERT-09 | Tanggal, waktu dan field | Ada | P2 | Insert → Date and Time, tetap atau diperbarui sendiri. |
 | INSERT-10 | Catatan kaki dan akhir | Ada | P2 | Insert → Reference → Footnote dan Endnote. |
 | INSERT-11 | Daftar isi otomatis | Ada | P2 | Insert → Reference → Table of Contents. F9 memperbarui. |
-| INSERT-12 | Keterangan dan rujukan silang | Belum | P2 | Sisipkan tabel baru dan perbarui rujukan. |
+| INSERT-12 | Keterangan dan rujukan silang | Ada | P2 | Keterangan bernomor, rujukan silang ke judul, keterangan dan penanda, serta daftar gambar. F9 memperbarui. |
 | INSERT-13 | Persamaan | Ada | P2 | Insert → Equation dengan galeri struktur, simbol dan 14 rumus. Buka ulang DOCX lalu sunting pecahannya. Bagian rumus belum dapat dipilih. |
 
 ## Format
@@ -146,6 +146,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | TABLE-07 | Baris lintas halaman | Ada | P1 | Table Properties → Row may break. |
 | TABLE-08 | Urutkan dan hitung | Ada | P2 | Table → Sort menurut kolom pertama. Table → Formula, misalnya =SUM(ABOVE). |
 | TABLE-09 | Konversi teks dan tabel | Ada | P2 | Table → Convert mengubah teks bertab menjadi sel dan sebaliknya. |
+| TABLE-10 | Gaya tabel dan perataan sel | Ada | P2 | Table → Table Style dan Cell Alignment. |
 
 ## Window
 

@@ -9,6 +9,7 @@ use wordcraft_fonts::FontDb;
 
 use super::objects::{WRAPS, wrap_value};
 use crate::lang::{fill, tr};
+use wordcraft_engine::doc::StyleKind;
 
 use super::form::{Field, Form, number};
 
@@ -255,6 +256,47 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             }
             Form::new("labels", "Labels", fields, &OK)
         }
+        "caption" => {
+            let fields = vec![
+                Field::choice("paper", "Label", CAPTIONS.map(|c| tr(c).to_owned()).into(), tr(CAPTIONS[0])),
+                Field::text("text", "Caption text", ""),
+                Field::choice("position", "Position", strings(&["Below", "Above"]), "Below"),
+            ];
+            Form::new("caption", "Caption", fields, &OK)
+        }
+        "figures" => {
+            let labels: Vec<String> = CAPTIONS.map(|c| tr(c).to_owned()).into();
+            Form::new("figures", "Table of Figures", vec![Field::choice("paper", "Label", labels, tr(CAPTIONS[0]))], &OK)
+        }
+        "crossRef" => {
+            let items: Vec<String> = targets(s).into_iter().map(|t| t.0).collect();
+            if items.is_empty() {
+                let note = Field::note(tr("No heading, caption or bookmark to refer to."));
+                return Some(Form::new("crossRef", "Cross-reference", vec![note], &["Close"]));
+            }
+            let first = items[0].clone();
+            let mut target = Field::choice("paper", "Refer to", items, &first);
+            target.list.words = false;
+            let show = Field::choice("show", "Insert", strings(&["Text", "Page number", "Number", "Above or below"]), "Text");
+            Form::new("crossRef", "Cross-reference", vec![target, show], &OK)
+        }
+        "tableStyle" => {
+            let id = s.run("table.properties", &json!({})).ok()?["style"].as_str().unwrap_or_default().to_owned();
+            let look = s.sel.focus.path.cell().and_then(|(table, _, _)| s.doc.table(s.sel.focus.story, &table)).map(|t| t.props.look)?;
+            let mut styles: Vec<_> = s.doc.styles.styles.iter().filter(|st| st.kind == StyleKind::Table && !st.hidden).collect();
+            styles.sort_by_cached_key(|st| st.name.to_lowercase());
+            let now = styles.iter().find(|st| st.id == id).or(styles.first())?.name.clone();
+            let mut style = Field::choice("paper", "Style", styles.iter().map(|st| st.name.clone()).collect(), &now);
+            style.list.words = false;
+            let fields = vec![
+                style,
+                Field::check("headerRow", "Heading row", look.header_row),
+                Field::check("bandedRows", "Banded rows", look.banded_rows),
+                Field::check("firstColumn", "First column", look.first_column),
+                Field::check("totalRow", "Total row", look.total_row),
+            ];
+            Form::new("tableStyle", "Table Style", fields, &OK)
+        }
         "openPassword" => {
             let fields = vec![Field::secret("answer", "Password"), Field::note(tr("This document has a password."))];
             Form::new("openPassword", "Password", fields, &OK)
@@ -415,6 +457,28 @@ fn apply_lists(s: &mut Session, f: &Form) -> Reply<()> {
         run(s, "para.setNumberingValue", &json!({"value": whole(f, "start")?}))?;
     }
     Ok(())
+}
+
+const CAPTIONS: [&str; 3] = ["Figure", "Table", "Equation"];
+
+/// What a cross-reference can point at: how it is listed, the engine's kind and its name there.
+fn targets(s: &mut Session) -> Vec<(String, String, String)> {
+    let mut kinds = vec![("Heading", "heading".to_owned()), ("Bookmark", "bookmark".to_owned())];
+    for label in CAPTIONS {
+        // Captions made here carry the word in the user's language; others the English one.
+        if tr(label) != label {
+            kinds.push((label, format!("label:{}", tr(label))));
+        }
+        kinds.push((label, label.to_lowercase()));
+    }
+    let mut all = Vec::new();
+    for (name, to) in kinds {
+        let found = s.run("insert.crossReference", &json!({"to": to})).unwrap_or_default();
+        for target in found.as_array().map(Vec::as_slice).unwrap_or_default().iter().filter_map(Value::as_str) {
+            all.push((format!("{}: {target}", tr(name)), to.clone(), target.to_owned()));
+        }
+    }
+    all
 }
 
 const TO: [(&str, &str); 3] = [("to1", "Name"), ("to2", "Street"), ("to3", "City")];
@@ -702,6 +766,31 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
             }
             run(s, "mailings.labels", &params)?;
         }
+        "caption" => {
+            let params = json!({"label": f.get("paper"), "text": f.get("text"), "position": f.get("position").to_lowercase()});
+            run(s, "references.caption", &params)?;
+        }
+        "figures" => {
+            run(s, "references.tableOfFigures", &json!({"label": f.get("paper")}))?;
+        }
+        "crossRef" => {
+            let chosen = f.get("paper");
+            let Some((_, to, target)) = targets(s).into_iter().find(|t| t.0 == chosen) else { return Ok(Next::Close) };
+            let show = match f.get("show").as_str() {
+                "Page number" => "page",
+                "Number" => "number",
+                "Above or below" => "aboveBelow",
+                _ => "text",
+            };
+            run(s, "insert.crossReference", &json!({"to": to, "target": target, "show": show}))?;
+        }
+        "tableStyle" => {
+            // The options first: a style shows the parts they ask for.
+            let looks: serde_json::Map<_, _> =
+                ["headerRow", "bandedRows", "firstColumn", "totalRow"].map(|k| (k.to_owned(), json!(f.on(k)))).into_iter().collect();
+            run(s, "table.look", &Value::Object(looks))?;
+            run(s, "table.style", &json!({"style": f.get("paper")}))?;
+        }
         "password" => {
             if f.get("password") != f.get("again") {
                 return Err(tr("The two passwords are not the same.").to_owned());
@@ -988,7 +1077,7 @@ mod tests {
     use super::{Next, Session, build, json, selected_or_text_box, submit};
     use crate::desk::form::Form;
 
-    const DIALOGS: [&str; 29] = [
+    const DIALOGS: [&str; 32] = [
         "font",
         "paragraph",
         "pageSetup",
@@ -1011,6 +1100,9 @@ mod tests {
         "openPassword",
         "envelopes",
         "labels",
+        "caption",
+        "figures",
+        "crossRef",
         "link",
         "properties",
         "count",
@@ -1141,6 +1233,44 @@ mod tests {
     }
 
     #[test]
+    fn a_caption_can_be_referred_to_and_listed() {
+        let mut s = session("Lihat ");
+        let mut f = build(&mut s, "caption").unwrap();
+        set(&mut f, "text", "Balai warga");
+        submit(&mut s, &f, 0).unwrap();
+        // Back to the text above the caption, to refer to it there.
+        s.run("caret.set", &json!({"pos": s.doc.start_of(wordcraft_doc::StoryRef::Body)})).unwrap();
+        let cross = build(&mut s, "crossRef").unwrap();
+        assert!(cross.get("paper").ends_with("Balai warga"), "{}", cross.get("paper"));
+        submit(&mut s, &cross, 0).unwrap();
+        let shown: Vec<_> = s
+            .doc
+            .para_at(&s.sel.focus)
+            .unwrap()
+            .objects
+            .iter()
+            .filter_map(|o| match o {
+                wordcraft_doc::para::InlineObject::Field { instr, result, .. } => Some((instr.clone(), result.clone())),
+                _ => None,
+            })
+            .collect();
+        assert!(matches!(&shown[..], [(instr, result)] if instr.starts_with("REF") && result.contains("Balai warga")), "{shown:?}");
+        let figures = build(&mut s, "figures").unwrap();
+        submit(&mut s, &figures, 0).unwrap();
+    }
+
+    #[test]
+    fn a_table_takes_a_style_and_its_options() {
+        let mut s = session("");
+        assert!(build(&mut s, "tableStyle").is_none());
+        s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();
+        let mut f = build(&mut s, "tableStyle").unwrap();
+        set(&mut f, "paper", "Grid Table 1 Light");
+        submit(&mut s, &f, 0).unwrap();
+        assert_eq!(build(&mut s, "tableStyle").unwrap().get("paper"), "Grid Table 1 Light");
+    }
+
+    #[test]
     fn every_dialog_opens_and_accepts_its_own_values() {
         for name in DIALOGS {
             let mut s = session("Surat uji");
@@ -1165,6 +1295,7 @@ mod tests {
             .collect();
         s.run("insert.table", &json!({"rows": 2, "cols": 2})).unwrap();
         forms.push(build(&mut s, "tableProperties").unwrap());
+        forms.push(build(&mut s, "tableStyle").unwrap());
         s.run("insert.shape", &json!({"kind": "star"})).unwrap();
         forms.push(build(&mut s, "object").unwrap());
         for form in &forms {
