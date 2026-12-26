@@ -44,6 +44,12 @@ wait_for laporan.docx
 xdotool key ctrl+w ctrl+o End Return
 xdotool key ctrl+End
 xdotool type 'Akhir'
+# A tab stop: a click on the ruler sets it, and the menu of its mark makes it a right tab.
+xdotool mousemove --window "$win" 380 84 click 1
+sleep 1
+xdotool click 1
+sleep 0.5
+xdotool key a
 # An equation: the first structure of the Fractions gallery, then its two parts.
 xdotool key alt+equal
 xdotool mousemove --window "$win" 160 525 click 1
@@ -88,11 +94,13 @@ for path, last in [('laporan.docx', ''), ('salinan.docx', 'Akhir')]:
 m = '{http://schemas.openxmlformats.org/officeDocument/2006/math}'
 part = lambda name: ''.join(t.text for t in body.find(f'.//{m}oMath/{m}f/{m}{name}').iter(m + 't'))
 assert (part('num'), part('den')) == ('a+b', '2'), (part('num'), part('den'))
+stops = [(e.get(w + 'val'), int(e.get(w + 'pos'))) for e in body.iter(w + 'tab') if e.get(w + 'pos')]
+assert len(stops) == 1 and stops[0][0] in ('right', 'end') and stops[0][1] > 0, stops
 drawing = '{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}'
 sizes = [(int(e.get('cx')), int(e.get('cy'))) for e in body.iter(drawing + 'extent')]
 assert len(sizes) == 1 and abs(sizes[0][0] / sizes[0][1] - 1.5) < 0.05, sizes
 assert open('cetak-salinan.pdf', 'rb').read(5) == b'%PDF-'
-print('Page mode: DOCX and PDF hold the typed text, formatting, table, equation and shape')
+print('Page mode: DOCX and PDF hold the typed text, formatting, tab stop, table, equation and shape')
 PY
 if [[ -n ${PAGE_PREVIEW:-} ]]; then import -window "$win" "$PAGE_PREVIEW"; fi
 grep -E '^(Vm(RSS|HWM)|RssAnon):' "/proc/$pid/status"
@@ -131,4 +139,4 @@ test "$(head -n1 "$dir/state/ruztpi-wordcraft/recent")" = "$PWD/pulih.docx"
 xdotool key alt+F4
 wait "$pid"
 test -z "$(ls "$records")"
-echo 'Page mode: typing, table, equation, shape, save, reopen, PDF, idle and recovery checks passed without GL'
+echo 'Page mode: typing, tab stop, table, equation, shape, save, reopen, PDF, idle and recovery checks passed without GL'

@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use serde_json::json;
 use wordcraft_doc::StoryRef;
+use wordcraft_doc::props::{TabAlign, TabStop};
 use wordcraft_layout::ViewMode;
 
 use super::canvas::{CHECKED, Canvas, DARK, FACE, HOT, INK, LIGHT, MENU, PRESSED, R, RULE, SELECT, SHADE};
@@ -13,6 +14,7 @@ use super::equation::{self, Board, Picture};
 use super::form::{self, List};
 use super::keep;
 use super::menu::{self, BARS, DRAWING, EQUATION, Item, MENUS, Tool};
+use super::tabs::draw_mark;
 use super::{App, Drag};
 use crate::{Result, TITLE};
 
@@ -62,6 +64,11 @@ impl Level {
         R::new(self.r.x + 2, y, self.r.w - 4, entry_h(&self.entries[i]))
     }
 
+    /// Whether one of the entries does `act`.
+    pub fn has(&self, act: &str) -> bool {
+        self.entries.iter().any(|e| e.act == act)
+    }
+
     fn at(&self, x: i32, y: i32) -> Option<usize> {
         (0..self.entries.len()).find(|i| !self.entries[*i].label.is_empty() && self.row(*i).has(x, y))
     }
@@ -104,9 +111,9 @@ pub(super) enum Marker {
 #[derive(Clone, Default, PartialEq)]
 pub(super) struct Ruler {
     paper: (i32, i32),
-    text: (i32, i32),
+    pub text: (i32, i32),
     marks: Option<[i32; 3]>,
-    tabs: Vec<i32>,
+    pub tabs: Vec<(i32, TabStop)>,
     cm: f32,
 }
 
@@ -164,7 +171,7 @@ impl App {
         R::new(0, self.c.h - STATUS_H - h, self.c.w, h)
     }
 
-    fn ruler_rect(&self) -> R {
+    pub(super) fn ruler_rect(&self) -> R {
         R::new(0, self.top(), self.c.w, if self.s.view.ruler { RULER_H } else { 0 })
     }
 
@@ -295,7 +302,7 @@ impl App {
             "equation.display" => wordcraft_engine::cmd::equation::at_caret(&self.s).is_some_and(|e| e.0),
             "ui:fitWidth" => self.fit,
             "review.trackChanges" => self.s.doc.settings.track_changes,
-            _ => false,
+            _ => act.strip_prefix("ui:stop:").is_some_and(|to| self.stop_is(to)),
         };
         let gray = |act: &str| match act {
             "ui:recover" => self.s.recovery_documents().is_empty(),
@@ -366,7 +373,7 @@ impl App {
         self.show_menu(None, entries, x, y);
     }
 
-    fn show_menu(&mut self, index: Option<usize>, entries: Vec<Entry>, x: i32, y: i32) {
+    pub(super) fn show_menu(&mut self, index: Option<usize>, entries: Vec<Entry>, x: i32, y: i32) {
         let (w, h) = self.menu_size(&entries);
         let r = R::new(x.min(self.c.w - w).max(0), y.min(self.c.h - h).max(0), w, h);
         self.mark(r);
@@ -576,6 +583,10 @@ impl App {
             return self.press_tool(b, i);
         }
         if self.ruler_rect().has(x, y) {
+            if self.kind_rect().has(x, y) {
+                self.turn_kind(false);
+                return Ok(());
+            }
             return self.click_ruler(x);
         }
         for down in [true, false] {
@@ -611,7 +622,10 @@ impl App {
         let Some([first, left, right]) = self.ruler.marks else { return Ok(()) };
         // First line above, hanging indent below: they often share a place, and a click takes the upper half.
         let upper = self.click.2 < self.ruler_rect().y + RULER_H / 2;
-        let near = |at: i32| (x - at).abs() <= 6;
+        // A tab stop beside an indent is the nearer of the two.
+        let stop = self.stop_at(x);
+        let gap = self.ruler.tabs.iter().map(|t| (x - t.0).abs()).min().unwrap_or(i32::MAX);
+        let near = |at: i32| (x - at).abs() <= 6 && (x - at).abs() <= gap;
         let marker = if near(first) && (upper || !near(left)) {
             Marker::First
         } else if near(left) {
@@ -619,9 +633,8 @@ impl App {
         } else if near(right) {
             Marker::Right
         } else {
-            let at = self.snap(x);
-            if x > self.ruler.text.0 && x < self.ruler.text.1 {
-                return self.command("para.tabs", &json!({"set": [{"pos": at, "align": "left"}]}));
+            if stop.is_some() || (x > self.ruler.text.0 && x < self.ruler.text.1) {
+                return self.press_stop(x, stop);
             }
             return Ok(());
         };
@@ -630,7 +643,7 @@ impl App {
     }
 
     /// A ruler position in points from the left margin.
-    fn snap(&self, x: i32) -> f32 {
+    pub(super) fn snap(&self, x: i32) -> f32 {
         let pt = (x - self.ruler.text.0) as f32 / self.view.scale();
         (pt / SNAP).round() * SNAP
     }
@@ -743,7 +756,11 @@ impl App {
         if let (Some(m), Some(Drag::Indent(marker, x))) = (&mut marks, self.drag) {
             m[marker as usize] = x;
         }
-        let tabs = props.map(|p| p.tabs.iter().map(|t| at(text.0 + t.pos)).collect()).unwrap_or_default();
+        let mut tabs: Vec<TabStop> = props.map(|p| p.tabs.iter().copied().filter(|t| t.align != TabAlign::Clear).collect()).unwrap_or_default();
+        if let Some(Drag::Stop(held)) = self.drag {
+            tabs = held.among(tabs.into_iter());
+        }
+        let tabs = tabs.into_iter().map(|t| (at(text.0 + t.pos), t)).collect();
         Ruler { paper: (paper.x, paper.right()), text: (at(text.0), at(text.1)), marks, tabs, cm: CM * scale }
     }
 
@@ -921,9 +938,8 @@ impl App {
                 self.c.text(x - w / 2, r.y + 1, &text, DARK);
             }
         }
-        for x in ruler.tabs {
-            self.c.fill(R::new(x, r.y + 10, 2, 6), INK);
-            self.c.fill(R::new(x, r.y + 14, 6, 2), INK);
+        for (x, stop) in ruler.tabs {
+            draw_mark(&mut self.c, x, r.y + 9, stop.align);
         }
         if let Some([first, left, right]) = ruler.marks {
             self.c.arrow(first, r.y + 3, 1, INK);
@@ -931,6 +947,12 @@ impl App {
                 self.c.arrow(x, r.y + 15, -1, INK);
             }
         }
+        // The next kind of stop, over whatever of the paper is scrolled under it.
+        let kind = self.kind_rect();
+        self.c.fill(R::new(0, r.y, kind.right() + 2, r.h), FACE);
+        self.c.fill(kind, LIGHT);
+        self.c.edge(kind, RULE, RULE);
+        draw_mark(&mut self.c, kind.x + 8, kind.y + 5, self.kind);
         self.c.fill(R::new(0, r.bottom() - 1, r.w, 1), SHADE);
     }
 

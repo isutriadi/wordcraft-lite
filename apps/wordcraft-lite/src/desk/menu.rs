@@ -276,6 +276,28 @@ pub(super) const OBJECT_CONTEXT: &[Item] = &[
 ];
 
 /// The same inside an equation, under what can be done to the structure at the caret.
+/// The menu of a tab stop on the ruler.
+pub(super) const STOP_CONTEXT: &[Item] = &[
+    item("&Left Tab", "", "ui:stop:left"),
+    item("&Center Tab", "", "ui:stop:center"),
+    item("&Right Tab", "", "ui:stop:right"),
+    item("&Decimal Tab", "", "ui:stop:decimal"),
+    item("&Bar Tab", "", "ui:stop:bar"),
+    LINE,
+    sub(
+        "L&eader",
+        &[
+            item("&None", "", "ui:stop:none"),
+            item("&Dots", "", "ui:stop:dot"),
+            item("&Hyphens", "", "ui:stop:hyphen"),
+            item("&Underscores", "", "ui:stop:underscore"),
+            item("&Middle Dots", "", "ui:stop:middleDot"),
+        ],
+    ),
+    LINE,
+    item("Re&move Tab Stop", "", "ui:stop:remove"),
+    item("&Tabs...", "", "ui:stop:dialog"),
+];
 pub(super) const EQUATION_CONTEXT: &[Item] = &[
     item("&Paste", "Ctrl+V", "ui:paste"),
     LINE,
@@ -460,7 +482,7 @@ pub(super) fn access<'a>(mut labels: impl Iterator<Item = &'a str>, key: char) -
 
 #[cfg(test)]
 mod tests {
-    use super::{BARS, CONTEXT, EQUATION_CONTEXT, MENUS, OBJECT_CONTEXT, Tool, access, parse};
+    use super::{BARS, CONTEXT, EQUATION_CONTEXT, MENUS, OBJECT_CONTEXT, STOP_CONTEXT, Tool, access, parse};
     use crate::lang::tests::indonesian;
 
     /// A menu and the menus under it.
@@ -488,6 +510,7 @@ mod tests {
         labels(CONTEXT);
         labels(OBJECT_CONTEXT);
         labels(EQUATION_CONTEXT);
+        labels(STOP_CONTEXT);
         for tool in BARS.iter().copied().flatten() {
             tool.tip().map(word);
         }
@@ -501,7 +524,7 @@ mod tests {
                 assert!(session.registry.get(parse(act).0).is_some(), "{act}");
             }
         };
-        for items in MENUS.iter().flat_map(|m| menus(m.items)) {
+        for items in MENUS.iter().flat_map(|m| menus(m.items)).chain(menus(STOP_CONTEXT)) {
             for (i, item) in items.iter().enumerate().filter(|(_, i)| !i.label.is_empty()) {
                 known(item.act);
                 assert_eq!(item.act.is_empty(), !item.items.is_empty(), "{} does nothing", item.label);
