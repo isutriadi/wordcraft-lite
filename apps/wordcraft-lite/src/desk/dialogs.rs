@@ -297,6 +297,15 @@ pub(super) fn build(s: &mut Session, name: &str) -> Option<Form> {
             ];
             Form::new("tableStyle", "Table Style", fields, &OK)
         }
+        "language" => {
+            let now = language_here(s).unwrap_or_default();
+            let now = LANGUAGES.iter().find(|l| l.1 == now).map_or(LANGUAGES[0].0, |l| l.0);
+            let fields = vec![
+                Field::choice("format", "Language", LANGUAGES.map(|l| l.0.to_owned()).into(), now),
+                Field::check("whole", "Whole document", s.sel.anchor == s.sel.focus),
+            ];
+            Form::new("language", "Language", fields, &OK)
+        }
         "openPassword" => {
             let fields = vec![Field::secret("answer", "Password"), Field::note(tr("This document has a password."))];
             Form::new("openPassword", "Password", fields, &OK)
@@ -631,6 +640,20 @@ pub(super) fn proof(s: &mut Session, on: bool) {
     s.view.proofing = on;
 }
 
+/// The dictionary the text at the cursor needs and the system does not have.
+pub(super) fn missing_dictionary(s: &Session) -> Option<&'static str> {
+    wordcraft_engine::proof::missing_dictionary(language_here(s).as_deref())
+}
+
+/// The proofing language of the paragraph with the cursor.
+fn language_here(s: &Session) -> Option<String> {
+    let para = s.doc.para_at(&s.sel.focus)?;
+    s.doc.styles.resolve_char_in(para.props.style.as_deref(), None, para.props_at(s.sel.focus.off)).lang.clone()
+}
+
+/// The proofing languages offered: the name shown and the tag.
+const LANGUAGES: [(&str, &str); 3] = [("Indonesia", "id-ID"), ("English (US)", "en-US"), ("English (UK)", "en-GB")];
+
 /// Spelling's current finding, or `None` when nothing is left.
 pub(super) fn spelling(s: &mut Session) -> Option<Form> {
     proof(s, true);
@@ -790,6 +813,11 @@ fn apply(s: &mut Session, f: &Form, button: usize) -> Reply<Next> {
                 ["headerRow", "bandedRows", "firstColumn", "totalRow"].map(|k| (k.to_owned(), json!(f.on(k)))).into_iter().collect();
             run(s, "table.look", &Value::Object(looks))?;
             run(s, "table.style", &json!({"style": f.get("paper")}))?;
+        }
+        "language" => {
+            let lang = value_of(&LANGUAGES, &f.get("format"));
+            let scope = if f.on("whole") { "document" } else { "selection" };
+            run(s, "review.language", &json!({"lang": lang, "scope": scope, "default": f.on("whole")}))?;
         }
         "password" => {
             if f.get("password") != f.get("again") {
@@ -1077,7 +1105,7 @@ mod tests {
     use super::{Next, Session, build, json, selected_or_text_box, submit};
     use crate::desk::form::Form;
 
-    const DIALOGS: [&str; 32] = [
+    const DIALOGS: [&str; 33] = [
         "font",
         "paragraph",
         "pageSetup",
@@ -1103,6 +1131,7 @@ mod tests {
         "caption",
         "figures",
         "crossRef",
+        "language",
         "link",
         "properties",
         "count",
@@ -1268,6 +1297,15 @@ mod tests {
         set(&mut f, "paper", "Grid Table 1 Light");
         submit(&mut s, &f, 0).unwrap();
         assert_eq!(build(&mut s, "tableStyle").unwrap().get("paper"), "Grid Table 1 Light");
+    }
+
+    #[test]
+    fn the_language_dialog_tells_spelling_which_dictionary_to_use() {
+        let mut s = session("tanggal");
+        let mut f = build(&mut s, "language").unwrap();
+        set(&mut f, "format", "Indonesia");
+        submit(&mut s, &f, 0).unwrap();
+        assert_eq!(build(&mut s, "language").unwrap().get("format"), "Indonesia");
     }
 
     #[test]

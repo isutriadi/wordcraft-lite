@@ -184,6 +184,7 @@ pub(super) const MENUS: [Menu; 9] = [
         title: "&Tools",
         items: &[
             item("Check &Spelling", "F7", "ui:spelling"),
+            item("La&nguage...", "", "ui:language"),
             item("&Word Count...", "", "ui:count"),
             LINE,
             item("&Track Changes", "Ctrl+Shift+E", "review.trackChanges"),

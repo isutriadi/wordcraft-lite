@@ -125,7 +125,7 @@ Versi v0.6.0 menambahkan FORMAT-06 dan FORMAT-07 setelah EDIT-06 dan EDIT-07 pad
 | ID | Kemampuan pembanding | Status | Prioritas | Uji penerimaan dan batas saat ini |
 |---|---|---|---|---|
 | TOOLS-01 | Hitung kata | Ada | P2 | Tools → Word Count, termasuk seleksi. |
-| TOOLS-02 | Pemeriksaan ejaan | Terbatas | P2 | Kamus bahasa Inggris saja. Berjalan saat diminta, bukan sambil mengetik. |
+| TOOLS-02 | Pemeriksaan ejaan | Terbatas | P2 | Inggris, dan Indonesia bila paket `hunspell-id` terpasang (Tools → Language). Berjalan saat diminta, bukan sambil mengetik. |
 | TOOLS-03 | Koreksi otomatis | Ada | P2 | Tools → AutoCorrect. Daftar ejaan bahasa Inggris mati di luar lokal Inggris. |
 | TOOLS-04 | Surat massal | Ada | P2 | Panel surat massal: penerima dari CSV atau lembar kerja, kolom, blok alamat, baris salam, pratinjau, gabung ke dokumen baru. |
 | TOOLS-05 | Amplop dan label | Ada | P3 | Dibuat sebagai dokumen baru; sembilan lembar label A4 dan Letter. |

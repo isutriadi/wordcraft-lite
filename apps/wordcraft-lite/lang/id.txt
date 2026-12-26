@@ -786,3 +786,6 @@ Table Style = Gaya tabel
 Banded rows = Baris berselang
 First column = Kolom pertama
 Total row = Baris total
+La&nguage... = Baha&sa...
+Language = Bahasa
+No dictionary for {0}: install hunspell-id = Kamus {0} belum ada: pasang hunspell-id

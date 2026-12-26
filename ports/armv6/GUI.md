@@ -65,7 +65,7 @@ Pasang font bermetrik sama dengan Times New Roman, Arial dan Courier New. Di Alp
 
 Batas saat ini:
 
-- Pemeriksaan ejaan hanya memuat kamus bahasa Inggris dan berjalan saat diminta.
+- Pemeriksaan ejaan berjalan saat diminta (F7). Kamus Inggris sudah ada di dalam aplikasi. Mulai v0.25.0 bahasa Indonesia memakai kamus Hunspell `id_ID` dari sistem (`/usr/share/hunspell`, paket `hunspell-id`). Kamus itu berlisensi LGPL-3 dan dipasang terpisah, tidak disertakan dalam biner. Di desktop berbahasa Indonesia, dokumen baru langsung ditandai bahasa Indonesia. Bahasa teks dipilih lewat Alat → Bahasa. Di uji x86, memuat kamus Indonesia menambah sekitar 5 MB memori.
 - Komentar belum tampil sebagai balon di halaman; isinya dibaca di panel tugas. Dialog ubah komentar hanya untuk komentar satu paragraf.
 - Memutar objek memakai tombol putar 90 derajat atau isian derajat di Format → Object, belum dengan menarik.
 - Memotong gambar, mengelompokkan objek dan teks di dalam bentuk selain kotak teks belum tersedia di jendela.
