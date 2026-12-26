@@ -39,6 +39,13 @@ pub(super) fn new_comment(s: &mut Session, v: &Value) -> CmdResult {
     let props = Default::default();
     s.doc.insert_object(&b, InlineObject::CommentEnd { id }, &props)?;
     s.doc.insert_object(&a, InlineObject::CommentStart { id }, &props)?;
+    // Each marker takes room in its paragraph: keep the selection on the same text.
+    let width = wordcraft_doc::para::OBJ.len_utf8();
+    for pos in [&mut s.sel.anchor, &mut s.sel.focus] {
+        let same = |marker: &Pos| pos.story == marker.story && pos.path == marker.path;
+        let shift = usize::from(same(&a) && pos.off >= a.off) + usize::from(same(&b) && pos.off > b.off);
+        pos.off += shift * width;
+    }
     if !s.balloons_shown() || !s.prefs.markup.comments {
         s.view.comments_pane = true;
     }

@@ -75,6 +75,10 @@ drag 9 197 9 257
 xdotool key ctrl+End ctrl+F1 F6 F6 Right Return
 xdotool type 'Penutup'
 xdotool key Return ctrl+F1
+# A comment on the last word opens the comments pane, which Ctrl+F1 closes.
+xdotool key ctrl+alt+m
+xdotool type 'Periksa'
+xdotool key Return ctrl+F1
 xdotool key F12
 xdotool type 'salinan.docx'
 xdotool key Return
@@ -110,6 +114,10 @@ with ZipFile('salinan.docx') as doc:
     styles = ET.fromstring(doc.read('word/styles.xml'))
 made = [s.get(w + 'styleId') for s in styles.findall(w + 'style') if s.find(w + 'name').get(w + 'val') == 'Penutup']
 assert len(made) == 1 and made[0] in [e.get(w + 'val') for e in body.iter(w + 'pStyle')], made
+with ZipFile('salinan.docx') as doc:
+    comments = ET.fromstring(doc.read('word/comments.xml'))
+assert [''.join(t.text for t in c.iter(w + 't')) for c in comments.findall(w + 'comment')] == ['Periksa']
+assert len(body.findall(f'.//{w}commentRangeStart')) == 1
 sizes = [(int(e.get('cx')), int(e.get('cy'))) for e in body.iter(drawing + 'extent')]
 assert len(sizes) == 1 and abs(sizes[0][0] / sizes[0][1] - 1.5) < 0.05, sizes
 assert open('cetak-salinan.pdf', 'rb').read(5) == b'%PDF-'
