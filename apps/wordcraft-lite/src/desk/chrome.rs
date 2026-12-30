@@ -862,6 +862,22 @@ impl App {
                 None => damage.push(r),
             }
         }
+        // A scroll moves the picture already on screen and sends only what differs from it.
+        let area = self.view.area;
+        let dy = std::mem::take(&mut self.scrolled);
+        if !std::mem::take(&mut self.exposed) && dy != 0 && dy.abs() < area.h {
+            self.win.shift(area, dy)?;
+            self.c.shift(area, dy);
+            let mut before = std::mem::take(&mut self.shifted);
+            self.c.copy(area, &mut before);
+            self.c.clip(area);
+            self.draw(area);
+            for r in self.c.changes(area, &before) {
+                self.win.put(&self.c, r)?;
+            }
+            self.shifted = before;
+            damage.retain(|r| r.cut(area) != *r);
+        }
         for r in damage {
             self.c.clip(r);
             self.draw(r);

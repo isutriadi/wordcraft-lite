@@ -30,6 +30,8 @@ pub(super) struct Window {
     pub conn: RustConnection,
     win: u32,
     gc: u32,
+    /// Like `gc`, but reports what a copy within the window could not take from the screen.
+    copies: u32,
     depth: u8,
     bytes: usize,
     pad: usize,
@@ -63,7 +65,7 @@ impl Window {
             let _ = cookie.reply();
         }
         let count = setup.max_keycode - first_key + 1;
-        let (win, gc) = (conn.generate_id()?, conn.generate_id()?);
+        let (win, gc, copies) = (conn.generate_id()?, conn.generate_id()?, conn.generate_id()?);
         let events = EventMask::EXPOSURE
             | EventMask::KEY_PRESS
             | EventMask::KEY_RELEASE
@@ -90,11 +92,13 @@ impl Window {
         crate::window_icon::set(&conn, win)?;
         conn.change_property32(PropMode::REPLACE, win, atoms.protocols, AtomEnum::ATOM, &[atoms.delete])?;
         conn.create_gc(gc, win, &CreateGCAux::new().graphics_exposures(0))?.check()?;
+        conn.create_gc(copies, win, &CreateGCAux::new().graphics_exposures(1))?.check()?;
         let keys = conn.get_keyboard_mapping(first_key, count)?.reply()?;
         Ok(Self {
             conn,
             win,
             gc,
+            copies,
             depth: root.root_depth,
             bytes,
             pad,
@@ -149,6 +153,16 @@ impl Window {
 
     pub fn closes(&self, e: &x11rb::protocol::xproto::ClientMessageEvent) -> bool {
         e.type_ == self.atoms.protocols && e.data.as_data32()[0] == self.atoms.delete
+    }
+
+    /// Move what the window shows in `r` up by `dy` pixels, or down when `dy` is negative.
+    pub fn shift(&self, r: R, dy: i32) -> Result<()> {
+        let (from, to) = (r.y + dy.max(0), r.y + (-dy).max(0));
+        let h = r.h - dy.abs();
+        if h > 0 {
+            self.conn.copy_area(self.win, self.win, self.copies, r.x as i16, from as i16, r.x as i16, to as i16, r.w as u16, h as u16)?;
+        }
+        Ok(())
     }
 
     /// Copy one canvas rectangle to the window, in bands that fit an X11 request.

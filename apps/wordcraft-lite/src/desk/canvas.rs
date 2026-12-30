@@ -190,6 +190,47 @@ impl Canvas {
         &mut self.px[at..at + w as usize]
     }
 
+    /// Move the pixels in `r` up by `dy`, or down when `dy` is negative, as [`Window::shift`] does.
+    pub fn shift(&mut self, r: R, dy: i32) {
+        let r = r.cut(self.bounds());
+        let rows = r.h - dy.abs();
+        for i in 0..rows.max(0) {
+            // Rows are moved in the order that never reads one already written.
+            let row = if dy > 0 { i } else { rows - 1 - i };
+            let from = ((r.y + row + dy.max(0)) * self.w + r.x) as usize;
+            let to = ((r.y + row + (-dy).max(0)) * self.w + r.x) as usize;
+            self.px.copy_within(from..from + r.w as usize, to);
+        }
+    }
+
+    /// The pixels of `r`, row by row.
+    pub fn copy(&self, r: R, into: &mut Vec<u32>) {
+        let r = r.cut(self.bounds());
+        into.clear();
+        for y in r.y..r.bottom() {
+            let at = (y * self.w + r.x) as usize;
+            into.extend_from_slice(&self.px[at..at + r.w as usize]);
+        }
+    }
+
+    /// Rectangles that cover where `r` differs from `before`, its earlier [`Canvas::copy`].
+    pub fn changes(&self, r: R, before: &[u32]) -> Vec<R> {
+        let r = r.cut(self.bounds());
+        let mut found: Vec<R> = Vec::new();
+        for (y, old) in (r.y..r.bottom()).zip(before.chunks_exact(r.w.max(1) as usize)) {
+            let at = (y * self.w + r.x) as usize;
+            let new = &self.px[at..at + r.w as usize];
+            let Some(first) = new.iter().zip(old).position(|(a, b)| a != b) else { continue };
+            let last = new.iter().zip(old).rposition(|(a, b)| a != b).unwrap_or(first);
+            let row = R::new(r.x + first as i32, y, (last - first) as i32 + 1, 1);
+            match found.last_mut().filter(|f| f.bottom() == y) {
+                Some(f) => *f = f.join(row),
+                None => found.push(row),
+            }
+        }
+        found
+    }
+
     /// Copy a picture as wide as `r`.
     pub fn image(&mut self, r: R, pixels: &[u32]) {
         let seen = self.clipped(r);
@@ -375,6 +416,26 @@ mod tests {
             }
         }
         assert_ne!(c.px[5 * 40 + 10], 0);
+    }
+
+    #[test]
+    fn a_shifted_picture_differs_only_where_something_new_shows() {
+        for dy in [3, -3] {
+            let mut c = Canvas::new(20, 30);
+            let area = R::new(2, 4, 10, 20);
+            let paint = |c: &mut Canvas, scroll: i32| {
+                for y in area.y..area.bottom() {
+                    c.fill(R::new(area.x, y, area.w, 1), (y + scroll) as u32);
+                }
+            };
+            paint(&mut c, 10);
+            c.shift(area, dy);
+            let mut before = Vec::new();
+            c.copy(area, &mut before);
+            paint(&mut c, 10 + dy);
+            let new = if dy > 0 { R::new(2, area.bottom() - dy, 10, dy) } else { R::new(2, area.y, 10, -dy) };
+            assert_eq!(c.changes(area, &before), [new], "scrolled by {dy}");
+        }
     }
 
     #[test]

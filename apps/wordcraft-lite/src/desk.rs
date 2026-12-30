@@ -171,6 +171,12 @@ struct App {
     /// The line that follows the pointer while a border or text is dragged.
     guide: R,
     damage: Vec<R>,
+    /// How far the page view moved since the last paint.
+    scrolled: i32,
+    /// The window lost part of the page view, so its picture cannot be moved.
+    exposed: bool,
+    /// The page view as moved, to find what else has to be sent.
+    shifted: Vec<u32>,
     plain_paste: bool,
     /// The Drawing toolbar shows.
     drawing: bool,
@@ -315,6 +321,9 @@ pub(super) fn run(files: Vec<PathBuf>) -> Result<()> {
         caret: R::default(),
         guide: R::default(),
         damage: Vec::new(),
+        scrolled: 0,
+        exposed: false,
+        shifted: Vec::new(),
         plain_paste: false,
         drawing: true,
         bars: [true; 2],
@@ -350,10 +359,30 @@ impl App {
             {
                 batch.push(event);
             }
+            let mut turns = 0;
             for i in 0..batch.len() {
                 // Only the newest of several pointer positions matters.
                 let stale = matches!((&batch[i], batch.get(i + 1)), (Event::MotionNotify(_), Some(Event::MotionNotify(_))));
-                if !stale && !self.event(&batch[i])? {
+                if stale || is_wheel_release(&batch[i]) {
+                    continue;
+                }
+                if let Event::ButtonPress(b) = &batch[i]
+                    && matches!(b.detail, 4 | 5)
+                {
+                    // Notches that piled up while the window was painting move the page once. The
+                    // file window only takes a direction, so it gets them one at a time.
+                    turns += 1;
+                    let more = self.files.is_none()
+                        && batch[i + 1..].iter().find(|e| !is_wheel_release(e)).is_some_and(|e| {
+                            matches!(e, Event::ButtonPress(n) if (n.detail, n.state, n.event_x, n.event_y) == (b.detail, b.state, b.event_x, b.event_y))
+                        });
+                    if !more {
+                        self.follow_layout(b.state)?;
+                        let by = if b.detail == 4 { -turns } else { turns };
+                        self.wheel(b.event_x.into(), b.event_y.into(), by, b.state.contains(KeyButMask::CONTROL));
+                        turns = 0;
+                    }
+                } else if !self.event(&batch[i])? {
                     return Ok(());
                 }
             }
@@ -385,7 +414,8 @@ impl App {
                 self.motion(x, y, m.state)?;
             }
             Event::ConfigureNotify(e) => self.resize(e.width.into(), e.height.into()),
-            Event::Expose(e) => self.mark(R::new(e.x.into(), e.y.into(), e.width.into(), e.height.into())),
+            Event::Expose(e) => self.expose(R::new(e.x.into(), e.y.into(), e.width.into(), e.height.into())),
+            Event::GraphicsExposure(e) => self.expose(R::new(e.x as i32, e.y as i32, e.width.into(), e.height.into())),
             Event::MappingNotify(_) => self.win.remap()?,
             Event::SelectionRequest(e) => self.win.answer(e)?,
             Event::SelectionClear(_) => self.win.lost_clipboard(),
@@ -411,6 +441,12 @@ impl App {
             Some(d) => *d = d.join(r),
             None => self.damage.push(r),
         }
+    }
+
+    /// The screen no longer shows what was last painted in `r`.
+    fn expose(&mut self, r: R) {
+        self.exposed |= !r.cut(self.view.area).empty();
+        self.mark(r);
     }
 
     fn say(&mut self, text: &str) {
@@ -452,6 +488,8 @@ impl App {
         self.view.resize(area);
         self.view.raster(&self.s.doc, area);
         self.touched = true;
+        // The bars may have moved, so the old picture of the page view is of no use.
+        self.exposed = true;
         self.mark(self.c.bounds());
     }
 
@@ -469,6 +507,7 @@ impl App {
         if self.view.scroll_to(x, y) {
             let strip = self.view.shift(before);
             self.view.raster(&self.s.doc, strip);
+            self.scrolled += self.view.scroll.1 - before.1;
             self.touched = true;
             self.mark(self.view.area);
         }
@@ -1601,6 +1640,11 @@ impl App {
     fn in_table(&self) -> bool {
         self.s.sel.focus.story == StoryRef::Body && self.s.sel.focus.path.0.len() > 1
     }
+}
+
+/// Wheel notches come as a press and a release; only the press does anything.
+fn is_wheel_release(event: &Event) -> bool {
+    matches!(event, Event::ButtonRelease(b) if matches!(b.detail, 4 | 5))
 }
 
 #[cfg(test)]
